@@ -1,22 +1,27 @@
 #!/usr/bin/env python
 import asyncio
+import datetime
 from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 
+import numpy as np
 import py_trees
 # import py_trees.console as console
 import time
 import threading
+import cv2
+
+# todo fix package.xml with proper dependencies
 
 _DEFAULT_POOL = ThreadPoolExecutor()
 
 
-def threadpool(f, executor=None):
-    @wraps(f)
-    def wrap(*args, **kwargs):
-        return asyncio.wrap_future((executor or _DEFAULT_POOL).submit(f, *args, **kwargs))
-
-    return wrap
+# def threadpool(f, executor=None):
+#     @wraps(f)
+#     def wrap(*args, **kwargs):
+#         return asyncio.wrap_future((executor or _DEFAULT_POOL).submit(f, *args, **kwargs))
+#
+#     return wrap
 
 
 # from inspect import currentframe, getframeinfo
@@ -32,13 +37,12 @@ def threadpool(f, executor=None):
 #     return "%s.%s:%s" % (self.__class__.__name__, f.function, f.lineno)
 
 
-
-class Annotator(py_trees.behaviour.Behaviour):
+class BaseAnnotator(py_trees.behaviour.Behaviour):
     def __init__(self, name="Annotator"):
         """
         Default construction. Minimal one-time init!
         """
-        super(Annotator, self).__init__(name)
+        super(BaseAnnotator, self).__init__(name)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         # self.logger.debug("%s" % (get_line_context(self)))
 
@@ -69,7 +73,7 @@ class Annotator(py_trees.behaviour.Behaviour):
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 
-class CollectionReader(Annotator):
+class CollectionReader(BaseAnnotator):
     def __init__(self, name="CollectionReader"):
         """
         Default construction. Minimal one-time init!
@@ -93,9 +97,16 @@ class CollectionReader(Annotator):
         new_status = py_trees.common.Status.SUCCESS if self.counter == 3 else py_trees.common.Status.RUNNING
         if new_status == py_trees.common.Status.SUCCESS:
             self.feedback_message = "Got sensor data!"
+            # Create a new CAS
+            blackboard = py_trees.Blackboard()
+            cas = CAS()
+            cas.percepts = [time.time()]
+            blackboard.set("CAS", cas)
+
         else:
             self.feedback_message = "Waiting for incoming sensor data ..."
-        self.logger.debug("%s.update()[%s->%s][%s]" % (self.__class__.__name__, self.status, new_status, self.feedback_message))
+        self.logger.debug(
+            "%s.update()[%s->%s][%s]" % (self.__class__.__name__, self.status, new_status, self.feedback_message))
         return new_status
 
     def terminate(self, new_status):
@@ -105,15 +116,19 @@ class CollectionReader(Annotator):
         """
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
+    def keyCallback(self, key):
+        self.logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
 
 
-class CaffeAnnotator(Annotator):
-    def __init__(self, name="CaffeAnnotator"):
+class ThreadedAnnotator(BaseAnnotator):
+    def __init__(self, name="ThreadedAnnotator"):
         """
         Default construction. Minimal one-time init!
         """
-        super(Annotator, self).__init__(name)
+        super(ThreadedAnnotator, self).__init__(name)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.compute_thread = None
+        self.compute_thread_started = None
 
     def initialise(self):
         """
@@ -134,9 +149,9 @@ class CaffeAnnotator(Annotator):
             self.compute_thread.start()
             self.compute_thread_started = True
             return py_trees.common.Status.RUNNING
-        #else
+        # else
         self.compute_thread.join()
-        #todo : read success state of thread task
+        # todo : read success state of thread task
 
         return py_trees.common.Status.SUCCESS
 
@@ -144,9 +159,9 @@ class CaffeAnnotator(Annotator):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
-        self.logger.debug("%s.compute(): Start doing the heavy stuff" % (self.__class__.__name__))
-        time.sleep(2) # in s
-        self.logger.debug("%s.compute(): Stop doing the heavy stuff" % (self.__class__.__name__))
+        self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
+        time.sleep(2)  # in s
+        self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
     def terminate(self, new_status):
         """
@@ -156,12 +171,33 @@ class CaffeAnnotator(Annotator):
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 
-def create_root():
+class CaffeAnnotator(ThreadedAnnotator):
+    def compute(self):
+        """
+        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        """
+        self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
+        # Get data from CAS:
+        blackboard = py_trees.Blackboard()
+
+        cas = blackboard.get("CAS")
+        assert (isinstance(cas, CAS))
+        self.logger.debug("I'm working with the CAS created at %s" % cas.timestamp_readable)
+
+        time.sleep(2)  # in s
+
+        self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
+        result_image = np.zeros((480, 640, 3), dtype="uint8")
+        result_image[:] = (255, 0, 0)
+        blackboard.set("visualizer_image", result_image)
+
+
+def create_root(gui_manager):
     root = py_trees.composites.Sequence("Sequence")
-    # root.add_child(CollectionReader())
-    root.add_child(Annotator("ImagePreprocessor"))
-    root.add_child(Annotator("PointCloudFilter"))
-    root.add_child(CaffeAnnotator())
+
+    for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
+        root.add_child(annotator)
+        gui_manager.register_annotator(annotator)
 
     return root
 
@@ -170,13 +206,92 @@ def create_root():
 # Main
 ##############################################################################
 
+
+class CAS:
+    def __init__(self):
+        self.timestamp = time.time()
+        dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
+        self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
+        self.percepts = {}
+        self.viewpoint = {}
+        self.annotations = []
+
+        self.percepts["color_image"] = np.zeros((640, 480, 3), dtype="uint8")
+
+
+class GUIManager:
+    def __init__(self):
+        self.active_annotator = None
+        self.active_annotator_i = None
+        self.drawing_annotators = []
+
+    """
+    Return false if program should be terminated
+    """
+
+    def handle(self):
+        assert (self.active_annotator is not None)
+
+        blackboard = py_trees.blackboard.Blackboard()
+
+        img = blackboard.get("visualizer_image")
+        active_annotator_instance = self.active_annotator  # type: BaseAnnotator
+
+        img_with_annotator_text = cv2.putText(img,
+                                              active_annotator_instance.name,
+                                              (15, 15),
+                                              cv2.FONT_HERSHEY_SIMPLEX,
+                                              0.5,
+                                              (0,255,0),
+                                              2)
+
+        cv2.imshow("RoboKudo", img_with_annotator_text)
+        key = cv2.waitKey(1)
+
+        if key == -1:  # no key pressed. return directly
+            return True
+
+        print("GUI Manager received key: %i" % key)
+
+        if key == 27:  # ESC
+            return False
+
+        if key == 81: # left arrow
+            self.active_annotator_i = len(self.drawing_annotators)-1 \
+                                        if self.active_annotator_i == 0 else self.active_annotator_i - 1
+            self.active_annotator = self.drawing_annotators[self.active_annotator_i]
+
+        if key == 83:  # right arrow
+            self.active_annotator_i = 0 \
+                                        if self.active_annotator_i == len(self.drawing_annotators)-1 else self.active_annotator_i + 1
+            self.active_annotator = self.drawing_annotators[self.active_annotator_i]
+
+        # Why is the title doubled?
+
+        return True
+
+    # For now we make the assumption that annotators are not destroyed or added during runtime
+    def register_annotator(self, annotator):
+        self.drawing_annotators.append(annotator)
+
+        if self.active_annotator is None:
+            self.active_annotator = annotator
+            self.active_annotator_i = 0
+
+
 def main():
     py_trees.logging.level = py_trees.logging.Level.DEBUG
 
-    root = create_root()
+    gui_manager = GUIManager()
+
+    root = create_root(gui_manager)
     root.setup(0)
 
-    for i in range(1, 20):
+    blackboard = py_trees.blackboard.Blackboard()
+    blackboard.set("CAS", None)
+    blackboard.set("visualizer_image", np.zeros((480, 640, 3), dtype="uint8"))
+
+    for i in range(1, 30):
         try:
             print("\n--------- Tick {0} ---------\n".format(i))
             root.tick_once()
@@ -185,6 +300,9 @@ def main():
             py_trees.display.print_ascii_tree(root, show_status=True)
 
             # print(py_trees.display.unicode_tree(root=root, show_status=True))
+            if not gui_manager.handle():
+                return
+
             time.sleep(0.5)
         except KeyboardInterrupt:
             break
