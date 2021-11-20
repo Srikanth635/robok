@@ -13,30 +13,6 @@ import cv2
 
 # todo fix package.xml with proper dependencies
 
-_DEFAULT_POOL = ThreadPoolExecutor()
-
-
-# def threadpool(f, executor=None):
-#     @wraps(f)
-#     def wrap(*args, **kwargs):
-#         return asyncio.wrap_future((executor or _DEFAULT_POOL).submit(f, *args, **kwargs))
-#
-#     return wrap
-
-
-# from inspect import currentframe, getframeinfo
-
-# frameinfo = getframeinfo(currentframe())
-#
-# def get_linenumber():
-#     cf = currentframe()
-#     return cf.f_back.f_lineno
-#
-# def get_line_context(self):
-#     f = getframeinfo(currentframe())
-#     return "%s.%s:%s" % (self.__class__.__name__, f.function, f.lineno)
-
-
 class BaseAnnotator(py_trees.behaviour.Behaviour):
     def __init__(self, name="Annotator"):
         """
@@ -71,6 +47,9 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         new_status can be SUCCESS, FAILURE or INVALID
         """
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+    def keyCallback(self, key):
+        self.logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
 
 
 class CollectionReader(BaseAnnotator):
@@ -116,8 +95,6 @@ class CollectionReader(BaseAnnotator):
         """
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
-    def keyCallback(self, key):
-        self.logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
 
 
 class ThreadedAnnotator(BaseAnnotator):
@@ -153,6 +130,15 @@ class ThreadedAnnotator(BaseAnnotator):
         self.compute_thread.join()
         # todo : read success state of thread task
 
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_outputs = blackboard.get("annotator_outputs")
+        assert(isinstance(annotator_outputs, AnnotatorOutputs))
+        result_image = np.zeros((480, 640, 3), dtype="uint8")
+        result_image[:] = (0, 128, 0)
+
+        annotator_outputs.outputs[self.name]["image"] = result_image
+        annotator_outputs.outputs[self.name]["renderNextTime"] = True
+
         return py_trees.common.Status.SUCCESS
 
     def compute(self):
@@ -187,9 +173,9 @@ class CaffeAnnotator(ThreadedAnnotator):
         time.sleep(2)  # in s
 
         self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
-        result_image = np.zeros((480, 640, 3), dtype="uint8")
-        result_image[:] = (255, 0, 0)
-        blackboard.set("visualizer_image", result_image)
+        # result_image = np.zeros((480, 640, 3), dtype="uint8")
+        # result_image[:] = (255, 0, 0)
+        # blackboard.set("visualizer_image", result_image)
 
 
 def create_root(gui_manager):
@@ -220,10 +206,12 @@ class CAS:
 
 
 class GUIManager:
-    def __init__(self):
+    def __init__(self, annotator_outputs):
         self.active_annotator = None
         self.active_annotator_i = None
         self.drawing_annotators = []
+        self.annotator_outputs = annotator_outputs
+        # self.first_run = True
 
     """
     Return false if program should be terminated
@@ -232,20 +220,23 @@ class GUIManager:
     def handle(self):
         assert (self.active_annotator is not None)
 
-        blackboard = py_trees.blackboard.Blackboard()
+        # blackboard = py_trees.blackboard.Blackboard()
+        # img = blackboard.get("visualizer_image")
 
-        img = blackboard.get("visualizer_image")
         active_annotator_instance = self.active_annotator  # type: BaseAnnotator
 
-        img_with_annotator_text = cv2.putText(img,
+        # Check if we have to render something
+        if self.annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
+            img = self.annotator_outputs.outputs[active_annotator_instance.name]["image"]
+            img_with_annotator_text = cv2.putText(img,
                                               active_annotator_instance.name,
                                               (15, 15),
                                               cv2.FONT_HERSHEY_SIMPLEX,
                                               0.5,
                                               (0,255,0),
                                               2)
+            cv2.imshow("RoboKudo", img_with_annotator_text)
 
-        cv2.imshow("RoboKudo", img_with_annotator_text)
         key = cv2.waitKey(1)
 
         if key == -1:  # no key pressed. return directly
@@ -260,38 +251,59 @@ class GUIManager:
             self.active_annotator_i = len(self.drawing_annotators)-1 \
                                         if self.active_annotator_i == 0 else self.active_annotator_i - 1
             self.active_annotator = self.drawing_annotators[self.active_annotator_i]
+            return True
 
         if key == 83:  # right arrow
             self.active_annotator_i = 0 \
                                         if self.active_annotator_i == len(self.drawing_annotators)-1 else self.active_annotator_i + 1
             self.active_annotator = self.drawing_annotators[self.active_annotator_i]
+            return True
 
-        # Why is the title doubled?
+        # all other keys can be handled by the annotator
+        active_annotator_instance.keyCallback(key)
 
         return True
 
     # For now we make the assumption that annotators are not destroyed or added during runtime
+    # Annotator is a Annotator instance
     def register_annotator(self, annotator):
         self.drawing_annotators.append(annotator)
+        self.annotator_outputs.init_annotator(annotator.name)
 
         if self.active_annotator is None:
             self.active_annotator = annotator
             self.active_annotator_i = 0
 
 
+class AnnotatorOutputs:
+    def __init__(self):
+        self.outputs = {} # key : Annotatorname, value: {'image' = x ,'cloud' =  y, 'lock' = RLock? , 'renderNextTime' = True/False}
+
+    def init_annotator(self, annotator_name):
+        self.outputs[annotator_name] = {
+            "image": np.zeros((640, 480, 3), dtype="uint8"),
+            "cloud": None,
+            "lock": None,
+            "renderNextTime": True  # render defaults on first run
+        }
+
+
 def main():
     py_trees.logging.level = py_trees.logging.Level.DEBUG
 
-    gui_manager = GUIManager()
+    annotator_outputs = AnnotatorOutputs()
+    gui_manager = GUIManager(annotator_outputs)
 
     root = create_root(gui_manager)
     root.setup(0)
 
     blackboard = py_trees.blackboard.Blackboard()
     blackboard.set("CAS", None)
+    blackboard.set("annotator_outputs", annotator_outputs)
+
     blackboard.set("visualizer_image", np.zeros((480, 640, 3), dtype="uint8"))
 
-    for i in range(1, 30):
+    for i in range(1, 50):
         try:
             print("\n--------- Tick {0} ---------\n".format(i))
             root.tick_once()
@@ -303,7 +315,7 @@ def main():
             if not gui_manager.handle():
                 return
 
-            time.sleep(0.5)
+            time.sleep(0.2)
         except KeyboardInterrupt:
             break
     print("\n")
