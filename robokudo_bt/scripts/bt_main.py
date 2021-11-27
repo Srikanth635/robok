@@ -12,6 +12,7 @@ import threading
 import cv2
 from queue import Queue
 
+
 # todo fix package.xml with proper dependencies
 
 class BaseAnnotator(py_trees.behaviour.Behaviour):
@@ -69,6 +70,10 @@ class CollectionReader(BaseAnnotator):
         self.logger.debug("%s.initialise()" % (self.__class__.__name__))
         self.counter = 0
 
+        # Clear all feedback messages when Collection Reader starts over
+        assert(isinstance(self.parent, py_trees.composites.Sequence))
+        for child in self.parent.children:
+            child.feedback_message = ''
     def update(self):
         """
         Called every time the behavior is ticked.
@@ -97,7 +102,6 @@ class CollectionReader(BaseAnnotator):
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 
-
 class ThreadedAnnotator(BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator"):
         """
@@ -107,15 +111,20 @@ class ThreadedAnnotator(BaseAnnotator):
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         self.compute_thread = None
         self.compute_thread_started = None
-        self.result_queue = Queue()
+        self.success_queue = None
+        self.feedback_message_queue = None
 
     def initialise(self):
         """
         Called when first tick is received and anytime status is not running after.
         """
         self.logger.debug("%s.initialise()" % self.__class__.__name__)
-        self.compute_thread = threading.Thread(target=self.compute)
+        self.success_queue = Queue()
+        self.feedback_message_queue = Queue()
+        self.compute_thread = threading.Thread(target=self.compute,
+                                               args=(self.success_queue, self.feedback_message_queue))
         self.compute_thread_started = False
+        self.feedback_message = ""
 
     def update(self):
         """
@@ -130,20 +139,33 @@ class ThreadedAnnotator(BaseAnnotator):
             return py_trees.common.Status.RUNNING
         # else
         self.compute_thread.join()
-        # todo : read success state of thread task
 
         blackboard = py_trees.blackboard.Blackboard()
         annotator_outputs = blackboard.get("annotator_outputs")
-        assert(isinstance(annotator_outputs, AnnotatorOutputs))
+        assert (isinstance(annotator_outputs, AnnotatorOutputs))
         result_image = np.zeros((480, 640, 3), dtype="uint8")
         result_image[:] = (0, 128, 0)
 
         annotator_outputs.outputs[self.name]["image"] = result_image
         annotator_outputs.outputs[self.name]["renderNextTime"] = True
 
+        # Read return value from the compute method
+        assert (isinstance(self.success_queue, Queue))
+        assert (isinstance(self.feedback_message_queue, Queue))
+
+        if not self.feedback_message_queue.empty():
+            self.feedback_message = self.feedback_message_queue.get()
+
+        # success if no failure is set
+        if self.success_queue.empty():
+            return py_trees.common.Status.SUCCESS
+
+        if self.success_queue.get() == False:
+            return py_trees.common.Status.FAILURE
+
         return py_trees.common.Status.SUCCESS
 
-    def compute(self, result):
+    def compute(self, success: Queue, feedback_message: Queue):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
@@ -160,7 +182,7 @@ class ThreadedAnnotator(BaseAnnotator):
 
 
 class CaffeAnnotator(ThreadedAnnotator):
-    def compute(self):
+    def compute(self, success: Queue, feedback_message: Queue):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
@@ -172,19 +194,24 @@ class CaffeAnnotator(ThreadedAnnotator):
         assert (isinstance(cas, CAS))
         self.logger.debug("I'm working with the CAS created at %s" % cas.timestamp_readable)
 
-        time.sleep(2)  # in s
+        time.sleep(1)  # in s
 
         self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
+        feedback_message.put("I've had my coffee")
         # result_image = np.zeros((480, 640, 3), dtype="uint8")
         # result_image[:] = (255, 0, 0)
         # blackboard.set("visualizer_image", result_image)
 
+
 class FailingAnnotator(ThreadedAnnotator):
+    def __init__(self, name="FailingAnnotator"):
+        super(FailingAnnotator, self).__init__(name)
+        self.counter = 0
+    
     def initialise(self):
         super(FailingAnnotator, self).initialise()
-        self.counter = 0
 
-    def compute(self, result):
+    def compute(self, success: Queue, feedback_message: Queue):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
@@ -192,11 +219,13 @@ class FailingAnnotator(ThreadedAnnotator):
         time.sleep(0.5)  # in s
 
         if self.counter == 1:
-            result = False
+            success.put(False)
+            feedback_message.put("I failed horribly!")
             self.counter = 0
         else:
             self.counter += 1
-            result = True
+            self.feedback_message_queue.put("Action successful")
+            success.put(True)
 
         self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
@@ -204,7 +233,8 @@ class FailingAnnotator(ThreadedAnnotator):
 def create_root(gui_manager):
     root = py_trees.composites.Sequence("Sequence")
 
-    for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
+    # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
+    for annotator in [CollectionReader(), FailingAnnotator("FailingAnnotator"), CaffeAnnotator("CaffeAnnotator")]:
         root.add_child(annotator)
         gui_manager.register_annotator(annotator)
 
@@ -228,6 +258,9 @@ class CAS:
         self.percepts["color_image"] = np.zeros((640, 480, 3), dtype="uint8")
 
 
+# TODO Rewrite the GUI manager as a behavior?
+# Could simply be run in Parallel with a Sequence containing Annotators.
+# This will easily allow to scale the amount of pipelines with their own GUIs.
 class GUIManager:
     def __init__(self, annotator_outputs):
         self.active_annotator = None
@@ -252,12 +285,12 @@ class GUIManager:
         if self.annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
             img = self.annotator_outputs.outputs[active_annotator_instance.name]["image"]
             img_with_annotator_text = cv2.putText(img,
-                                              active_annotator_instance.name,
-                                              (15, 15),
-                                              cv2.FONT_HERSHEY_SIMPLEX,
-                                              0.5,
-                                              (0,255,0),
-                                              2)
+                                                  active_annotator_instance.name,
+                                                  (15, 15),
+                                                  cv2.FONT_HERSHEY_SIMPLEX,
+                                                  0.5,
+                                                  (0, 255, 0),
+                                                  2)
             cv2.imshow("RoboKudo", img_with_annotator_text)
 
         key = cv2.waitKey(1)
@@ -270,15 +303,15 @@ class GUIManager:
         if key == 27:  # ESC
             return False
 
-        if key == 81: # left arrow
-            self.active_annotator_i = len(self.drawing_annotators)-1 \
-                                        if self.active_annotator_i == 0 else self.active_annotator_i - 1
+        if key == 81:  # left arrow
+            self.active_annotator_i = len(self.drawing_annotators) - 1 \
+                if self.active_annotator_i == 0 else self.active_annotator_i - 1
             self.active_annotator = self.drawing_annotators[self.active_annotator_i]
             return True
 
         if key == 83:  # right arrow
             self.active_annotator_i = 0 \
-                                        if self.active_annotator_i == len(self.drawing_annotators)-1 else self.active_annotator_i + 1
+                if self.active_annotator_i == len(self.drawing_annotators) - 1 else self.active_annotator_i + 1
             self.active_annotator = self.drawing_annotators[self.active_annotator_i]
             return True
 
@@ -300,7 +333,7 @@ class GUIManager:
 
 class AnnotatorOutputs:
     def __init__(self):
-        self.outputs = {} # key : Annotatorname, value: {'image' = x ,'cloud' =  y, 'lock' = RLock? , 'renderNextTime' = True/False}
+        self.outputs = {}  # key : Annotatorname, value: {'image' = x ,'cloud' =  y, 'lock' = RLock? , 'renderNextTime' = True/False}
 
     def init_annotator(self, annotator_name):
         self.outputs[annotator_name] = {
