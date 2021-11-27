@@ -10,6 +10,7 @@ import py_trees
 import time
 import threading
 import cv2
+from queue import Queue
 
 # todo fix package.xml with proper dependencies
 
@@ -106,6 +107,7 @@ class ThreadedAnnotator(BaseAnnotator):
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         self.compute_thread = None
         self.compute_thread_started = None
+        self.result_queue = Queue()
 
     def initialise(self):
         """
@@ -141,7 +143,7 @@ class ThreadedAnnotator(BaseAnnotator):
 
         return py_trees.common.Status.SUCCESS
 
-    def compute(self):
+    def compute(self, result):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
@@ -176,6 +178,27 @@ class CaffeAnnotator(ThreadedAnnotator):
         # result_image = np.zeros((480, 640, 3), dtype="uint8")
         # result_image[:] = (255, 0, 0)
         # blackboard.set("visualizer_image", result_image)
+
+class FailingAnnotator(ThreadedAnnotator):
+    def initialise(self):
+        super(FailingAnnotator, self).initialise()
+        self.counter = 0
+
+    def compute(self, result):
+        """
+        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        """
+        self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
+        time.sleep(0.5)  # in s
+
+        if self.counter == 1:
+            result = False
+            self.counter = 0
+        else:
+            self.counter += 1
+            result = True
+
+        self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
 
 def create_root(gui_manager):
