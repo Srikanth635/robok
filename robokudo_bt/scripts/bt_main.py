@@ -11,50 +11,13 @@ import time
 import threading
 import cv2
 from queue import Queue
-
+import robokudo_bt.cas
+import robokudo_bt.annotators.core
 
 # todo fix package.xml with proper dependencies
 
-class BaseAnnotator(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Annotator"):
-        """
-        Default construction. Minimal one-time init!
-        """
-        super(BaseAnnotator, self).__init__(name)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
-        # self.logger.debug("%s" % (get_line_context(self)))
 
-    def setup(self, timeout):
-        """
-        Delayed initialisation. For example ROS pub/sub, drivers,
-        """
-        self.logger.debug("%s.setup()" % self.__class__.__name__)
-        return True
-
-    def initialise(self):
-        """
-        Called when first tick is received and anytime status is not running after.
-        """
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
-
-    def update(self):
-        """
-        Called every time the behavior is ticked.
-        """
-        return py_trees.common.Status.SUCCESS
-
-    def terminate(self, new_status):
-        """
-        Called whenever behavior switches to !RUNNING state.
-        new_status can be SUCCESS, FAILURE or INVALID
-        """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
-
-    def keyCallback(self, key):
-        self.logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
-
-
-class CollectionReader(BaseAnnotator):
+class CollectionReader(robokudo_bt.annotators.core.BaseAnnotator):
     def __init__(self, name="CollectionReader"):
         """
         Default construction. Minimal one-time init!
@@ -84,7 +47,7 @@ class CollectionReader(BaseAnnotator):
             self.feedback_message = "Got sensor data!"
             # Create a new CAS
             blackboard = py_trees.Blackboard()
-            cas = CAS()
+            cas = robokudo_bt.cas.CAS()
             cas.percepts = [time.time()]
             blackboard.set("CAS", cas)
 
@@ -102,7 +65,7 @@ class CollectionReader(BaseAnnotator):
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 
-class ThreadedAnnotator(BaseAnnotator):
+class ThreadedAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator"):
         """
         Default construction. Minimal one-time init!
@@ -191,7 +154,7 @@ class CaffeAnnotator(ThreadedAnnotator):
         blackboard = py_trees.Blackboard()
 
         cas = blackboard.get("CAS")
-        assert (isinstance(cas, CAS))
+        assert (isinstance(cas, robokudo_bt.cas.CAS))
         self.logger.debug("I'm working with the CAS created at %s" % cas.timestamp_readable)
 
         time.sleep(1)  # in s
@@ -244,18 +207,6 @@ def create_root(gui_manager):
 ##############################################################################
 # Main
 ##############################################################################
-
-
-class CAS:
-    def __init__(self):
-        self.timestamp = time.time()
-        dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
-        self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
-        self.percepts = {}
-        self.viewpoint = {}
-        self.annotations = []
-
-        self.percepts["color_image"] = np.zeros((640, 480, 3), dtype="uint8")
 
 
 # TODO Rewrite the GUI manager as a behavior?

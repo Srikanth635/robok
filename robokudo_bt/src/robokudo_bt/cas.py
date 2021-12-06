@@ -1,0 +1,27 @@
+import time
+import datetime
+
+import numpy as np
+
+class CAS:
+    def __init__(self):
+        self.timestamp = time.time()
+        dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
+        self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
+        self.percepts = {}
+        self.viewpoint = {}
+        self.annotations = []
+
+        self.percepts["color_image"] = np.zeros((640, 480, 3), dtype="uint8")
+
+        self.views = {}
+
+    def get(self, view_name: str):
+        return self.views[view_name]
+
+    def set(self, view_name: str, value):
+        self.views[view_name] = value
+
+    @staticmethod
+    def filter_by_type(type_to_include, input_list):
+        return [element for element in input_list if isinstance(element, type_to_include)]
