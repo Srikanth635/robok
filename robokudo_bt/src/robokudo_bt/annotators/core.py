@@ -43,11 +43,11 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         Get the CAS that is in the parent Robokudo pipeline.
         """
-        if self.parent == None:
-            return None
-        if type(self.parent) == robokudo_bt.pipeline.Pipeline:
-            self.logger.debug("found pipeline parent")
-            return self.parent.cas
-        else:
-            # TODO - make this better How can we traverse over bt nodes that are no annotators?
-            return None
+        current_parent = self.parent
+        while current_parent is not None:
+            if type(current_parent) == robokudo_bt.pipeline.Pipeline:
+                self.logger.debug("found pipeline parent")
+                return current_parent.cas
+            else:
+                current_parent = self.parent.parent
+        return None

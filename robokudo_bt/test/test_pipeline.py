@@ -3,6 +3,7 @@ import pytest
 import robokudo_bt.cas
 import robokudo_bt.types.annotation
 import robokudo_bt.types.scene
+from robokudo_bt.pipeline import Pipeline
 from src.robokudo.robokudo_bt.scripts.bt_main import CollectionReader, FailingAnnotator, CaffeAnnotator
 from robokudo_bt.annotators.core import BaseAnnotator
 
@@ -29,14 +30,38 @@ def create_test_tree():
     return root
 
 class TestPipeline(object):
-    def test_find_cas(self, function_setup):
-        root = py_trees.composites.Sequence("Sequence")
+    def test_find_cas_direct(self, function_setup):
+        root = Pipeline("Sequence")
         annotator1 = BaseAnnotator("1")
         annotator2 = BaseAnnotator("2")
         root.add_child(annotator1)
         root.add_child(annotator2)
 
-        annotator1.getCAS()
+        assert(root.cas == annotator1.getCAS())
+
+    def test_find_cas_from_deeper_leaf(self, function_setup):
+        root = Pipeline("Sequence")
+        annotator1 = BaseAnnotator("1")
+        annotator2 = BaseAnnotator("2")
+        annotatorInSelector = BaseAnnotator("annotatorInSelector")
+
+        selector = py_trees.composites.Selector("Selector")
+        success_after_two = py_trees.behaviours.Count(name="After Two",
+                                                      fail_until=2,
+                                                      running_until=2,
+                                                      success_until=10)
+        always_running = py_trees.behaviours.Running(name="Running")
+        selector.add_children([success_after_two, always_running, annotatorInSelector])
+
+        root.add_child(annotator1)
+        root.add_child(annotator2)
+        root.add_child(selector)
+
+
+
+
+        assert(root.cas == annotatorInSelector.getCAS())
+
 
 
 
