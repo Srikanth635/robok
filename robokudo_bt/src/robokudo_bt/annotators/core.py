@@ -1,6 +1,7 @@
 import py_trees
 import robokudo_bt.pipeline
 
+
 class BaseAnnotator(py_trees.behaviour.Behaviour):
     def __init__(self, name="Annotator"):
         """
