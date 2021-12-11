@@ -1,3 +1,5 @@
+import copy
+
 import py_trees
 
 import robokudo_bt.pipeline
@@ -13,8 +15,8 @@ class GUIManager(py_trees.behaviours.Behaviour):
     def __init__(self, name):
         super(GUIManager, self).__init__(name=name)
         # TODO Should this be threadsafe?
-        self.pipelines_to_update = []
-        self.pipelines = []
+        # self.pipelines_to_update = []
+        self.pipelines = {}
         self.gui_handlers = {}
 
     def setup(self, timeout):
@@ -29,20 +31,16 @@ class GUIManager(py_trees.behaviours.Behaviour):
         Called when first tick is received and anytime status is not running after.
         """
         self.logger.debug("%s.initialise()" % self.__class__.__name__)
-
-        # Collect all PipelineGUI Behaviors.
-        pipeline_guis = []
+        self.pipelines = {}
         # The GUIManager should live one level below the top-node (Parallel)
         for node in self.parent.iterate():
-            if isinstance(node, robokudo_bt.gui.PipelineGUI):
-                pipeline_guis.append(node)
-
-        self.pipelines = [pipeline_gui.parent for pipeline_gui in pipeline_guis]
+            if isinstance(node, robokudo_bt.pipeline.Pipeline):
+                self.pipelines[node.name] = node
 
         # Create GUIhandlers for all pipelines
-        for p in self.pipelines:
-            if p not in self.gui_handlers:
-                self.gui_handlers[p] = GUIHandler(p)
+        # for p in self.pipelines:
+        #     if p not in self.gui_handlers:
+        #         self.gui_handlers[p] = GUIHandler(p)
 
         pass
 
@@ -52,16 +50,28 @@ class GUIManager(py_trees.behaviours.Behaviour):
         """
         self.logger.debug("%s.update()" % self.__class__.__name__)
 
-        # Notify GUI Handlers if update triggers came in
-        while self.pipelines_to_update:
-            pipeline_to_update = self.pipelines_to_update.pop(0)
-            assert(isinstance(pipeline_to_update, robokudo_bt.pipeline.Pipeline))
-            gui_handler_for_pipeline = self.gui_handlers[pipeline_to_update]
-            assert(isinstance(gui_handler_for_pipeline, GUIHandler))
-            gui_handler_for_pipeline.update_image_next_time = True
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
+
+        for pipeline_name in annotator_output_pipeline_map_buffer.map:
+            if annotator_output_pipeline_map_buffer.map[pipeline_name].redraw:
+                self.logger.debug("%s.update(): Redraw flag on Pipeline %s is true. Copying data"
+                                  % (self.__class__.__name__, pipeline_name) )
+
+                annotator_output_pipeline_map_visualized.map[pipeline_name] = \
+                    copy.deepcopy(annotator_output_pipeline_map_buffer.map[pipeline_name])
+
+                annotator_output_pipeline_map_buffer.map[pipeline_name].redraw = False
+
+        for pipeline_name in annotator_output_pipeline_map_visualized.map:
+            assert(pipeline_name in self.pipelines)
+
+            if pipeline_name not in self.gui_handlers:
+                self.gui_handlers[pipeline_name] = GUIHandler(self.pipelines[pipeline_name])
 
         for gui_handler_key in self.gui_handlers:
-            self.logger.debug("Call handle on GUI Handler for " + str(gui_handler_key.name))
+            self.logger.debug("Call handle on GUI Handler for " + str(gui_handler_key))
             if not self.gui_handlers[gui_handler_key].handle(): # atleast one GUI has received a terminate command
                 return py_trees.common.Status.FAILURE
 
@@ -74,7 +84,10 @@ class GUIManager(py_trees.behaviours.Behaviour):
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
         if new_status is py_trees.Status.INVALID:
             self.logger.debug("It seems like the rest of the tree failed!")
-
-    def trigger_gui_update(self, pipeline_to_update : robokudo_bt.pipeline.Pipeline):
-        self.logger.debug("GUI Manager has been notified to update the pipeline  " + pipeline_to_update.name)
-        self.pipelines_to_update.append(pipeline_to_update)
+            # Which pipelines should get updated?
+            # TODO TRIGGER UPDATE
+            # self.trigger_gui_update()
+    #
+    # def trigger_gui_update(self, pipeline_to_update : robokudo_bt.pipeline.Pipeline):
+    #     self.logger.debug("GUI Manager has been notified to update the pipeline  " + pipeline_to_update.name)
+    #     self.pipelines_to_update.append(pipeline_to_update)

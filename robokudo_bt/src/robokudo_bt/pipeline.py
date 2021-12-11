@@ -3,6 +3,7 @@ import py_trees
 from robokudo_bt.annotators.outputs import AnnotatorOutputs
 from robokudo_bt.cas import CAS
 import robokudo_bt.annotators
+import robokudo_bt.annotators.outputs
 
 
 # A RoboKudo pipeline composed of annotators and their own cas
@@ -10,14 +11,38 @@ class Pipeline(py_trees.composites.Sequence):
     def __init__(self, name="Sequence", children=None, *args, **kwargs):
         super(Pipeline, self).__init__(name, children, *args, **kwargs)
         self.cas = CAS()
-        self.annotator_outputs = AnnotatorOutputs()
+        # self.update_gui_for_this_pipeline = False
+        # self.annotator_outputs = AnnotatorOutputs()
 
     def setup(self, timeout):
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        assert(isinstance(annotator_output_pipeline_map_buffer,
+                          robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap))
+        if self.name not in annotator_output_pipeline_map_buffer.map:
+            annotator_output_pipeline_map_buffer.map[self.name] = AnnotatorOutputs()
+
         annotators = self.get_annotators()
         for a in annotators:
-            self.annotator_outputs.init_annotator(a.name)
-
+            annotator_output_pipeline_map_buffer.map[self.name].init_annotator(a.name)
+        annotator_output_pipeline_map_buffer.map[self.name].redraw = True
         return True
 
     def get_annotators(self):
         return [child for child in self.children if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
+
+    def update(self):
+        super(Pipeline, self).update()
+        self.logger.debug("%s.update()" % self.__class__.__name__)
+
+    def terminate(self, new_status):
+        """
+        Called whenever behavior switches to !RUNNING state.
+        new_status can be SUCCESS, FAILURE or INVALID
+        """
+        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+        if new_status == py_trees.Status.SUCCESS:
+            blackboard = py_trees.blackboard.Blackboard()
+            annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+            annotator_output_pipeline_map_buffer.map[self.name].redraw = True

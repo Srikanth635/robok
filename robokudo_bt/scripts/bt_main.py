@@ -108,14 +108,26 @@ class ThreadedAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         # else
         self.compute_thread.join()
 
-        # blackboard = py_trees.blackboard.Blackboard()
-        # annotator_outputs = blackboard.get("annotator_outputs")
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        assert(isinstance(annotator_output_pipeline_map_buffer,
+                          robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap))
+
+        # TODO This should maybe be a method in BaseAnnotator
         pipeline = self.parent
-        assert (isinstance(pipeline, robokudo_bt.pipeline.Pipeline))
-        annotator_outputs = pipeline.annotator_outputs
+        annotator_outputs = annotator_output_pipeline_map_buffer.map[pipeline.name]
         assert (isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
         result_image = np.zeros((480, 640, 3), dtype="uint8")
         result_image[:] = (0, 128, 0)
+
+        import datetime
+        result_image = cv2.putText(result_image,
+                                              str(datetime.datetime.now()),
+                                              (50, 50),
+                                              cv2.FONT_HERSHEY_SIMPLEX,
+                                              0.5,
+                                              (0, 255, 0),
+                                              2)
 
         annotator_outputs.outputs[self.name]["image"] = result_image
         annotator_outputs.outputs[self.name]["renderNextTime"] = True
@@ -141,7 +153,7 @@ class ThreadedAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
         self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
-        time.sleep(2)  # in s
+        time.sleep(0.5)  # in s
         self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
     def terminate(self, new_status):
@@ -207,8 +219,9 @@ def create_root():
     seq = robokudo_bt.pipeline.Pipeline("RKPipeline")
 
     # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
-    for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), FailingAnnotator("FailingAnnotator"),
-                      CaffeAnnotator("CaffeAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
+    for annotator in [CollectionReader(), FailingAnnotator("FailingAnnotator"),
+                      CaffeAnnotator("CaffeAnnotator")]:
+        # CaffeAnnotator("CaffeAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
         seq.add_child(annotator)
         # gui_manager.register_annotator(annotator)
 

@@ -2,6 +2,7 @@ import cv2
 import py_trees
 
 import robokudo_bt.pipeline
+import robokudo_bt.annotators.outputs
 
 
 class GUIHandler(object):
@@ -10,9 +11,16 @@ class GUIHandler(object):
     Will also take care of the callback handling.
     """
 
-    def __init__(self, pipeline: robokudo_bt.pipeline.Pipeline):
+    def __init__(self, pipeline : robokudo_bt.pipeline.Pipeline):
         self.pipeline = pipeline
 
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
+
+        annotator_outputs = annotator_output_pipeline_map_visualized.map[self.pipeline.name]
+        assert(isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
+
+        # for now we assume that every annotator outputs an image
         self.active_annotator = self.pipeline.get_annotators()[0]
         self.active_annotator_i = 0
         # This variable will cause the update only to happen when the PipelineGUI has notified us
@@ -24,11 +32,20 @@ class GUIHandler(object):
         active_annotator_instance = self.active_annotator  # type: BaseAnnotator
         annotator_list = self.pipeline.get_annotators()
 
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
+        annotator_outputs = annotator_output_pipeline_map_visualized.map[self.pipeline.name]
+        assert(isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
+
+        if annotator_outputs.redraw:
+            annotator_outputs.redraw = False
+            self.update_image_next_time = True
+
         # Check if we have to render something
         if self.update_image_next_time:
             self.update_image_next_time = False
-            if self.pipeline.annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
-                img = self.pipeline.annotator_outputs.outputs[active_annotator_instance.name]["image"]
+            if annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
+                img = annotator_outputs.outputs[active_annotator_instance.name]["image"]
                 img_with_annotator_text = cv2.putText(img,
                                                       active_annotator_instance.name,
                                                       (15, 15),
