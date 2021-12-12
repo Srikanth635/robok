@@ -5,7 +5,7 @@ import robokudo_bt.gui_manager
 from robokudo_bt import garden
 
 from robokudo_bt.pipeline import Pipeline
-from src.robokudo.robokudo_bt.scripts.bt_main import CollectionReader, FailingAnnotator, CaffeAnnotator
+from src.robokudo.robokudo_bt.scripts.bt_main import FakeCollectionReaderAnnotator, FailingAnnotator, CaffeAnnotator
 from robokudo_bt.annotators.core import BaseAnnotator
 import robokudo_bt.garden
 import robokudo_bt.gui

@@ -10,9 +10,14 @@ import robokudo_bt.annotators.outputs
 class Pipeline(py_trees.composites.Sequence):
     def __init__(self, name="Sequence", children=None, *args, **kwargs):
         super(Pipeline, self).__init__(name, children, *args, **kwargs)
-        self.cas = CAS()
+        self.cas = None
+
+        self.create_new_cas()
         # self.update_gui_for_this_pipeline = False
         # self.annotator_outputs = AnnotatorOutputs()
+
+    def create_new_cas(self):
+        self.cas = CAS()
 
     def setup(self, timeout):
         blackboard = py_trees.blackboard.Blackboard()

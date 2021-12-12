@@ -4,7 +4,7 @@ import robokudo_bt.cas
 import robokudo_bt.types.annotation
 import robokudo_bt.types.scene
 from robokudo_bt.pipeline import Pipeline
-from src.robokudo.robokudo_bt.scripts.bt_main import CollectionReader, FailingAnnotator, CaffeAnnotator
+from src.robokudo.robokudo_bt.scripts.bt_main import FakeCollectionReaderAnnotator, FailingAnnotator, CaffeAnnotator
 from robokudo_bt.annotators.core import BaseAnnotator
 
 
@@ -24,7 +24,7 @@ def create_test_tree():
     root = py_trees.composites.Sequence("Sequence")
 
     # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
-    for annotator in [CollectionReader(), FailingAnnotator("FailingAnnotator"), CaffeAnnotator("CaffeAnnotator")]:
+    for annotator in [FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"), CaffeAnnotator("CaffeAnnotator")]:
         root.add_child(annotator)
 
     return root
@@ -37,7 +37,7 @@ class TestPipeline(object):
         root.add_child(annotator1)
         root.add_child(annotator2)
 
-        assert(root.cas == annotator1.getCAS())
+        assert(root.cas == annotator1.get_cas())
 
     def test_find_cas_from_deeper_leaf(self, function_setup):
         root = Pipeline("Sequence")
@@ -60,7 +60,7 @@ class TestPipeline(object):
 
 
 
-        assert(root.cas == annotatorInSelector.getCAS())
+        assert(root.cas == annotatorInSelector.get_cas())
 
 
 

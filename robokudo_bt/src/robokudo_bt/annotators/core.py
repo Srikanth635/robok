@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 import py_trees
 import robokudo_bt.pipeline
+import robokudo_bt.cas
 from queue import Queue
 
 
@@ -43,10 +44,10 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
-    def keyCallback(self, key):
+    def key_callback(self, key):
         self.logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
 
-    def getCAS(self):
+    def get_cas(self) -> robokudo_bt.cas.CAS:
         """
         Get the CAS that is in the parent Robokudo pipeline.
         """
@@ -55,6 +56,19 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
             if type(current_parent) == robokudo_bt.pipeline.Pipeline:
                 self.logger.debug("found pipeline parent")
                 return current_parent.cas
+            else:
+                current_parent = self.parent.parent
+        return None
+
+    def get_parent_pipeline(self) -> robokudo_bt.pipeline.Pipeline:
+        """
+        Get the pipeline of this annotator
+        """
+        current_parent = self.parent
+        while current_parent is not None:
+            if type(current_parent) == robokudo_bt.pipeline.Pipeline:
+                self.logger.debug("found pipeline parent")
+                return current_parent
             else:
                 current_parent = self.parent.parent
         return None
