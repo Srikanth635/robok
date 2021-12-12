@@ -45,6 +45,7 @@ class GUIHandler(object):
         if self.update_image_next_time:
             self.update_image_next_time = False
             if annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
+                print("Showing image")
                 img = annotator_outputs.outputs[active_annotator_instance.name]["image"]
                 img_with_annotator_text = cv2.putText(img,
                                                       active_annotator_instance.name,
@@ -78,6 +79,11 @@ class GUIHandler(object):
             self.active_annotator = annotator_list[self.active_annotator_i]
             self.update_image_next_time = True
             return True
+
+        # TODO properly seperate between different pipelines
+        if key == 32: # space
+            blackboard = py_trees.blackboard.Blackboard()
+            blackboard.set("pipeline_trigger", True)
 
         # all other keys can be handled by the annotator
         active_annotator_instance.keyCallback(key)

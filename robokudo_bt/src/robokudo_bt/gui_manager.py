@@ -72,6 +72,7 @@ class GUIManager(py_trees.behaviours.Behaviour):
 
         for gui_handler_key in self.gui_handlers:
             self.logger.debug("Call handle on GUI Handler for " + str(gui_handler_key))
+            # TODO this should be handled differently! We can't call waitKey properly in different handlers.
             if not self.gui_handlers[gui_handler_key].handle(): # atleast one GUI has received a terminate command
                 return py_trees.common.Status.FAILURE
 

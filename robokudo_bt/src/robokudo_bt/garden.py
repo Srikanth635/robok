@@ -13,6 +13,7 @@ def grow_tree(tree: py_trees.Behaviour):
     annotator_output_pipeline_map_buffer = robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap()
     blackboard.set("annotator_output_pipeline_map_visualized", annotator_output_pipeline_map_visualized)
     blackboard.set("annotator_output_pipeline_map_buffer", annotator_output_pipeline_map_buffer)
+    blackboard.set("pipeline_trigger", False)
     root = py_trees.composites.Parallel("RootNodeWithGUI")
     root.add_child(GUIManager("GUIManager"))
     root.add_child(tree)

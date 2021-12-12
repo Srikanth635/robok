@@ -21,6 +21,44 @@ import robokudo_bt.annotators.outputs
 # todo fix package.xml with proper dependencies
 
 
+class ClearAnnotatorOutputs(py_trees.Behaviour):
+    """
+    Put directly in the corresponding RK Pipeline
+    """
+    def __init__(self,name='ClearAnnotatorOutputs'):
+        super(ClearAnnotatorOutputs, self).__init__("ClearAnnotatorOutputs")
+
+    def update(self):
+        self.logger.debug("%s.update()" % (self.__class__.__name__))
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        assert (isinstance(annotator_output_pipeline_map_buffer,
+                   robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap))
+
+        # TODO This should maybe be a method in BaseAnnotator
+        pipeline = self.parent
+        annotator_outputs = annotator_output_pipeline_map_buffer.map[pipeline.name]
+        assert (isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
+        annotator_outputs.clear_outputs()
+
+        return py_trees.Status.SUCCESS
+
+
+class PipelineTrigger(robokudo_bt.annotators.core.BaseAnnotator):
+    def __init__(self, name="Pipelinetrigger"):
+        super(PipelineTrigger, self).__init__(name)
+
+    def update(self):
+        self.logger.debug("%s.update()" % (self.__class__.__name__))
+        blackboard = py_trees.blackboard.Blackboard()
+        pipeline_trigger = blackboard.get("pipeline_trigger")
+
+        if pipeline_trigger:
+            blackboard.set("pipeline_trigger", False)
+            return py_trees.Status.SUCCESS
+
+        return py_trees.Status.RUNNING
+
 class CollectionReader(robokudo_bt.annotators.core.BaseAnnotator):
     def __init__(self, name="CollectionReader"):
         """
@@ -219,7 +257,7 @@ def create_root():
     seq = robokudo_bt.pipeline.Pipeline("RKPipeline")
 
     # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
-    for annotator in [CollectionReader(), FailingAnnotator("FailingAnnotator"),
+    for annotator in [PipelineTrigger(), ClearAnnotatorOutputs(), CollectionReader(), FailingAnnotator("FailingAnnotator"),
                       CaffeAnnotator("CaffeAnnotator")]:
         # CaffeAnnotator("CaffeAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
         seq.add_child(annotator)
@@ -235,92 +273,6 @@ def create_root():
 # Main
 ##############################################################################
 
-
-# TODO Rewrite the GUI manager as a behavior?
-# Could simply be run in Parallel with a Sequence containing Annotators.
-# This will easily allow to scale the amount of pipelines with their own GUIs.
-# class GUIManager:
-#     def __init__(self, annotator_outputs):
-#         self.active_annotator = None
-#         self.active_annotator_i = None
-#         self.drawing_annotators = []
-#         self.annotator_outputs = annotator_outputs
-#         # self.first_run = True
-#
-#     """
-#     Return false if program should be terminated
-#     """
-#
-#     def handle(self):
-#         assert (self.active_annotator is not None)
-#
-#         # blackboard = py_trees.blackboard.Blackboard()
-#         # img = blackboard.get("visualizer_image")
-#
-#         active_annotator_instance = self.active_annotator  # type: BaseAnnotator
-#
-#         # Check if we have to render something
-#         if self.annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
-#             img = self.annotator_outputs.outputs[active_annotator_instance.name]["image"]
-#             img_with_annotator_text = cv2.putText(img,
-#                                                   active_annotator_instance.name,
-#                                                   (15, 15),
-#                                                   cv2.FONT_HERSHEY_SIMPLEX,
-#                                                   0.5,
-#                                                   (0, 255, 0),
-#                                                   2)
-#             cv2.imshow("RoboKudo", img_with_annotator_text)
-#
-#         key = cv2.waitKey(1)
-#
-#         if key == -1:  # no key pressed. return directly
-#             return True
-#
-#         print("GUI Manager received key: %i" % key)
-#
-#         if key == 27:  # ESC
-#             return False
-#
-#         if key == 81:  # left arrow
-#             self.active_annotator_i = len(self.drawing_annotators) - 1 \
-#                 if self.active_annotator_i == 0 else self.active_annotator_i - 1
-#             self.active_annotator = self.drawing_annotators[self.active_annotator_i]
-#             return True
-#
-#         if key == 83:  # right arrow
-#             self.active_annotator_i = 0 \
-#                 if self.active_annotator_i == len(self.drawing_annotators) - 1 else self.active_annotator_i + 1
-#             self.active_annotator = self.drawing_annotators[self.active_annotator_i]
-#             return True
-#
-#         # all other keys can be handled by the annotator
-#         active_annotator_instance.keyCallback(key)
-#
-#         return True
-#
-#     # For now we make the assumption that annotators are not destroyed or added during runtime
-#     # Annotator is a Annotator instance
-#     def register_annotator(self, annotator):
-#         self.drawing_annotators.append(annotator)
-#         self.annotator_outputs.init_annotator(annotator.name)
-#
-#         if self.active_annotator is None:
-#             self.active_annotator = annotator
-#             self.active_annotator_i = 0
-
-
-# class AnnotatorOutputs:
-#     def __init__(self):
-#         self.outputs = {}  # key : Annotatorname, value: {'image' = x ,'cloud' =  y, 'lock' = RLock? , 'renderNextTime' = True/False}
-#
-#     def init_annotator(self, annotator_name):
-#         self.outputs[annotator_name] = {
-#             "image": np.zeros((640, 480, 3), dtype="uint8"),
-#             "cloud": None,
-#             "lock": None,
-#             "renderNextTime": True  # render defaults on first run
-#         }
-#
 
 
 def main():
@@ -345,11 +297,8 @@ def main():
             assert (isinstance(root, py_trees.BehaviourTree))
             root.tick()
             print("\n")
-            # print(py_trees.display.ascii_tree(root, ))
             py_trees.display.print_ascii_tree(root.root, show_status=True)
 
-            # print(py_trees.display.unicode_tree(root=root, show_status=True))
-            # TODO Cancel Execution when GUI is escaped
             if root.root.children[0].status == py_trees.Status.FAILURE:
                 return
 

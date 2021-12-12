@@ -2,6 +2,9 @@ import numpy as np
 
 
 # TODO Integrate
+from lxml.objectify import annotate
+
+
 class AnnotatorOutputStruct:
     def __init__(self):
         self.image = np.zeros((640, 480, 3), dtype="uint8")
@@ -21,6 +24,11 @@ class AnnotatorOutputs:
             "lock": None,
             "renderNextTime": True  # render defaults on first run
         }
+
+    def clear_outputs(self):
+        annotator_names = [key for key in self.outputs]
+        for name in annotator_names:
+            self.init_annotator(name)
 
 
 class AnnotatorOutputPerPipelineMap:

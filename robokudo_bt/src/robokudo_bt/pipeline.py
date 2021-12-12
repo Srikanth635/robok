@@ -34,6 +34,11 @@ class Pipeline(py_trees.composites.Sequence):
     def update(self):
         super(Pipeline, self).update()
         self.logger.debug("%s.update()" % self.__class__.__name__)
+        if(self.status == py_trees.Status.FAILURE):
+            self.logger.debug("%s: Previous execution was a failure. Update GUI." % self.status)
+            blackboard = py_trees.blackboard.Blackboard()
+            annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+            annotator_output_pipeline_map_buffer.map[self.name].redraw = True
 
     def terminate(self, new_status):
         """
