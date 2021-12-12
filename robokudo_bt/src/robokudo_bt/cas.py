@@ -3,6 +3,7 @@ import datetime
 
 import numpy as np
 
+
 class CAS:
     def __init__(self):
         self.timestamp = time.time()

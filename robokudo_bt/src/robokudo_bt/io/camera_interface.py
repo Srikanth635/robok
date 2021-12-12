@@ -9,6 +9,7 @@ import robokudo_bt.cas
 import cv2
 import numpy as np
 
+
 class CameraInterface(object):
     def __init__(self):
         self._has_new_data = False
@@ -18,6 +19,7 @@ class CameraInterface(object):
 
     def set_data(self, cas: robokudo_bt.cas.CAS):
         pass
+
 
 class KinectCameraInterface(CameraInterface):
     def __init__(self):
@@ -42,7 +44,7 @@ class KinectCameraInterface(CameraInterface):
         if not self.has_new_data():
             return
 
-        cas.set("ts",127218)
+        cas.set("ts", 127218)
         self.lock.acquire()
         cas.set("color_image", copy.deepcopy(self.color))
         self._has_new_data = False

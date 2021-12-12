@@ -1,0 +1,77 @@
+import py_trees
+
+import robokudo_bt.annotators
+import robokudo_bt.annotators.core
+import robokudo_bt.annotators.outputs
+import robokudo_bt.io
+import robokudo_bt.io.collection_reader
+
+
+class CollectionReaderAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
+    def __init__(self, name="CollectionReader"):
+        """
+        Default construction. Minimal one-time init!
+        """
+        super(CollectionReaderAnnotator, self).__init__(name)
+        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+
+        self.collection_readers = []
+
+    def setup(self, timeout):
+        self.collection_readers.append(robokudo_bt.io.collection_reader.CollectionReader())
+        self.logger.debug("%s.setup()" % self.__class__.__name__)
+        return True
+
+    def initialise(self):
+        """
+        Called when first tick is received and anytime status is not running after.
+        """
+        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+
+        # Clear all feedback messages when Collection Reader starts over
+        assert (isinstance(self.parent, py_trees.composites.Sequence))
+        for child in self.parent.children:
+            child.feedback_message = ''
+
+        # TODO check against proper config
+        if len(self.collection_readers) == 0:
+            self.collection_readers.append(robokudo_bt.io.collection_reader.CollectionReader())
+
+            for collection_reader in self.collection_readers:
+                collection_reader.init()
+
+    def update(self):
+        """
+        Called every time the behavior is ticked.
+        """
+        # self.feedback_message = "Got sensor data!"
+        # # Create a new CAS
+        # blackboard = py_trees.Blackboard()
+        # cas = robokudo_bt.cas.CAS()
+        # cas.percepts = [time.time()]
+        # blackboard.set("CAS", cas)
+
+        all_crs_have_data = True
+        for collection_reader in self.collection_readers:
+            all_crs_have_data = all_crs_have_data & collection_reader.camera_interface.has_new_data()
+
+        if all_crs_have_data:
+            self.logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
+            pipeline = self.get_parent_pipeline()
+            pipeline.create_new_cas()
+
+            for collection_reader in self.collection_readers:
+                collection_reader.camera_interface.set_data(self.get_cas())
+
+            self.feedback_message = "Got sensor data..."
+            return py_trees.Status.SUCCESS
+        else:
+            self.feedback_message = "Waiting for incoming sensor data ..."
+            return py_trees.Status.RUNNING
+
+    def terminate(self, new_status):
+        """
+        Called whenever behavior switches to !RUNNING state.
+        new_status can be SUCCESS, FAILURE or INVALID
+        """
+        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))

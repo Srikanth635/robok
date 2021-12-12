@@ -1,11 +1,14 @@
 import threading
 import time
+from typing import Optional
 
 import cv2
 import numpy as np
 import py_trees
 import robokudo_bt.pipeline
 import robokudo_bt.cas
+import robokudo_bt.annotators.outputs
+
 from queue import Queue
 
 
@@ -47,7 +50,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
     def key_callback(self, key):
         self.logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
 
-    def get_cas(self) -> robokudo_bt.cas.CAS:
+    def get_cas(self) -> Optional[robokudo_bt.cas.CAS]:
         """
         Get the CAS that is in the parent Robokudo pipeline.
         """
@@ -60,7 +63,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
                 current_parent = self.parent.parent
         return None
 
-    def get_parent_pipeline(self) -> robokudo_bt.pipeline.Pipeline:
+    def get_parent_pipeline(self) -> Optional[robokudo_bt.pipeline.Pipeline]:
         """
         Get the pipeline of this annotator
         """
@@ -72,6 +75,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
             else:
                 current_parent = self.parent.parent
         return None
+
 
 class ThreadedAnnotator(BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator"):
@@ -113,8 +117,8 @@ class ThreadedAnnotator(BaseAnnotator):
 
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
-        assert(isinstance(annotator_output_pipeline_map_buffer,
-                          robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap))
+        assert (isinstance(annotator_output_pipeline_map_buffer,
+                           robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap))
 
         # TODO This should maybe be a method in BaseAnnotator
         pipeline = self.parent
@@ -146,7 +150,7 @@ class ThreadedAnnotator(BaseAnnotator):
         if self.success_queue.empty():
             return py_trees.common.Status.SUCCESS
 
-        if self.success_queue.get() == False:
+        if not self.success_queue.get():
             return py_trees.common.Status.FAILURE
 
         return py_trees.common.Status.SUCCESS
@@ -165,4 +169,3 @@ class ThreadedAnnotator(BaseAnnotator):
         new_status can be SUCCESS, FAILURE or INVALID
         """
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
-

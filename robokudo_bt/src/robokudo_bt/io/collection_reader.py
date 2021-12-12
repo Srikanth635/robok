@@ -1,5 +1,6 @@
 import robokudo_bt.io.camera_interface
 
+
 class CollectionReader(object):
     def __init__(self):
         self.interface_type = ""
@@ -9,4 +10,3 @@ class CollectionReader(object):
     def init(self):
         self.interface_type = "Kinect"
         self.camera_interface = robokudo_bt.io.camera_interface.KinectCameraInterface()
-
