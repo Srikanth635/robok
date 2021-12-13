@@ -1,10 +1,14 @@
 #!/usr/bin/env python
+import copy
 
+import cv2
+import numpy as np
 import py_trees
 # import py_trees.console as console
 import time
 from queue import Queue
 import robokudo_bt.cas
+from robokudo_bt.cas import CASViews
 import robokudo_bt.annotators.core
 import robokudo_bt.pipeline
 import robokudo_bt.garden
@@ -86,12 +90,23 @@ class CaffeAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
         self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
-        # Get data from CAS:
-        # blackboard = py_trees.Blackboard()
-        #
-        # cas = blackboard.get("CAS")
-        # assert (isinstance(cas, robokudo_bt.cas.CAS))
-        # self.logger.debug("I'm working with the CAS created at %s" % cas.timestamp_readable)
+
+        self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        vis = copy.deepcopy(self.color)
+
+        # result_image = np.zeros((480, 640, 3), dtype="uint8")
+        # result_image[:] = (128, 128, 0)
+
+        import datetime
+        vis = cv2.putText(vis,
+                                   str(datetime.datetime.now()),
+                                   (50, 50),
+                                   cv2.FONT_HERSHEY_SIMPLEX,
+                                   0.5,
+                                   (0, 255, 0),
+                                   2)
+        vis = cv2.rectangle(vis, (400,400), (650, 650), (0, 0, 255), 2)
+        self.get_annotator_output_struct().set_image(vis)
 
         time.sleep(1)  # in s
 

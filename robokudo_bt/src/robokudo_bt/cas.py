@@ -4,6 +4,10 @@ import datetime
 import numpy as np
 
 
+class CASViews:
+    COLOR_IMAGE = "color_image"
+    TIMESTAMP = "timestamp"
+
 class CAS:
     def __init__(self):
         self.timestamp = time.time()

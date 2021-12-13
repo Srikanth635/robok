@@ -5,6 +5,7 @@ import rospy
 from sensor_msgs.msg import CompressedImage
 
 import robokudo_bt.cas
+from robokudo_bt.cas import CASViews
 
 import cv2
 import numpy as np
@@ -44,8 +45,8 @@ class KinectCameraInterface(CameraInterface):
         if not self.has_new_data():
             return
 
-        cas.set("ts", 127218)
+        cas.set(CASViews.TIMESTAMP, 127218)
         self.lock.acquire()
-        cas.set("color_image", copy.deepcopy(self.color))
+        cas.set(CASViews.COLOR_IMAGE, copy.deepcopy(self.color))
         self._has_new_data = False
         self.lock.release()

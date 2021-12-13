@@ -3,6 +3,7 @@ import py_trees
 import robokudo_bt.annotators
 import robokudo_bt.annotators.core
 import robokudo_bt.annotators.outputs
+from robokudo_bt.cas import CASViews
 
 
 class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
@@ -15,7 +16,7 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         self.color = None
 
     def update(self):
-        self.color = self.get_cas().get("color_image")
+        self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
         # annotator_outputs = self.get_annotator_outputs()
         # annotator_outputs.outputs[self.name]["image"] = self.color
         # annotator_outputs.outputs[self.name]["renderNextTime"] = True

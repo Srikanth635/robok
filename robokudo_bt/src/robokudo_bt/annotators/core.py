@@ -130,22 +130,19 @@ class ThreadedAnnotator(BaseAnnotator):
         self.compute_thread.join()
 
         # annotator_outputs = self.get_annotator_outputs()
-        result_image = np.zeros((480, 640, 3), dtype="uint8")
-        result_image[:] = (0, 128, 0)
-
-        import datetime
-        result_image = cv2.putText(result_image,
-                                   str(datetime.datetime.now()),
-                                   (50, 50),
-                                   cv2.FONT_HERSHEY_SIMPLEX,
-                                   0.5,
-                                   (0, 255, 0),
-                                   2)
-
-        # annotator_outputs.outputs[self.name]["image"] = result_image
-        # annotator_outputs.outputs[self.name]["renderNextTime"] = True
-        # annotator_outputs.outputs[self.name].set_image(result_image)
-        self.get_annotator_output_struct().set_image(result_image)
+        # result_image = np.zeros((480, 640, 3), dtype="uint8")
+        # result_image[:] = (0, 128, 0)
+        #
+        # import datetime
+        # result_image = cv2.putText(result_image,
+        #                            str(datetime.datetime.now()),
+        #                            (50, 50),
+        #                            cv2.FONT_HERSHEY_SIMPLEX,
+        #                            0.5,
+        #                            (0, 255, 0),
+        #                            2)
+        #
+        # self.get_annotator_output_struct().set_image(result_image)
 
         # Read return value from the compute method
         assert (isinstance(self.success_queue, Queue))
