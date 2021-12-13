@@ -7,7 +7,9 @@ import robokudo_bt.pipeline
 class SetPipelineRedraw(py_trees.behaviour.Behaviour):
     """
     A Behavior that is used to indicate that the GUI output of the owning Pipeline
-    should render its AnnotatorOutputs in the next turn.
+    should already render its AnnotatorOutputs in the next tick().
+    This might be useful, if you want to render your current AnnotatorOutputs
+    while still running the Pipeline.
     Put this Behavior directly as a child on a robokudo_bt.pipeline.Pipeline
     """
     def __init__(self, name="SetPipelineRedraw"):

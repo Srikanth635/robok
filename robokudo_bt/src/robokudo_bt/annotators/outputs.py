@@ -8,7 +8,14 @@ class AnnotatorOutputStruct:
         self.image = np.zeros((640, 480, 3), dtype="uint8")
         self.cloud = None
         self.lock = None
-        self.renderNextTime = True  # render defaults on first run
+        self.render_next_time = True  # render defaults on first run
+
+    def set_image(self, img):
+        """
+        Set the image in this AnnotatorOutputStruct and instruct the GUI to render it next time.
+        """
+        self.image = img
+        self.render_next_time = True
 
 class AnnotatorOutputs:
     def __init__(self):
@@ -16,12 +23,13 @@ class AnnotatorOutputs:
         self.redraw = True
 
     def init_annotator(self, annotator_name):
-        self.outputs[annotator_name] = {
-            "image": np.zeros((640, 480, 3), dtype="uint8"),
-            "cloud": None,
-            "lock": None,
-            "renderNextTime": True  # render defaults on first run
-        }
+        self.outputs[annotator_name] = AnnotatorOutputStruct()
+        # self.outputs[annotator_name] = {
+        #     "image": np.zeros((640, 480, 3), dtype="uint8"),
+        #     "cloud": None,
+        #     "lock": None,
+        #     "renderNextTime": True  # render defaults on first run
+        # }
 
     def clear_outputs(self):
         annotator_names = [key for key in self.outputs]

@@ -87,6 +87,9 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         assert (isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
         return annotator_outputs
 
+    def get_annotator_output_struct(self) -> robokudo_bt.annotators.outputs.AnnotatorOutputStruct:
+        return self.get_annotator_outputs().outputs[self.name]
+
 
 class ThreadedAnnotator(BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator"):
@@ -126,7 +129,7 @@ class ThreadedAnnotator(BaseAnnotator):
         # else
         self.compute_thread.join()
 
-        annotator_outputs = self.get_annotator_outputs()
+        # annotator_outputs = self.get_annotator_outputs()
         result_image = np.zeros((480, 640, 3), dtype="uint8")
         result_image[:] = (0, 128, 0)
 
@@ -139,8 +142,10 @@ class ThreadedAnnotator(BaseAnnotator):
                                    (0, 255, 0),
                                    2)
 
-        annotator_outputs.outputs[self.name]["image"] = result_image
-        annotator_outputs.outputs[self.name]["renderNextTime"] = True
+        # annotator_outputs.outputs[self.name]["image"] = result_image
+        # annotator_outputs.outputs[self.name]["renderNextTime"] = True
+        # annotator_outputs.outputs[self.name].set_image(result_image)
+        self.get_annotator_output_struct().set_image(result_image)
 
         # Read return value from the compute method
         assert (isinstance(self.success_queue, Queue))

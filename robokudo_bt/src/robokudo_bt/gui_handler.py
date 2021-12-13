@@ -44,9 +44,11 @@ class GUIHandler(object):
         # Check if we have to render something
         if self.update_image_next_time:
             self.update_image_next_time = False
-            if annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
+            if annotator_outputs.outputs[active_annotator_instance.name].render_next_time:
+            # if annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
                 print("Showing image")
-                img = annotator_outputs.outputs[active_annotator_instance.name]["image"]
+                # img = annotator_outputs.outputs[active_annotator_instance.name]["image"]
+                img = annotator_outputs.outputs[active_annotator_instance.name].image
                 img_with_annotator_text = cv2.putText(img,
                                                       active_annotator_instance.name,
                                                       (15, 15),
