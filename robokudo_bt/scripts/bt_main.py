@@ -8,6 +8,7 @@ import robokudo_bt.cas
 import robokudo_bt.annotators.core
 import robokudo_bt.pipeline
 import robokudo_bt.garden
+import robokudo_bt.gui
 import robokudo_bt.annotators.outputs
 import robokudo_bt.annotators.core
 import robokudo_bt.io.collection_reader
@@ -131,18 +132,32 @@ class FailingAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
 def create_root():
     # root = py_trees.composites.Parallel("RootNodeWithGUI")
 
-    seq = robokudo_bt.pipeline.Pipeline("RKPipeline")
+    # create second 'pipeline
+    second_seq = py_trees.composites.Sequence(name="BS Pipeline")
+    second_seq.add_children([
+        py_trees.behaviours.Count(name="Annotator A", fail_until=-1, running_until=9, success_until=10),
+        py_trees.behaviours.Count(name="Annotator B", fail_until=-1, running_until=9, success_until=10),
+        py_trees.behaviours.SuccessEveryN("Repeat Done?", 2)
+    ])
 
-    # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
-    for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
+    # selector = py_trees.composites.Selector(children=[second_seq])
+    # condition = py_trees.decorators.Condition(selector)
+    condition = py_trees.decorators.Condition(second_seq)
+
+    seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
+
+    # for annotator in [robokudo_bt.annotators.CollectionReader(), ThreadedAnnotator("ImagePreprocessor"),
+    # for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
     # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
-    # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(),
-    #                   ImagePreprocessorAnnotator("ImagePreprocessor"),
+    for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(),
+                      ImagePreprocessorAnnotator("ImagePreprocessor"),
                       CaffeAnnotator("CaffeAnnotator")]:
+                      # CaffeAnnotator("CaffeAnnotator")]:
         # CaffeAnnotator("CaffeAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
         seq.add_child(annotator)
         # gui_manager.register_annotator(annotator)
-
+    seq.add_child(robokudo_bt.gui.SetPipelineRedraw())
+    seq.add_child(condition)
     # root.add_child(GUIBehaviorManager("GUIBehaviorManager"))
     # root.add_child(seq)
 

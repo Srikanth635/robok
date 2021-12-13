@@ -76,6 +76,17 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
                 current_parent = self.parent.parent
         return None
 
+    def get_annotator_outputs(self) -> robokudo_bt.annotators.outputs.AnnotatorOutputs:
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        assert (isinstance(annotator_output_pipeline_map_buffer,
+                           robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap))
+
+        pipeline = self.get_parent_pipeline()
+        annotator_outputs = annotator_output_pipeline_map_buffer.map[pipeline.name]
+        assert (isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
+        return annotator_outputs
+
 
 class ThreadedAnnotator(BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator"):
@@ -115,15 +126,7 @@ class ThreadedAnnotator(BaseAnnotator):
         # else
         self.compute_thread.join()
 
-        blackboard = py_trees.blackboard.Blackboard()
-        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
-        assert (isinstance(annotator_output_pipeline_map_buffer,
-                           robokudo_bt.annotators.outputs.AnnotatorOutputPerPipelineMap))
-
-        # TODO This should maybe be a method in BaseAnnotator
-        pipeline = self.parent
-        annotator_outputs = annotator_output_pipeline_map_buffer.map[pipeline.name]
-        assert (isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
+        annotator_outputs = self.get_annotator_outputs()
         result_image = np.zeros((480, 640, 3), dtype="uint8")
         result_image[:] = (0, 128, 0)
 

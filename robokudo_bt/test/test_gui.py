@@ -31,7 +31,7 @@ class TestGUIObject(object):
         root = Pipeline("Sequence")
         annotator1 = BaseAnnotator("1")
         annotator2 = BaseAnnotator("2")
-        pipeline_gui = robokudo_bt.gui.PipelineGUI("P1")
+        pipeline_gui = robokudo_bt.gui.SetPipelineRedraw("P1")
 
         root.add_child(annotator1)
         root.add_child(annotator2)
@@ -49,7 +49,7 @@ class TestGUIObject(object):
         root = Pipeline("Sequence")
         annotator1 = BaseAnnotator("1")
         annotator2 = BaseAnnotator("2")
-        pipeline_gui = robokudo_bt.gui.PipelineGUI("P1")
+        pipeline_gui = robokudo_bt.gui.SetPipelineRedraw("P1")
 
         root.add_child(annotator1)
         root.add_child(annotator2)
