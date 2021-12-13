@@ -134,10 +134,10 @@ def create_root():
     seq = robokudo_bt.pipeline.Pipeline("RKPipeline")
 
     # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
-    # for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
+    for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
     # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
-    for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(),
-                      ImagePreprocessorAnnotator("ImagePreprocessor"),
+    # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(),
+    #                   ImagePreprocessorAnnotator("ImagePreprocessor"),
                       CaffeAnnotator("CaffeAnnotator")]:
         # CaffeAnnotator("CaffeAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
         seq.add_child(annotator)
@@ -156,7 +156,7 @@ def create_root():
 
 def main():
     py_trees.logging.level = py_trees.logging.Level.DEBUG
-    rospy.init_node('RoboKudo', anonymous=True)
+    rospy.init_node('RoboKudo')
     # annotator_outputs = robokudo_bt.AnnotatorOutputs()
     # gui_manager = GUIManager(annotator_outputs)
 

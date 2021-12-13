@@ -1,5 +1,9 @@
+import functools
+
 import py_trees
-from py_trees import BehaviourTree
+# from py_trees import BehaviourTree
+import py_trees_ros.visitors
+from py_trees_ros.trees import BehaviourTree
 
 import robokudo_bt.annotators.core
 import robokudo_bt.annotators.outputs
@@ -17,8 +21,8 @@ def grow_tree(tree: py_trees.Behaviour):
     root = py_trees.composites.Parallel("RootNodeWithGUI")
     root.add_child(GUIManager("GUIManager"))
     root.add_child(tree)
-    root.setup(0)
 
     behavior_tree = BehaviourTree(root)
+    behavior_tree.setup(20)
 
     return behavior_tree
