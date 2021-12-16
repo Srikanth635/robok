@@ -15,6 +15,7 @@ import robokudo_bt.garden
 import robokudo_bt.gui
 import robokudo_bt.annotators.outputs
 import robokudo_bt.annotators.core
+import robokudo_bt.annotators.query
 import robokudo_bt.io.collection_reader
 
 from timeit import default_timer as timer
@@ -164,17 +165,21 @@ def create_root():
     # for annotator in [robokudo_bt.annotators.CollectionReader(), ThreadedAnnotator("ImagePreprocessor"),
     # for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
     # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
-    for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(),
-                      ImagePreprocessorAnnotator("ImagePreprocessor"),
-                      CaffeAnnotator("CaffeAnnotator")]:
-                      # CaffeAnnotator("CaffeAnnotator")]:
+    for annotator in [
+                    robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+                    robokudo_bt.annotators.query.QueryAnnotator(),
+                    CollectionReaderAnnotator(),
+                    ImagePreprocessorAnnotator("ImagePreprocessor"),
+                    CaffeAnnotator("CaffeAnnotator"),
+                    robokudo_bt.annotators.query.QueryReply()]:
+
+        # CaffeAnnotator("CaffeAnnotator")]:
         # CaffeAnnotator("CaffeAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
         seq.add_child(annotator)
         # gui_manager.register_annotator(annotator)
-    seq.add_child(robokudo_bt.gui.SetPipelineRedraw())
-    seq.add_child(condition)
-    # root.add_child(GUIBehaviorManager("GUIBehaviorManager"))
-    # root.add_child(seq)
+
+    # seq.add_child(robokudo_bt.gui.SetPipelineRedraw())
+    # seq.add_child(condition)
 
     return seq
 

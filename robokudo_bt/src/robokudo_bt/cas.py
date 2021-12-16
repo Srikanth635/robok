@@ -1,3 +1,4 @@
+import copy
 import time
 import datetime
 
@@ -7,6 +8,7 @@ import numpy as np
 class CASViews:
     COLOR_IMAGE = "color_image"
     TIMESTAMP = "timestamp"
+    QUERY = "query"
 
 class CAS:
     def __init__(self):
@@ -25,7 +27,7 @@ class CAS:
         return self.views[view_name]
 
     def set(self, view_name: str, value):
-        self.views[view_name] = value
+        self.views[view_name] = copy.deepcopy(value)
 
     @staticmethod
     def filter_by_type(type_to_include, input_list):

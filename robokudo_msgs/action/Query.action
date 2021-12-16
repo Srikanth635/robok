@@ -1,0 +1,8 @@
+#goal
+string query
+---
+#result
+string result
+---
+#feedback
+string feedback

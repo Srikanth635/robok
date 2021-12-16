@@ -12,6 +12,7 @@ find_package(catkin REQUIRED COMPONENTS
   py_trees_ros
   rospy
   std_msgs
+  robokudo_msgs
 )
 
 ## System dependencies are found with CMake's conventions
