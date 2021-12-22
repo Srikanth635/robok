@@ -8,7 +8,7 @@ from robokudo_bt.identifier import BBIdentifier
 import robokudo_msgs.msg
 from robokudo_bt.cas import CASViews
 
-
+# TODO Shutdown node cleanly to terminate the program properly
 class QueryAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
     def __init__(self, name="QueryAnnotator"):
         super(QueryAnnotator, self).__init__(name)

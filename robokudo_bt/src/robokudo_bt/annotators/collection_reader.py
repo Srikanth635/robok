@@ -18,7 +18,7 @@ class CollectionReaderAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         self.collection_readers = []
 
     def setup(self, timeout):
-        self.collection_readers.append(robokudo_bt.io.collection_reader.CollectionReader())
+        # self.collection_readers.append(robokudo_bt.io.collection_reader.CollectionReader())
         self.logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 

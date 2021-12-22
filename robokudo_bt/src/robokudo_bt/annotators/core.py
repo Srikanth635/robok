@@ -63,7 +63,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
                 current_parent = self.parent.parent
         return None
 
-    def get_parent_pipeline(self) -> Optional[robokudo_bt.pipeline.Pipeline]:
+    def get_parent_pipeline(self) -> Optional['robokudo_bt.pipeline.Pipeline']:
         """
         Get the pipeline of this annotator
         """

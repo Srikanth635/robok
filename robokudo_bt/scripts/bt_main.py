@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import copy
+import sys
 
 import cv2
 import numpy as np
@@ -197,7 +198,12 @@ def main():
 
     # root = create_root(gui_managergui_manager)
     root = robokudo_bt.garden.grow_tree(create_root())
-    # root.setup(0)
+
+    # mimic the setup_with_descendants available in newer versions
+    for child in root.root.children:
+        for node in child.iterate():
+            node.setup(0)
+        root.root.setup(0)
 
     blackboard = py_trees.blackboard.Blackboard()
     blackboard.set("CAS", None)
@@ -206,7 +212,9 @@ def main():
     # blackboard.set("visualizer_image", np.zeros((480, 640, 3), dtype="uint8"))
 
     rate = rospy.Rate(5)  # in hz
-    for i in range(1, 5000):
+    # for i in range(1, 5000):
+    i = 0
+    while not rospy.is_shutdown():
         try:
             print("\n--------- Tick {0} ---------\n".format(i))
             assert (isinstance(root, py_trees.BehaviourTree))
@@ -218,11 +226,11 @@ def main():
             py_trees.display.print_ascii_tree(root.root, show_status=True)
 
             if root.root.children[0].status == py_trees.Status.FAILURE:
-                return
-
-            rate.sleep()
+                quit()
+            i = i + 1
         except KeyboardInterrupt:
             break
+        rate.sleep()
     print("\n")
 
 

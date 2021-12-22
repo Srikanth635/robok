@@ -2,7 +2,6 @@ import numpy as np
 import py_trees
 import robokudo_bt.annotators.outputs
 
-# TODO get away from dict and use this struct instead
 class AnnotatorOutputStruct:
     def __init__(self):
         self.image = np.zeros((640, 480, 3), dtype="uint8")
@@ -19,17 +18,11 @@ class AnnotatorOutputStruct:
 
 class AnnotatorOutputs:
     def __init__(self):
-        self.outputs = {}  # key : Annotatorname, value: {'image' = x ,'cloud' =  y, 'lock' = RLock? , 'renderNextTime' = True/False}
+        self.outputs = {}
         self.redraw = True
 
     def init_annotator(self, annotator_name):
         self.outputs[annotator_name] = AnnotatorOutputStruct()
-        # self.outputs[annotator_name] = {
-        #     "image": np.zeros((640, 480, 3), dtype="uint8"),
-        #     "cloud": None,
-        #     "lock": None,
-        #     "renderNextTime": True  # render defaults on first run
-        # }
 
     def clear_outputs(self):
         annotator_names = [key for key in self.outputs]
