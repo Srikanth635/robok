@@ -62,6 +62,63 @@ class TestPipeline(object):
 
         assert(root.cas == annotatorInSelector.get_cas())
 
+    def test_get_annotators_nested(self, function_setup):
+        root = Pipeline("Sequence")
+        annotator1 = BaseAnnotator("1")
+        annotator3 = BaseAnnotator("3")
 
+        sub_sequence = py_trees.Sequence("SubSequence")
+        annotator2 = BaseAnnotator("2")
+        sub_sequence.add_child(annotator2)
 
+        root.add_child(annotator1)
+        root.add_child(sub_sequence)
+        root.add_child(annotator3)
+
+        assert(root.get_annotators() == [annotator1, annotator2, annotator3])
+
+    def test_pipeline_children1(self, function_setup):
+        root = Pipeline("Sequence")
+        annotator1 = BaseAnnotator("1")
+        annotator3 = BaseAnnotator("3")
+
+        sub_sequence = py_trees.Sequence("SubSequence")
+        annotator2 = BaseAnnotator("2")
+        sub_sequence.add_child(annotator2)
+
+        root.add_child(annotator1)
+        root.add_child(sub_sequence)
+        root.add_child(annotator3)
+
+        assert(root.pipeline_children() == [annotator1, annotator2, sub_sequence, annotator3])
+
+    def test_pipeline_children2(self, function_setup):
+        root = Pipeline("Sequence")
+        annotator1 = BaseAnnotator("1")
+        annotator3 = BaseAnnotator("3")
+
+        sub_pipeline = Pipeline("Subsequence")
+        annotator2 = BaseAnnotator("2")
+        sub_pipeline.add_child(annotator2)
+
+        root.add_child(annotator1)
+        root.add_child(sub_pipeline)
+        root.add_child(annotator3)
+
+        assert(root.pipeline_children() == [annotator1, annotator3])
+
+    def test_pipeline_children3(self, function_setup):
+        root = Pipeline("Sequence")
+        annotator1 = BaseAnnotator("1")
+        annotator3 = BaseAnnotator("3")
+
+        sub_pipeline = Pipeline("Subsequence")
+        annotator2 = BaseAnnotator("2")
+        sub_pipeline.add_child(annotator2)
+
+        root.add_child(annotator1)
+        root.add_child(annotator3)
+        root.add_child(sub_pipeline)
+
+        assert(root.pipeline_children() == [annotator1, annotator3])
 

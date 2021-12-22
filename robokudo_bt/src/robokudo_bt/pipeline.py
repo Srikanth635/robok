@@ -5,6 +5,7 @@ from robokudo_bt.cas import CAS
 import robokudo_bt.annotators
 import robokudo_bt.annotators.outputs
 import robokudo_bt.annotators.core
+import robokudo_bt.utils.tree
 
 
 class Pipeline(py_trees.composites.Sequence):
@@ -37,7 +38,17 @@ class Pipeline(py_trees.composites.Sequence):
         return True
 
     def get_annotators(self):
-        return [child for child in self.children if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
+        # return [child for child in self.children if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
+        return [child for child in self.pipeline_children() if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
+
+    def pipeline_children(self):
+        """
+        Return a list with all children this pipeline contains.
+        In contrast to the normal children method, this method will stop the traversal if it encounters a nested
+        Pipeline object. The order is given by utils.tree.behavior_iterate_except_type.
+        """
+        return [child for child in
+                robokudo_bt.utils.tree.behavior_iterate_except_type(self, Pipeline)]
 
     def update(self):
         super(Pipeline, self).update()
