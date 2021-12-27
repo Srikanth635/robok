@@ -76,7 +76,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
                 current_parent = self.parent.parent
         return None
 
-    def get_annotator_outputs(self) -> robokudo_bt.annotators.outputs.AnnotatorOutputs:
+    def get_annotator_outputs(self) -> 'robokudo_bt.annotators.outputs.AnnotatorOutputs':
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
         assert (isinstance(annotator_output_pipeline_map_buffer,
@@ -87,7 +87,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         assert (isinstance(annotator_outputs, robokudo_bt.annotators.outputs.AnnotatorOutputs))
         return annotator_outputs
 
-    def get_annotator_output_struct(self) -> robokudo_bt.annotators.outputs.AnnotatorOutputStruct:
+    def get_annotator_output_struct(self) -> 'robokudo_bt.annotators.outputs.AnnotatorOutputStruct':
         return self.get_annotator_outputs().outputs[self.name]
 
 
