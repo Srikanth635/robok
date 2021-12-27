@@ -29,6 +29,7 @@ import rospy
 from robokudo_bt.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo_bt.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo_bt.annotators.pipeline_trigger import PipelineTrigger
+from robokudo_bt.identifier import BBIdentifier
 
 
 def rk_trees_bs():
@@ -131,8 +132,9 @@ def rk_trees_pipeline_job_scheduler():
     return seq
 
 def create_root():
-    return rk_trees_pipeline_job_scheduler()
+    # return rk_trees_pipeline_job_scheduler()
     # return rk_trees_bs()
+    return rk_trees_pipeline_queries()
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
 
@@ -204,7 +206,8 @@ def main():
             py_trees.display.print_ascii_tree(root.root, show_status=True)
 
             if root.root.children[0].status == py_trees.Status.FAILURE:
-                quit()
+                rospy.signal_shutdown("GUI exit called.")
+
             i = i + 1
         except KeyboardInterrupt:
             break
