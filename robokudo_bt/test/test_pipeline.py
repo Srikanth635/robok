@@ -4,7 +4,7 @@ import robokudo_bt.cas
 import robokudo_bt.types.annotation
 import robokudo_bt.types.scene
 from robokudo_bt.pipeline import Pipeline
-from src.robokudo.robokudo_bt.scripts.bt_main import FakeCollectionReaderAnnotator, FailingAnnotator, CaffeAnnotator
+from robokudo_bt.annotators.testing import FakeCollectionReaderAnnotator, FailingAnnotator, SlowAnnotator
 from robokudo_bt.annotators.core import BaseAnnotator
 
 
@@ -24,7 +24,7 @@ def create_test_tree():
     root = py_trees.composites.Sequence("Sequence")
 
     # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
-    for annotator in [FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"), CaffeAnnotator("CaffeAnnotator")]:
+    for annotator in [FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"), SlowAnnotator("CaffeAnnotator")]:
         root.add_child(annotator)
 
     return root

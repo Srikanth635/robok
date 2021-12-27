@@ -18,3 +18,15 @@ def behavior_iterate_except_type(tree: py_trees.Behaviour, child_type, direct_de
 
     if include_tree:
         yield tree
+
+def find_parent_of_type(behaviour: py_trees.Behaviour, parent_type):
+    """Traverse the given behaviour up until we either hit the top of the tree or find a node of type parent_type.
+    :return: return the first parent with type == parent_type. None otherwise"""
+    current_parent = behaviour.parent
+    while current_parent is not None:
+        if type(current_parent) == parent_type:
+            return current_parent
+        else:
+            current_parent = current_parent.parent
+    return None
+

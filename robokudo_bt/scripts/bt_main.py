@@ -108,12 +108,17 @@ def rk_trees_pipeline_job_scheduler():
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
 
     job_scheduling = py_trees.Sequence("Job Scheduling")
-    job_scheduling.add_child(robokudo_bt.tree_components.job_scheduler.JobScheduler())
+    job_scheduling.add_child(robokudo_bt.tree_components.job_scheduler.TogglingJobScheduler())
 
     # Create the default job with all possible annotators to get a reference in the JobScheduler
     # to all the instances
     job = py_trees.Sequence("Job")
-    job.add_children([CollectionReaderAnnotator(), ImagePreprocessorAnnotator(), SlowAnnotator()])
+    job.add_children([
+        CollectionReaderAnnotator(),
+        ImagePreprocessorAnnotator(),
+        SlowAnnotator("Slow1"),
+        SlowAnnotator("Slow2"),
+    ])
 
     job_scheduling.add_child(job)
 

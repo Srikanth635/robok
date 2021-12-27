@@ -1,12 +1,30 @@
+from typing import Optional
+
 import py_trees
 
 
-class JobScheduler(py_trees.behaviour.Behaviour):
+class JobSchedulerBase(py_trees.behaviour.Behaviour):
+    """
+    This Behaviour enables a dynamic arrangement of known Behaviours.
+    It assumes that it is placed in a certain configuration in a behaviour tree:
+        #
+        #          JOB_SCHEDULING [SEQUENCE]
+        #         /             |
+        #  JOB_SCHEDULER      JOB [SEQUENCE]
+        #                       |
+        #
+    During startup this class will save the Job Sequence which contains as a (direct) children all
+    the Annotators that might need to get scheduled.
+
+    Please note:
+    In order to use this class, please use one of the deriving classes.
+    """
+
     def __init__(self, name="JobScheduler"):
         """
         Default construction. Minimal one-time init!
         """
-        super(JobScheduler, self).__init__(name)
+        super(JobSchedulerBase, self).__init__(name)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
 
         # Save a reference to the initial job with all the possible sub-behaviours
@@ -26,20 +44,30 @@ class JobScheduler(py_trees.behaviour.Behaviour):
         self.logger.debug("%s.initialise()" % self.__class__.__name__)
 
         # Make sanity checks that we are in a correctly configured environment
-        #          JOB_SCHEDULING [SEQUENCE]
-        #         /             |
-        #  JOB_SCHEDULER      JOB [BEHAVIOUR]
-        #                       |
-        #
         parent = self.parent
-        assert (isinstance(parent, py_trees.composites.Sequence))
+        assert (isinstance(parent, py_trees.Sequence))
 
         assert (parent.children[0] == self)
         assert (len(parent.children) == 2)
 
-        assert (isinstance(parent.children[1], py_trees.Behaviour))
+        assert (isinstance(parent.children[1], py_trees.Sequence))
 
-        self.job_behaviour = parent.children[1]
+        # Save the original job behaviour on the first run
+        if self.job_behaviour is None:
+            self.job_behaviour = parent.children[1]
+
+    def plan_new_job(self) -> Optional[py_trees.Sequence]:
+        """
+        Get the new job that should be applied by the JobScheduler.
+
+        It is the responsibility of your method to return a valid py_trees.Sequence.
+        This means especially that you have to make sure that your parent and children relations
+        should be intact. This is important if you have to keep Instances of your Behaviours/Annotators
+        which might get changed when being put into different py_trees.Behaviours.
+
+        :return: py_trees.Sequence if it can be computed or None if no plan could be found.
+        """
+        return None
 
     def update(self):
         """
@@ -51,14 +79,15 @@ class JobScheduler(py_trees.behaviour.Behaviour):
         parent = self.parent
         assert (isinstance(parent, py_trees.composites.Sequence))
 
-        job = parent.children[1]
+        new_job = self.plan_new_job()
+
+        if new_job is None:
+            self.logger.debug("Couldn't find solution for Job Scheduling. Aborting...")
+            self.feedback_message = "Couldn't find solution for Job Scheduling. Aborting..."
+            return py_trees.common.Status.FAILURE
 
         parent.remove_child(parent.children[1])  # remove the job
-
-        # TODO
-        # infer which subtree to add
-
-        parent.add_child(job)  # re-add child
+        parent.add_child(new_job)  # add new job with instances from the original one
 
         return py_trees.common.Status.SUCCESS
 
@@ -68,3 +97,49 @@ class JobScheduler(py_trees.behaviour.Behaviour):
         new_status can be SUCCESS, FAILURE or INVALID
         """
         self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+
+class TogglingJobScheduler(JobSchedulerBase):
+    def __init__(self, name="TogglingJobScheduler"):
+        """
+        Default construction. Minimal one-time init!
+        """
+        super(TogglingJobScheduler, self).__init__(name)
+
+        # Save a reference to the initial job with all the possible sub-behaviours
+        self.count = 0
+
+    def initialise(self):
+        """
+        Called when first tick is received and anytime status is not running after.
+        """
+        super(TogglingJobScheduler, self).initialise()  # initialize the Job Scheduler
+
+    def plan_new_job(self) -> Optional[py_trees.Sequence]:
+        parent = self.parent
+        assert (isinstance(parent, py_trees.composites.Sequence))
+
+        new_job = py_trees.Sequence("Job")
+
+        if self.count == 0:
+            self.logger.debug("Setting the original job")
+            # parent.add_child(self.job_behaviour)  # Please note that this will not work,
+            #                                         because add_child for the individual annotators
+            #                                         will set the parent attribute on the child to the new job sequence
+            #                                         and therefore the parent reference in the childs might not point
+            #                                         to the original job_behavior anymore.
+            new_job.add_child(self.job_behaviour.children[0])
+            new_job.add_child(self.job_behaviour.children[1])
+            new_job.add_child(self.job_behaviour.children[2])
+            new_job.add_child(self.job_behaviour.children[3])
+
+            self.count = 1
+        else:
+            self.logger.debug("Setting the new job")
+            new_job.add_child(self.job_behaviour.children[0])
+            new_job.add_child(self.job_behaviour.children[1])
+            new_job.add_child(self.job_behaviour.children[2])
+
+            self.count = 0
+
+        return new_job
