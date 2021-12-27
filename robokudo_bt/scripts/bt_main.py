@@ -118,6 +118,7 @@ def rk_trees_pipeline_job_scheduler():
         ImagePreprocessorAnnotator(),
         SlowAnnotator("Slow1"),
         SlowAnnotator("Slow2"),
+        SlowAnnotator("Slow3"),
     ])
 
     job_scheduling.add_child(job)

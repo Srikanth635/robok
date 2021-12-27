@@ -2,6 +2,8 @@ from typing import Optional
 
 import py_trees
 
+from robokudo_bt.utils.tree import find_children_with_name
+
 
 class JobSchedulerBase(py_trees.behaviour.Behaviour):
     """
@@ -128,17 +130,19 @@ class TogglingJobScheduler(JobSchedulerBase):
             #                                         will set the parent attribute on the child to the new job sequence
             #                                         and therefore the parent reference in the childs might not point
             #                                         to the original job_behavior anymore.
-            new_job.add_child(self.job_behaviour.children[0])
-            new_job.add_child(self.job_behaviour.children[1])
-            new_job.add_child(self.job_behaviour.children[2])
-            new_job.add_child(self.job_behaviour.children[3])
+            new_job.add_child(find_children_with_name(self.job_behaviour, "CollectionReader"))
+            new_job.add_child(find_children_with_name(self.job_behaviour, "ImagePreprocessor"))
+            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow1"))
+            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow2"))
+            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow3"))
 
             self.count = 1
         else:
             self.logger.debug("Setting the new job")
-            new_job.add_child(self.job_behaviour.children[0])
-            new_job.add_child(self.job_behaviour.children[1])
-            new_job.add_child(self.job_behaviour.children[2])
+            new_job.add_child(find_children_with_name(self.job_behaviour, "CollectionReader"))
+            new_job.add_child(find_children_with_name(self.job_behaviour, "ImagePreprocessor"))
+            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow3"))
+            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow1"))
 
             self.count = 0
 

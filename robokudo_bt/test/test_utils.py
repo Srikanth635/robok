@@ -46,3 +46,19 @@ class TestUtils(object):
         # There is no selector. This should return None.
         assert (robokudo_bt.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.Selector)
                 is None)
+
+    def test_find_children_with_name(self, function_setup):
+        leaf_behaviour = py_trees.Behaviour("Behaviour")
+        par = py_trees.composites.Parallel("Par")
+        par.add_child(leaf_behaviour)
+
+        top_sequence = py_trees.Sequence("TopSequence")
+        top_sequence.add_child(par)
+
+        assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "Par") == par)
+        assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "Behaviour") == leaf_behaviour)
+        assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "NonExisting") is None)
+
+        assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "Par", direct_descendants=True) == par)
+        assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "Behaviour", direct_descendants=True) is None)
+        assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "NonExisting", direct_descendants=True) is None)
