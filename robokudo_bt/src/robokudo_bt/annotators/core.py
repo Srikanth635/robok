@@ -54,14 +54,15 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         Get the CAS that is in the parent Robokudo pipeline.
         """
-        current_parent = self.parent
-        while current_parent is not None:
-            if type(current_parent) == robokudo_bt.pipeline.Pipeline:
-                self.logger.debug("found pipeline parent")
-                return current_parent.cas
-            else:
-                current_parent = self.parent.parent
-        return None
+        # current_parent = self.parent
+        # while current_parent is not None:
+        #     if type(current_parent) == robokudo_bt.pipeline.Pipeline:
+        #         self.logger.debug("found pipeline parent")
+        #         return current_parent.cas
+        #     else:
+        #         current_parent = self.parent.parent
+        # return None
+        return self.get_parent_pipeline().cas
 
     def get_parent_pipeline(self) -> Optional['robokudo_bt.pipeline.Pipeline']:
         """
@@ -73,7 +74,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
                 self.logger.debug("found pipeline parent")
                 return current_parent
             else:
-                current_parent = self.parent.parent
+                current_parent = current_parent.parent
         return None
 
     def get_annotator_outputs(self) -> 'robokudo_bt.annotators.outputs.AnnotatorOutputs':

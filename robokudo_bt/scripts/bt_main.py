@@ -12,6 +12,7 @@ import robokudo_bt.cas
 from robokudo_bt.annotators.testing import SlowAnnotator
 from robokudo_bt.cas import CASViews
 import robokudo_bt.annotators.core
+import robokudo_bt.tree_components
 import robokudo_bt.pipeline
 import robokudo_bt.garden
 import robokudo_bt.gui
@@ -88,32 +89,44 @@ def rk_trees_pipeline_queries():
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
 
     for annotator in [
-        PipelineTrigger(),
         robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+        robokudo_bt.annotators.query.QueryAnnotator(),
         CollectionReaderAnnotator(),
         ImagePreprocessorAnnotator("ImagePreprocessor"),
         SlowAnnotator("SlowAnnotator"),
+        robokudo_bt.annotators.query.QueryReply(),
     ]:
         seq.add_child(annotator)
 
     return seq
 
+def rk_trees_pipeline_job_scheduler():
+    """
+    Create a pipeline which can schedule different perception tasks
+    """
+
+    seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
+
+    job_scheduling = py_trees.Sequence("Job Scheduling")
+    job_scheduling.add_child(robokudo_bt.tree_components.job_scheduler.JobScheduler())
+
+    # Create the default job with all possible annotators to get a reference in the JobScheduler
+    # to all the instances
+    job = py_trees.Sequence("Job")
+    job.add_children([CollectionReaderAnnotator(), ImagePreprocessorAnnotator(), SlowAnnotator()])
+
+    job_scheduling.add_child(job)
+
+    seq.add_children([
+        robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+        job_scheduling,
+                      ])
+
+    return seq
+
 def create_root():
-    return rk_trees_bs()
-
-    # root = py_trees.composites.Parallel("RootNodeWithGUI")
-
-    # create second 'pipeline
-    second_seq = py_trees.composites.Sequence(name="BS Pipeline")
-    second_seq.add_children([
-        py_trees.behaviours.Count(name="Annotator A", fail_until=-1, running_until=9, success_until=10),
-        py_trees.behaviours.Count(name="Annotator B", fail_until=-1, running_until=9, success_until=10),
-        py_trees.behaviours.SuccessEveryN("Repeat Done?", 2)
-    ])
-
-    # selector = py_trees.composites.Selector(children=[second_seq])
-    # condition = py_trees.decorators.Condition(selector)
-    condition = py_trees.decorators.Condition(second_seq)
+    return rk_trees_pipeline_job_scheduler()
+    # return rk_trees_bs()
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
 
