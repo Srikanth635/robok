@@ -163,16 +163,21 @@ def create_root():
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
 
+    subseq = py_trees.composites.Sequence("Dummy Sequence")
+    subseq.add_child(CaffeAnnotator("CaffeAnnotator"))
+
     # for annotator in [robokudo_bt.annotators.CollectionReader(), ThreadedAnnotator("ImagePreprocessor"),
     # for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
     # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
     for annotator in [
                     robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
-                    robokudo_bt.annotators.query.QueryAnnotator(),
+                    # robokudo_bt.annotators.query.QueryAnnotator(),
                     CollectionReaderAnnotator(),
                     ImagePreprocessorAnnotator("ImagePreprocessor"),
-                    CaffeAnnotator("CaffeAnnotator"),
-                    robokudo_bt.annotators.query.QueryReply()]:
+                    # CaffeAnnotator("CaffeAnnotator"),
+                    subseq
+                    ]:
+                    # robokudo_bt.annotators.query.QueryReply()]:
 
         # CaffeAnnotator("CaffeAnnotator")]:
         # CaffeAnnotator("CaffeAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:

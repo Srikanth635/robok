@@ -39,7 +39,8 @@ class Pipeline(py_trees.composites.Sequence):
 
     def get_annotators(self):
         # return [child for child in self.children if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
-        return [child for child in self.pipeline_children() if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
+        return [child for child in self.pipeline_children()
+                if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
 
     def pipeline_children(self):
         """
