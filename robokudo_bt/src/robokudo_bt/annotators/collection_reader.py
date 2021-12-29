@@ -1,4 +1,5 @@
 import py_trees
+from timeit import default_timer as timer
 
 import robokudo_bt.annotators
 import robokudo_bt.annotators.core
@@ -16,6 +17,7 @@ class CollectionReaderAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
 
         self.collection_readers = []
+        self.start_timer = None
 
     def setup(self, timeout):
         # self.collection_readers.append(robokudo_bt.io.collection_reader.CollectionReader())
@@ -51,12 +53,18 @@ class CollectionReaderAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         # cas.percepts = [time.time()]
         # blackboard.set("CAS", cas)
 
+        if self.start_timer is None:
+            self.start_timer = timer()
+
         all_crs_have_data = True
         for collection_reader in self.collection_readers:
             all_crs_have_data = all_crs_have_data & collection_reader.camera_interface.has_new_data()
 
         if all_crs_have_data:
             self.logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
+            end_timer = timer()
+            print("Waited for %f seconds \n" % (end_timer - self.start_timer))
+            self.start_timer = None
             pipeline = self.get_parent_pipeline()
             pipeline.create_new_cas()
 

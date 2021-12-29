@@ -32,6 +32,24 @@ from robokudo_bt.annotators.pipeline_trigger import PipelineTrigger
 from robokudo_bt.identifier import BBIdentifier
 
 
+def rk_trees_simple():
+    """
+    Create a pipeline with a nested belief state pipeline
+    """
+
+    seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
+
+    for annotator in [
+        robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+        CollectionReaderAnnotator(),
+        ImagePreprocessorAnnotator("ImagePreprocessor"),
+        SlowAnnotator("SlowAnnotator"),
+    ]:
+        seq.add_child(annotator)
+
+    return seq
+
+
 def rk_trees_bs():
     """
     Create a pipeline with a nested belief state pipeline
@@ -101,6 +119,7 @@ def rk_trees_pipeline_queries():
 
     return seq
 
+
 def rk_trees_pipeline_job_scheduler():
     """
     Create a pipeline which can schedule different perception tasks
@@ -127,14 +146,16 @@ def rk_trees_pipeline_job_scheduler():
     seq.add_children([
         robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
         job_scheduling,
-                      ])
+    ])
 
     return seq
+
 
 def create_root():
     # return rk_trees_pipeline_job_scheduler()
     # return rk_trees_bs()
-    return rk_trees_pipeline_queries()
+    return rk_trees_simple()
+    # return rk_trees_pipeline_queries()
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
 

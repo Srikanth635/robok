@@ -1,8 +1,23 @@
 import cv2
+import numpy as np
+import open3d as o3d
+
 import py_trees
 
 import robokudo_bt.pipeline
 import robokudo_bt.annotators.outputs
+
+class Viewer3D(object):
+    def __init__(self):
+        app = o3d.visualization.gui.Application.instance
+        app.initialize()
+
+        self.main_vis = o3d.visualization.O3DVisualizer("RK 3D Viewer")
+        app.add_window(self.main_vis)
+
+    def tick(self):
+        app = o3d.visualization.gui.Application.instance
+        app.run_one_tick()
 
 
 class GUIHandler(object):
@@ -13,6 +28,7 @@ class GUIHandler(object):
 
     def __init__(self, pipeline : robokudo_bt.pipeline.Pipeline):
         self.pipeline = pipeline
+        self.viewer3d = None
 
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
@@ -28,6 +44,9 @@ class GUIHandler(object):
         self.update_image_next_time = True
 
     def handle(self):
+        # if self.viewer3d is None:
+        #     self.viewer3d = Viewer3D()
+
         assert (self.active_annotator is not None)
         active_annotator_instance = self.active_annotator  # type: BaseAnnotator
         annotator_list = self.pipeline.get_annotators()
@@ -57,8 +76,13 @@ class GUIHandler(object):
                                                       (0, 255, 0),
                                                       2)
                 cv2.imshow("RoboKudo/" + self.pipeline.name, img_with_annotator_text)
+                print("3D Viewer")
 
         key = cv2.waitKey(1)
+
+        # The 3d viewer has to tick each time to handle all the GUI interactions.
+        # TODO handle exit?
+        # self.viewer3d.tick()
 
         if key == -1:  # no key pressed. return directly
             return True

@@ -2,7 +2,8 @@ import copy
 import threading
 
 import rospy
-from sensor_msgs.msg import CompressedImage
+import message_filters
+from sensor_msgs.msg import CompressedImage, CameraInfo
 
 import robokudo_bt.cas
 from robokudo_bt.cas import CASViews
@@ -25,16 +26,23 @@ class CameraInterface(object):
 class KinectCameraInterface(CameraInterface):
     def __init__(self):
         super(KinectCameraInterface, self).__init__()
-        self.subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
-                                           CompressedImage, self.callback, queue_size=1)
+        self.color_subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
+                                                 CompressedImage, self.callback, queue_size=1)
+        # self.color_subscriber = message_filters.Subscriber("/kinect_head/rgb/image_color/compressed", CompressedImage)
+        # self.depth_subscriber = message_filters.Subscriber("/kinect_head/depth_registered/image_raw/compressedDepth", CompressedImage)
+        # self.cam_info_subscriber = message_filters.Subscriber("/kinect_head/rgb/camera_info", CameraInfo)
 
         self.color = None
         self.depth = None
+        self.cam_info = None
         self.lock = threading.Lock()
 
+        # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
+        #                                                  1, 1)
+        # ts.registerCallback(self.callback)
         print("KinectCameraInterface initialized")
 
-    def callback(self, image_data):
+    def callback(self, image_data, depth_data = None, cam_info = None):
         np_arr = np.fromstring(image_data.data, np.uint8)
         self.lock.acquire()
         self.color = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
