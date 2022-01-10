@@ -26,20 +26,22 @@ class CameraInterface(object):
 class KinectCameraInterface(CameraInterface):
     def __init__(self):
         super(KinectCameraInterface, self).__init__()
-        self.color_subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
-                                                 CompressedImage, self.callback, queue_size=1)
-        # self.color_subscriber = message_filters.Subscriber("/kinect_head/rgb/image_color/compressed", CompressedImage)
-        # self.depth_subscriber = message_filters.Subscriber("/kinect_head/depth_registered/image_raw/compressedDepth", CompressedImage)
-        # self.cam_info_subscriber = message_filters.Subscriber("/kinect_head/rgb/camera_info", CameraInfo)
+        # self.color_subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
+        #                                          CompressedImage, self.callback, queue_size=1)
+        self.color_subscriber = message_filters.Subscriber("/kinect_head/rgb/image_color/compressed", CompressedImage)
+        self.depth_subscriber = message_filters.Subscriber("/kinect_head/depth_registered/image_raw/compressedDepth", CompressedImage)
+        self.cam_info_subscriber = message_filters.Subscriber("/kinect_head/rgb/camera_info", CameraInfo)
+
+        ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
+                                                         queue_size=10, slop=0.1)
+        # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber],
+        ts.registerCallback(self.callback)
 
         self.color = None
         self.depth = None
         self.cam_info = None
         self.lock = threading.Lock()
 
-        # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
-        #                                                  1, 1)
-        # ts.registerCallback(self.callback)
         print("KinectCameraInterface initialized")
 
     def callback(self, image_data, depth_data = None, cam_info = None):
