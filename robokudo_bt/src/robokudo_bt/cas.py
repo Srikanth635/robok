@@ -7,6 +7,7 @@ import numpy as np
 
 class CASViews:
     COLOR_IMAGE = "color_image"
+    DEPTH_IMAGE = "depth_image"
     TIMESTAMP = "timestamp"
     QUERY = "query"
 
@@ -15,11 +16,11 @@ class CAS:
         self.timestamp = time.time()
         dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
         self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
-        self.percepts = {}
+        # self.percepts = {}
         self.viewpoint = {}
         self.annotations = []
 
-        self.percepts["color_image"] = np.zeros((640, 480, 3), dtype="uint8")
+        # self.percepts[CASViews.COLOR_IMAGE] = np.zeros((640, 480, 3), dtype="uint8")
 
         self.views = {}
 
