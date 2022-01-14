@@ -10,6 +10,10 @@ from robokudo_bt.cas import CASViews
 
 
 class SlowAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
+    def __init__(self, name="SlowAnnotator", sleep_in_s=1):
+        super(SlowAnnotator, self).__init__(name)
+        self.sleep_in_s = sleep_in_s
+
     """
     A slow Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
     """
@@ -33,7 +37,7 @@ class SlowAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
         vis = cv2.rectangle(vis, (400,400), (650, 650), (0, 0, 255), 2)
         self.get_annotator_output_struct().set_image(vis)
 
-        time.sleep(1)  # in s
+        time.sleep(self.sleep_in_s)  # in s
 
         self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
         feedback_message.put("I've had my coffee")

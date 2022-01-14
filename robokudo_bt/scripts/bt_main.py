@@ -13,6 +13,7 @@ from robokudo_bt.annotators.testing import SlowAnnotator
 from robokudo_bt.cas import CASViews
 import robokudo_bt.annotators.core
 import robokudo_bt.tree_components
+import robokudo_bt.tree_components.better_parallel
 import robokudo_bt.pipeline
 import robokudo_bt.garden
 import robokudo_bt.gui
@@ -102,7 +103,7 @@ def rk_trees_pipeline_trigger():
 
 def rk_trees_pipeline_queries():
     """
-    Create a pipeline with a nested belief state pipeline
+    Create a pipeline which responds to a query
     """
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
@@ -150,40 +151,73 @@ def rk_trees_pipeline_job_scheduler():
 
     return seq
 
+def rk_trees_parallel_in_pipeline():
+    """
+    Create a pipeline with a nested belief state pipeline
+    """
+
+    seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
+    # parallel = py_trees.composites.Parallel()
+    parallel = robokudo_bt.tree_components.better_parallel.Parallel(
+        policy=robokudo_bt.tree_components.better_parallel.ParallelPolicy.SuccessOnAll(synchronise=True))
+    parallel.add_children(
+        [
+            # py_trees.behaviours.Count(name="Annotator A", fail_until=-1, running_until=30, success_until=1000),
+            # py_trees.behaviours.Count(name="Annotator B", fail_until=-1, running_until=15, success_until=1000)
+            SlowAnnotator("Slow1Annotator", sleep_in_s=4),
+            SlowAnnotator("Slow2Annotator", sleep_in_s=2)
+        ]
+    )
+
+    for annotator in [
+        PipelineTrigger(),
+        robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+        CollectionReaderAnnotator(),
+        ImagePreprocessorAnnotator("ImagePreprocessor"),
+        SlowAnnotator("FastAnnotator", sleep_in_s=1),
+        parallel,
+        SlowAnnotator("Slow3Annotator", sleep_in_s=2),
+    ]:
+        seq.add_child(annotator)
+
+    return seq
+
+
 
 def create_root():
     # return rk_trees_pipeline_job_scheduler()
     # return rk_trees_bs()
-    return rk_trees_simple()
+    return rk_trees_parallel_in_pipeline()
+    # return rk_trees_simple()
     # return rk_trees_pipeline_queries()
 
-    seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
-
-    subseq = py_trees.composites.Sequence("Dummy Sequence")
-    subseq.add_child(SlowAnnotator("SlowAnnotator"))
-
-    # for annotator in [robokudo_bt.annotators.CollectionReader(), ThreadedAnnotator("ImagePreprocessor"),
-    # for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
-    # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
-    for annotator in [
-        robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
-        # robokudo_bt.annotators.query.QueryAnnotator(),
-        CollectionReaderAnnotator(),
-        ImagePreprocessorAnnotator("ImagePreprocessor"),
-        # SlowAnnotator("SlowAnnotator"),
-        subseq
-    ]:
-        # robokudo_bt.annotators.query.QueryReply()]:
-
-        # SlowAnnotator("SlowAnnotator")]:
-        # SlowAnnotator("SlowAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
-        seq.add_child(annotator)
-        # gui_manager.register_annotator(annotator)
-
-    # seq.add_child(robokudo_bt.gui.SetPipelineRedraw())
-    # seq.add_child(condition)
-
-    return seq
+    # seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
+    #
+    # subseq = py_trees.composites.Sequence("Dummy Sequence")
+    # subseq.add_child(SlowAnnotator("SlowAnnotator"))
+    #
+    # # for annotator in [robokudo_bt.annotators.CollectionReader(), ThreadedAnnotator("ImagePreprocessor"),
+    # # for annotator in [PipelineTrigger(), robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
+    # # for annotator in [robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(), CollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
+    # for annotator in [
+    #     robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+    #     # robokudo_bt.annotators.query.QueryAnnotator(),
+    #     CollectionReaderAnnotator(),
+    #     ImagePreprocessorAnnotator("ImagePreprocessor"),
+    #     # SlowAnnotator("SlowAnnotator"),
+    #     subseq
+    # ]:
+    #     # robokudo_bt.annotators.query.QueryReply()]:
+    #
+    #     # SlowAnnotator("SlowAnnotator")]:
+    #     # SlowAnnotator("SlowAnnotator"), robokudo_bt.gui.PipelineGUI("RKPipelineGUI")]:
+    #     seq.add_child(annotator)
+    #     # gui_manager.register_annotator(annotator)
+    #
+    # # seq.add_child(robokudo_bt.gui.SetPipelineRedraw())
+    # # seq.add_child(condition)
+    #
+    # return seq
 
 
 ##############################################################################
