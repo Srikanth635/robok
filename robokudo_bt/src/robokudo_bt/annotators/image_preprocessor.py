@@ -1,9 +1,14 @@
+import copy
+from timeit import default_timer
+
+import cv2
 import py_trees
 
 import robokudo_bt.annotators
 import robokudo_bt.annotators.core
 import robokudo_bt.annotators.outputs
 from robokudo_bt.cas import CASViews
+import open3d as o3d
 
 
 class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
@@ -23,13 +28,34 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         self.display_mode = self.ViewMode.color
 
     def update(self):
+        start_timer = default_timer()
+
+        self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
+        self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
+
         if self.display_mode == self.ViewMode.depth:
-            self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
             self.get_annotator_output_struct().set_image(self.depth)
         else:
-            self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
             self.get_annotator_output_struct().set_image(self.color)
 
+        resized_depth = cv2.resize(self.depth, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+
+        # o3d expects color images in RGB order
+        color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
+        o3d_color = o3d.geometry.Image(color_rgb)
+        o3d_depth = o3d.geometry.Image(resized_depth)
+        rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
+                                                                        convert_rgb_to_intensity=False)
+        cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
+            rgbd_image,
+            o3d.camera.PinholeCameraIntrinsic(
+                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault))
+
+        self.get_cas().set(CASViews.CLOUD, copy.deepcopy(cloud))
+        self.get_annotator_output_struct().set_cloud(cloud)
+
+        end_timer = default_timer()
+        self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
 
     def key_callback(self, key):

@@ -9,6 +9,8 @@ import robokudo_bt.annotators.outputs
 
 class Viewer3D(object):
     def __init__(self):
+        self.first_cloud = True
+        self.CLOUD_NAME = 'Viewer3D'
         app = o3d.visualization.gui.Application.instance
         app.initialize()
 
@@ -18,6 +20,36 @@ class Viewer3D(object):
     def tick(self):
         app = o3d.visualization.gui.Application.instance
         app.run_one_tick()
+
+    def update_cloud(self, cloud):
+        if cloud is None:
+            return
+
+        if self.first_cloud:
+            bounds = cloud.get_axis_aligned_bounding_box()
+            extent = bounds.get_extent()
+
+            def add_first_cloud():
+                mat = o3d.visualization.rendering.MaterialRecord()
+                mat.shader = "defaultUnlit"
+                self.main_vis.add_geometry(self.CLOUD_NAME, cloud, mat)
+                self.main_vis.reset_camera_to_default()
+                self.main_vis.setup_camera(60, bounds.get_center(),
+                                           bounds.get_center() + [0, 0, -3],
+                                           [0, -1, 0])
+            add_first_cloud()
+            self.first_cloud = False
+        else:
+            def update_with_cloud():
+                # Note: if the number of points is less than or equal to the
+                #       number of points in the original object that was added,
+                #       using self.scene.update_geometry() will be faster.
+                #       Requires that the point cloud be a t.PointCloud.
+                self.main_vis.remove_geometry(self.CLOUD_NAME)
+                mat = o3d.visualization.rendering.MaterialRecord()
+                mat.shader = "defaultUnlit"
+                self.main_vis.add_geometry(self.CLOUD_NAME, cloud, mat)
+            update_with_cloud()
 
 
 class GUIHandler(object):
@@ -44,8 +76,8 @@ class GUIHandler(object):
         self.update_image_next_time = True
 
     def handle(self):
-        # if self.viewer3d is None:
-        #     self.viewer3d = Viewer3D()
+        if self.viewer3d is None:
+            self.viewer3d = Viewer3D()
 
         assert (self.active_annotator is not None)
         active_annotator_instance = self.active_annotator  # type: BaseAnnotator
@@ -76,13 +108,16 @@ class GUIHandler(object):
                                                       (0, 255, 0),
                                                       2)
                 cv2.imshow("RoboKudo/" + self.pipeline.name, img_with_annotator_text)
+
                 print("3D Viewer")
+                cloud = annotator_outputs.outputs[active_annotator_instance.name].cloud
+                self.viewer3d.update_cloud(cloud)
 
         key = cv2.waitKey(1)
 
         # The 3d viewer has to tick each time to handle all the GUI interactions.
         # TODO handle exit?
-        # self.viewer3d.tick()
+        self.viewer3d.tick()
 
         if key == -1:  # no key pressed. return directly
             return True

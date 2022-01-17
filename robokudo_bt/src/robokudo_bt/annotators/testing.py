@@ -40,7 +40,7 @@ class SlowAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
         time.sleep(self.sleep_in_s)  # in s
 
         self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
-        feedback_message.put("I've had my coffee")
+        feedback_message.put("SlowAnnotator was successful.")
 
 
 class FailingAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):

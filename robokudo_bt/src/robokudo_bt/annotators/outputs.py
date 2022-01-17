@@ -16,6 +16,13 @@ class AnnotatorOutputStruct:
         self.image = img
         self.render_next_time = True
 
+    def set_cloud(self, cloud):
+        """
+        Set the image in this AnnotatorOutputStruct and instruct the GUI to render it next time.
+        """
+        self.cloud = cloud
+        self.render_next_time = True
+
 class AnnotatorOutputs:
     def __init__(self):
         self.outputs = {}

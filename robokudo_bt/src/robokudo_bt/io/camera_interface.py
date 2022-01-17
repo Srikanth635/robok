@@ -98,6 +98,9 @@ class KinectCameraInterface(CameraInterface):
         color_arr = np.fromstring(color_data.data, np.uint8)
         self.lock.acquire()
         self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
+        self.color = self.color[0:960, 0:1280]
+
+        # TODO set camera info
         self.depth = depth_convert_workaround(depth_data)
         self._has_new_data = True
         self.lock.release()

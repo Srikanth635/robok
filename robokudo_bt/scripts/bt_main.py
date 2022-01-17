@@ -153,7 +153,7 @@ def rk_trees_pipeline_job_scheduler():
 
 def rk_trees_parallel_in_pipeline():
     """
-    Create a pipeline with a nested belief state pipeline
+    Create a pipeline two parallel annotators
     """
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
@@ -187,8 +187,8 @@ def rk_trees_parallel_in_pipeline():
 def create_root():
     # return rk_trees_pipeline_job_scheduler()
     # return rk_trees_bs()
-    return rk_trees_parallel_in_pipeline()
-    # return rk_trees_simple()
+    # return rk_trees_parallel_in_pipeline()
+    return rk_trees_simple()
     # return rk_trees_pipeline_queries()
 
     # seq = robokudo_bt.pipeline.Pipeline("RWPipeline")

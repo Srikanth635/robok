@@ -8,6 +8,7 @@ import numpy as np
 class CASViews:
     COLOR_IMAGE = "color_image"
     DEPTH_IMAGE = "depth_image"
+    CLOUD = "cloud"
     TIMESTAMP = "timestamp"
     QUERY = "query"
 
