@@ -44,3 +44,33 @@ def find_children_with_name(composite: py_trees.Composite, name: str, direct_des
         if child.name == name:
             return child
     return None
+
+
+def get_scoped_list_of_names(behaviour: py_trees.Behaviour, scoping_behaviour_type) -> list:
+    """This method can generate behaviour names which represent the structure of the tree.
+    For that, we can prefix (or scope) the name of the input behaviour with a scoping behaviour parent.
+    Imagine a tree like this:
+      Sequence ("Z")
+       |
+      Sequence ("Y")
+       |
+      Behaviour ("B")
+      
+    Then get_scoped_list(b,Sequence) would return a list of the instances [B,Y,Z]
+    
+    :return: The scoped name like described above"""
+    current_parent = behaviour.parent
+    list_of_names = [behaviour.name]
+
+    while current_parent is not None:
+        if type(current_parent) == scoping_behaviour_type:
+            list_of_names.append(current_parent.name)
+        current_parent = current_parent.parent
+
+    list_of_names.reverse()
+
+    return list_of_names
+
+
+def get_scoped_name(behaviour: py_trees.Behaviour, scoping_behaviour_type, delimiter="/") -> str:
+    return delimiter.join(get_scoped_list_of_names(behaviour, scoping_behaviour_type))

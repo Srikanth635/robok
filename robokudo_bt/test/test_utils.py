@@ -62,3 +62,44 @@ class TestUtils(object):
         assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "Par", direct_descendants=True) == par)
         assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "Behaviour", direct_descendants=True) is None)
         assert (robokudo_bt.utils.tree.find_children_with_name(top_sequence, "NonExisting", direct_descendants=True) is None)
+
+
+    def test_scoped_list_tree(self, function_setup):
+        leaf_behaviour = py_trees.Behaviour("Behaviour")
+        par = py_trees.composites.Parallel("Par")
+        par.add_child(leaf_behaviour)
+
+        top_sequence = py_trees.Sequence("TopSequence")
+        top_sequence.add_child(par)
+        assert(robokudo_bt.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.Sequence) ==
+               [top_sequence.name, leaf_behaviour.name])
+
+        assert(robokudo_bt.utils.tree.get_scoped_name(leaf_behaviour, py_trees.Sequence) ==
+               "TopSequence/Behaviour")
+
+
+    def test_scoped_list_tree_deeper(self, function_setup):
+        leaf_behaviour = py_trees.Behaviour("Behaviour")
+        par = py_trees.composites.Parallel("Par")
+        par.add_child(leaf_behaviour)
+
+        mid_sequence = py_trees.Sequence("MidSequence")
+        mid_sequence.add_child(par)
+
+        top_sequence = py_trees.Sequence("TopSequence")
+        top_sequence.add_child(mid_sequence)
+        assert(robokudo_bt.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.Sequence) ==
+               [top_sequence.name, mid_sequence.name, leaf_behaviour.name])
+
+        assert(robokudo_bt.utils.tree.get_scoped_name(leaf_behaviour, py_trees.Sequence) ==
+               "TopSequence/MidSequence/Behaviour")
+
+
+    def test_scoped_list_single_behaviour(self, function_setup):
+        leaf_behaviour = py_trees.Behaviour("Behaviour")
+        assert(robokudo_bt.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.Sequence) ==
+                                                   [leaf_behaviour.name])
+
+        assert(robokudo_bt.utils.tree.get_scoped_name(leaf_behaviour, py_trees.Sequence) ==
+               "Behaviour")
+
