@@ -16,11 +16,21 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         color = 1
         depth = 2
 
-    def __init__(self, name="ImagePreprocessor"):
+    class Descriptor(robokudo_bt.annotators.core.BaseAnnotator.Descriptor):
+        def __init__(self): # this is not required per-se, but helps Pycharm for auto-completing the parameters
+            self.parameters = self.Parameters()
+            self.capabilities = self.Capabilities()
+
+        class Parameters:
+            def __init__(self):
+                self.depth_trunc = 9.0 # distance parameter used in the cloud creation. Larger dists will be discarded.
+
+
+    def __init__(self, name="ImagePreprocessor", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
-        super(ImagePreprocessorAnnotator, self).__init__(name)
+        super(ImagePreprocessorAnnotator, self).__init__(name, descriptor)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
         self.depth = None
@@ -45,7 +55,8 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         o3d_color = o3d.geometry.Image(color_rgb)
         o3d_depth = o3d.geometry.Image(resized_depth)
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
-                                                                        convert_rgb_to_intensity=False)
+                                                                        convert_rgb_to_intensity=False,
+                                                                        depth_trunc=self.descriptor.parameters.depth_trunc)
         cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
             rgbd_image,
             o3d.camera.PinholeCameraIntrinsic(

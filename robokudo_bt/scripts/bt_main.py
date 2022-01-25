@@ -37,16 +37,19 @@ def rk_trees_simple():
     """
     Create a pipeline with a nested belief state pipeline
     """
+    #
+    image_preprocessor_config = ImagePreprocessorAnnotator.Descriptor()
+    image_preprocessor_config.parameters.depth_trunc = 3.0
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
-
-    for annotator in [
-        robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
-        CollectionReaderAnnotator(),
-        ImagePreprocessorAnnotator("ImagePreprocessor"),
-        SlowAnnotator("SlowAnnotator"),
-    ]:
-        seq.add_child(annotator)
+    seq.add_children(
+        [
+            robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+            CollectionReaderAnnotator(),
+            ImagePreprocessorAnnotator("ImagePreprocessor", image_preprocessor_config),
+            SlowAnnotator("SlowAnnotator"),
+        ])
+    # seq.add_child(annotator)
 
     return seq
 
@@ -151,6 +154,7 @@ def rk_trees_pipeline_job_scheduler():
 
     return seq
 
+
 def rk_trees_parallel_in_pipeline():
     """
     Create a pipeline two parallel annotators
@@ -181,7 +185,6 @@ def rk_trees_parallel_in_pipeline():
         seq.add_child(annotator)
 
     return seq
-
 
 
 def create_root():

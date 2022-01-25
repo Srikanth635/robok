@@ -14,13 +14,28 @@ from queue import Queue
 
 
 class BaseAnnotator(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Annotator"):
+    class Descriptor:
+        class Parameters:
+            None
+
+        class Capabilities:
+            def __init__(self):
+                self.inputs = None
+                self.outputs = None
+
+        def __init__(self):
+            self.parameters = self.Parameters()
+            self.capabilities = self.Capabilities()
+
+
+    def __init__(self, name="Annotator", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
         super(BaseAnnotator, self).__init__(name)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         # self.logger.debug("%s" % (get_line_context(self)))
+        self.descriptor = descriptor
 
     def setup(self, timeout):
         """
@@ -79,11 +94,11 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
 
 
 class ThreadedAnnotator(BaseAnnotator):
-    def __init__(self, name="ThreadedAnnotator"):
+    def __init__(self, name="ThreadedAnnotator", descriptor=BaseAnnotator.Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
-        super(ThreadedAnnotator, self).__init__(name)
+        super(ThreadedAnnotator, self).__init__(name, descriptor)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         self.compute_thread = None
         self.compute_thread_started = None
