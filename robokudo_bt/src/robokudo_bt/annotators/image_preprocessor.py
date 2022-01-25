@@ -17,14 +17,11 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         depth = 2
 
     class Descriptor(robokudo_bt.annotators.core.BaseAnnotator.Descriptor):
-        def __init__(self): # this is not required per-se, but helps Pycharm for auto-completing the parameters
-            self.parameters = self.Parameters()
-            self.capabilities = self.Capabilities()
-
         class Parameters:
             def __init__(self):
-                self.depth_trunc = 9.0 # distance parameter used in the cloud creation. Larger dists will be discarded.
+                self.depth_trunc = 9.0  # distance parameter used in the cloud creation. Larger dists will be discarded.
 
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="ImagePreprocessor", descriptor=Descriptor()):
         """
@@ -70,8 +67,7 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         return py_trees.Status.SUCCESS
 
     def key_callback(self, key):
-        if key==ord('1'):
+        if key == ord('1'):
             self.display_mode = self.ViewMode.color
-        if key==ord('2'):
+        if key == ord('2'):
             self.display_mode = self.ViewMode.depth
-

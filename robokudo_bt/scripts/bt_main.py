@@ -39,14 +39,14 @@ def rk_trees_simple():
     """
     #
     image_preprocessor_config = ImagePreprocessorAnnotator.Descriptor()
-    image_preprocessor_config.parameters.depth_trunc = 3.0
+    image_preprocessor_config.parameters.depth_trunc = 4.5
 
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
     seq.add_children(
         [
             robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
             CollectionReaderAnnotator(),
-            ImagePreprocessorAnnotator("ImagePreprocessor", image_preprocessor_config),
+            ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
             SlowAnnotator("SlowAnnotator"),
         ])
     # seq.add_child(annotator)
