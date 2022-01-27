@@ -57,7 +57,8 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
             rgbd_image,
             o3d.camera.PinholeCameraIntrinsic(
-                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault))
+                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault),
+            project_valid_depth_only=False) # make the cloud organized
 
         self.get_cas().set(CASViews.CLOUD, copy.deepcopy(cloud))
         self.get_annotator_output_struct().set_cloud(cloud)
