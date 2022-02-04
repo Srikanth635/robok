@@ -54,14 +54,20 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                         convert_rgb_to_intensity=False,
                                                                         depth_trunc=self.descriptor.parameters.depth_trunc)
-        cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
+        cloud_organized = o3d.geometry.PointCloud.create_from_rgbd_image(
             rgbd_image,
             o3d.camera.PinholeCameraIntrinsic(
                 o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault),
             project_valid_depth_only=False) # make the cloud organized
 
+        cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
+            rgbd_image,
+            o3d.camera.PinholeCameraIntrinsic(
+                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault))
+
         self.get_cas().set(CASViews.CLOUD, copy.deepcopy(cloud))
-        self.get_annotator_output_struct().set_cloud(cloud)
+        self.get_cas().set(CASViews.CLOUD_ORGANIZED, copy.deepcopy(cloud_organized))
+        self.get_annotator_output_struct().set_cloud(cloud) # the visualizer can only show non-NaN pointclouds
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'

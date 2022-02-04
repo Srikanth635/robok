@@ -9,6 +9,7 @@ class CASViews:
     COLOR_IMAGE = "color_image"
     DEPTH_IMAGE = "depth_image"
     CLOUD = "cloud"
+    CLOUD_ORGANIZED = "cloud_organized"
     TIMESTAMP = "timestamp"
     QUERY = "query"
 

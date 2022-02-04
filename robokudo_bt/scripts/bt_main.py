@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import copy
 import sys
+import random
 
 import cv2
 import numpy as np
@@ -21,7 +22,7 @@ import robokudo_bt.annotators.outputs
 import robokudo_bt.annotators.core
 import robokudo_bt.annotators.query
 import robokudo_bt.io.collection_reader
-
+from matplotlib import pyplot as plt
 from timeit import default_timer as timer
 
 import rospy
@@ -30,6 +31,7 @@ import rospy
 from robokudo_bt.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo_bt.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo_bt.annotators.pipeline_trigger import PipelineTrigger
+from robokudo_bt.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo_bt.identifier import BBIdentifier
 
 
@@ -47,6 +49,25 @@ def rk_trees_simple():
             robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
             CollectionReaderAnnotator(),
             ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
+            SlowAnnotator("SlowAnnotator"),
+        ])
+    # seq.add_child(annotator)
+
+    return seq
+
+
+def rk_trees_simple_with_crop():
+    """
+    Create a pipeline with a nested belief state pipeline
+    """
+
+    seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
+    seq.add_children(
+        [
+            robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
+            CollectionReaderAnnotator(),
+            ImagePreprocessorAnnotator("ImagePreprocessor"),
+            PointcloudCropAnnotator(),
             SlowAnnotator("SlowAnnotator"),
         ])
     # seq.add_child(annotator)
@@ -191,7 +212,8 @@ def create_root():
     # return rk_trees_pipeline_job_scheduler()
     # return rk_trees_bs()
     # return rk_trees_parallel_in_pipeline()
-    return rk_trees_simple()
+    # return rk_trees_simple()
+    return rk_trees_simple_with_crop()
     # return rk_trees_pipeline_queries()
 
     # seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
@@ -267,6 +289,7 @@ def main():
                 rospy.signal_shutdown("GUI exit called.")
 
             i = i + 1
+
         except KeyboardInterrupt:
             break
         rate.sleep()
