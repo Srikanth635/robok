@@ -71,7 +71,6 @@ class PointcloudCropAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
 
-    @profile
     def get_mask_from_pointcloud(self, cropped_cloud):
         K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
             o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
