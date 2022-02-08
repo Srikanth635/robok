@@ -20,12 +20,15 @@ cache:
     - venv/
 
 before_script:
+  - date
+  - apt-get update -qq
+  - apt-get install -y -qq python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool
   - python --version  # For debugging
 
 run:
   script:
-    - RUN echo "source /opt/ros/noetic/setup.bash" >> ~/.bashrc
-    - RUN mkdir -p /home/catkin_ws/src
-    - WORKDIR /home/catkin_ws/src
-    - RUN /bin/bash -c '. /opt/ros/noetic/setup.bash; catkin_init_workspace /home/catkin_ws/src'
+    - echo "source /opt/ros/noetic/setup.bash" >> ~/.bashrc
+    - mkdir -p /home/catkin_ws/src
+    - /home/catkin_ws/src
+    - /bin/bash -c '. /opt/ros/noetic/setup.bash; catkin_init_workspace /home/catkin_ws/src'
     - date
