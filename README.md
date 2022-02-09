@@ -68,13 +68,12 @@ We are happy to take contributions to the framework!
 In order to get yourself familiarized with RoboKudo we recommend looking into the following topics:
 
 1. Get RoboKudo  running on your system with a simple pipeline.
-2. Read about the general concept of behavior trees. There is an excellent, comprehensive book on arxiv.org work which can be seen [here](https://arxiv.org/abs/1709.00084).
-But there are also many tutorials on YouTube on how to use behavior trees and sometimes as applications through different problem domains like robotics also games. Petter Ögren has a lot of good videos on [his Youtube channel](https://www.youtube.com/watch?v=KeShMInMjro&list=PLFQdM4LOGDr_vYJuo8YTRcmv3FrwczdKg)
+2. Read about the general concept of behavior trees. There is an excellent, comprehensive book on arxiv.org which can be seen [here](https://arxiv.org/abs/1709.00084).
+But there are also many tutorials on YouTube on how to use behavior trees in general or practical applications on different problem domains like robotics and also games. Petter Ögren has a lot of good videos on [his Youtube channel](https://www.youtube.com/watch?v=KeShMInMjro&list=PLFQdM4LOGDr_vYJuo8YTRcmv3FrwczdKg)
 3. Get familiar with the py_trees library after reading how behavior trees work.
 py_trees offers lots of documentation and also basic explanations how behavior trees work. Going through the examples of the library will help you understand behavior trees even better and practice the concepts.
 4. Set up your IDE to start development. Typically we recommend using PyCharm to do that (see a bit of explanation at the end of this README).
 
 From here on it depends a bit on how you want to contribute to the project.
-If you're working on the flow control of RoboKudo and close to behavior trees, you should already be ready to start contributing.
-If you want to introduce new computer vision methods, we recommend to look into the documentation on using OpenCV and Open3D. Also looking into the underlying concepts and libraries such as numpy, can also be a huge benefit. If you want to develop fast computer vision methods in Python, you need to be atleast familar on how to quickly iterate over data structures by either using numpy operations or [Cython](https://cython.org/).
-
+If you're working on the flow control of RoboKudo and therefore close to behavior trees, you should already be ready to start contributing.
+If you want to introduce new computer vision methods, we recommend to look into tutorials and the documentation on using OpenCV and Open3D. Also looking into their underlying concepts and libraries such as numpy, can also be a huge benefit. If you want to develop fast computer vision methods in Python, you need to be atleast familar on how to quickly iterate over data structures by either using numpy operations or [Cython](https://cython.org/).
