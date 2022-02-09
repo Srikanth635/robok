@@ -1,4 +1,3 @@
-# RoboKudo
 ![RoboKudo Logo](https://user.informatik.uni-bremen.de/pmania/rk_logov1-600.jpg)
 
 RoboKudo is a perception framework targeted for robot manipulation tasks.
