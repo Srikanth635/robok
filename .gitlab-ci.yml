@@ -32,6 +32,6 @@ run:
   script:
     - echo "source /opt/ros/noetic/setup.bash" >> ~/.bashrc
     - mkdir -p /home/catkin_ws/src
-    - /home/catkin_ws/src
+    - cd /home/catkin_ws/src
     - /bin/bash -c '. /opt/ros/noetic/setup.bash; catkin_init_workspace /home/catkin_ws/src'
     - date
