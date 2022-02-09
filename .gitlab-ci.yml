@@ -23,7 +23,10 @@ before_script:
   - date
   - apt-get update -qq
   - apt-get install -y -qq python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool
-  - python --version  # For debugging
+  - echo "Python"
+  - which python
+  - echo "Python3"
+  - which python3
 
 run:
   script:
