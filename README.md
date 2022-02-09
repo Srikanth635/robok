@@ -1,4 +1,4 @@
-![RoboKudo Logo](https://user.informatik.uni-bremen.de/pmania/rk_logov1-600.jpg)
+![RoboKudo Logo](https://user.informatik.uni-bremen.de/pmania/rk_logov1.png)
 
 RoboKudo is a perception framework targeted for robot manipulation tasks.
 It extends RoboSherlock and its key ideas by a flexible flow control based on behavior trees.
