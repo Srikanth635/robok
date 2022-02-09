@@ -28,8 +28,7 @@ Each pipeline can contain multiple annotators that are analyzing their required 
 To enable annotators to exchange data flexibly, we are building on top of the Unstructured Information Management(UIM) concept that was made popular by the IBM Watson architecture.
 Each pipeline in RoboKudo gets associated with a single CAS object, which holds the relevant information for each pipeline like sensory data and also annotations.
 In short, the CAS is basically a dictionary where the keys are called _Views_ which are predefined lists of keywords for certain annotations or sensory data types.
-For example to get the associated color image in the running pipeline you can execute:
-    cas.get(COLOR_IMAGE)
+For example to get the associated color image in the running pipeline you can execute: `cas.get(COLOR_IMAGE)`
 
 The CAS class also offers a method to filter annotations by their type for example if you're looking for specific annotation in your CAS.
 This allows you for example to retrieve all Classification annotations and then analyze them while leaving all other annotations out.
@@ -40,11 +39,10 @@ As previously mentioned pipelines are a specialized version of the behavior tree
 
 ## Annotations
 
-In order to reason about similar types of annotation, is required to wrap your annotations into classes.
-The superclass called to do can be extended to define your own annotation types there.
-The steps important to later on reasonable annotator's that can output a certain annotation and also represent if annotator is a basically yielding the same type of information and could provide additional or alternative results.
-An example for an annotation is a color histogram.
-This color histogram annotation could and could contain not only the histogram but also the three most dominant colors and also the ratio of them. Another type of annotation could be a shape where you can also define the possible values by providing it you know him and the class definition.
+In order to reason about similar types of annotation, it is required to wrap your annotations into classes.
+The  [Annotation](https://gitlab.informatik.uni-bremen.de/pmania/robokudo/-/blob/3fb0e8c9cc9d24f0ebb4dbcb9efacfa8c53ff687/robokudo_bt/src/robokudo_bt/types/core.py) superclass can be extended to define your own annotation types.
+This step is important to later on reason about annotators that can output a certain annotation and also represent if an annotator is basically yielding the same type of information and could provide additional or alternative results.
+An example for an annotation is a color histogram for a particular object in the image. This color histogram annotation could contain not only the histogram but also the three most dominant colors and also the ratio of them. Another type of annotation could be a shape where you can also define the possible values by providing it you know him and the class definition.
 
 ## GUI
 
