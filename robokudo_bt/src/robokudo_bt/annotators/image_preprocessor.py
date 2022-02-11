@@ -45,12 +45,14 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         else:
             self.get_annotator_output_struct().set_image(self.color)
 
-        resized_depth = cv2.resize(self.depth, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        # resized_color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        resized_color = cv2.resize(self.color, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST)
+        # resized_depth = cv2.resize(self.depth, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
 
         # o3d expects color images in RGB order
-        color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
+        color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
         o3d_color = o3d.geometry.Image(color_rgb)
-        o3d_depth = o3d.geometry.Image(resized_depth)
+        o3d_depth = o3d.geometry.Image(self.depth)
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                         convert_rgb_to_intensity=False,
                                                                         depth_trunc=self.descriptor.parameters.depth_trunc)

@@ -100,8 +100,9 @@ class KinectCameraInterface(CameraInterface):
         self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
         self.color = self.color[0:960, 0:1280]
 
-        # TODO set camera info
         self.depth = depth_convert_workaround(depth_data)
+
+        self.cam_info = cam_info
         self._has_new_data = True
         self.lock.release()
         # '16UC1; compressedDepth'
@@ -133,5 +134,6 @@ class KinectCameraInterface(CameraInterface):
         self.lock.acquire()
         cas.set(CASViews.COLOR_IMAGE, copy.deepcopy(self.color))
         cas.set(CASViews.DEPTH_IMAGE, copy.deepcopy(self.depth))
+        cas.set(CASViews.CAM_INFO, copy.deepcopy(self.cam_info))
         self._has_new_data = False
         self.lock.release()

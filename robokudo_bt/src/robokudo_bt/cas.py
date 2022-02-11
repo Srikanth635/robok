@@ -8,10 +8,14 @@ import numpy as np
 class CASViews:
     COLOR_IMAGE = "color_image"
     DEPTH_IMAGE = "depth_image"
+    CAM_INFO = "cam_info"
     CLOUD = "cloud"
     CLOUD_ORGANIZED = "cloud_organized"
     TIMESTAMP = "timestamp"
     QUERY = "query"
+
+    # TODO make this should rather be a plane annotation. We might have multiple planes.
+    PLANE = "plane"
 
 class CAS:
     def __init__(self):
