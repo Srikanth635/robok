@@ -14,7 +14,7 @@ class CASViews:
     TIMESTAMP = "timestamp"
     QUERY = "query"
 
-    # TODO make this should rather be a plane annotation. We might have multiple planes.
+    # TODO this should rather be a plane annotation. We might have multiple planes.
     PLANE = "plane"
 
 class CAS:
@@ -34,6 +34,12 @@ class CAS:
         return self.views[view_name]
 
     def set(self, view_name: str, value):
+        """
+        Put data in the CAS index by a given view name. This method will make a deepcopy of value.
+
+        :param view_name: The name of the view which should be selected from constants in the CASView class.
+        :param value: The value that will be placed in the CAS under view_name by making a deepcopy of it.
+        """
         self.views[view_name] = copy.deepcopy(value)
 
     @staticmethod

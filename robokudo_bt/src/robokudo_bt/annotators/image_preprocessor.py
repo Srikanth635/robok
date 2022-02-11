@@ -67,8 +67,8 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
             o3d.camera.PinholeCameraIntrinsic(
                 o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault))
 
-        self.get_cas().set(CASViews.CLOUD, copy.deepcopy(cloud))
-        self.get_cas().set(CASViews.CLOUD_ORGANIZED, copy.deepcopy(cloud_organized))
+        self.get_cas().set(CASViews.CLOUD, cloud)
+        self.get_cas().set(CASViews.CLOUD_ORGANIZED, cloud_organized)
         self.get_annotator_output_struct().set_cloud(cloud) # the visualizer can only show non-NaN pointclouds
 
         end_timer = default_timer()
