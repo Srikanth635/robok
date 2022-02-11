@@ -10,6 +10,7 @@ import py_trees
 import time
 from queue import Queue
 import robokudo_bt.cas
+from robokudo_bt.annotators.plane import PlaneAnnotator
 from robokudo_bt.annotators.testing import SlowAnnotator
 from robokudo_bt.cas import CASViews
 import robokudo_bt.annotators.core
@@ -64,11 +65,13 @@ def rk_trees_simple_with_crop():
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
     seq.add_children(
         [
+            # PipelineTrigger(),
             robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
             CollectionReaderAnnotator(),
             ImagePreprocessorAnnotator("ImagePreprocessor"),
-            PointcloudCropAnnotator(),
-            SlowAnnotator("SlowAnnotator"),
+            # PointcloudCropAnnotator(),
+            PlaneAnnotator(),
+            SlowAnnotator("SlowAnnotator",sleep_in_s=0),
         ])
     # seq.add_child(annotator)
 

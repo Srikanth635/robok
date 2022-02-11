@@ -1,3 +1,5 @@
+from timeit import default_timer
+
 import py_trees
 
 from robokudo_bt.annotators.outputs import AnnotatorOutputs
@@ -15,6 +17,7 @@ class Pipeline(py_trees.composites.Sequence):
     def __init__(self, name="Sequence", children=None, *args, **kwargs):
         super(Pipeline, self).__init__(name, children, *args, **kwargs)
         self.cas = None
+        self.cas_start_timer = None
 
         self.create_new_cas()
         # self.update_gui_for_this_pipeline = False
@@ -22,6 +25,7 @@ class Pipeline(py_trees.composites.Sequence):
 
     def create_new_cas(self):
         self.cas = CAS()
+        self.cas_start_timer = default_timer()
 
     def setup(self, timeout):
         blackboard = py_trees.blackboard.Blackboard()
@@ -71,3 +75,8 @@ class Pipeline(py_trees.composites.Sequence):
             blackboard = py_trees.blackboard.Blackboard()
             annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
             annotator_output_pipeline_map_buffer.map[self.name].redraw = True
+
+        if new_status == py_trees.Status.SUCCESS or new_status == py_trees.Status.FAILURE:
+            self.feedback_message = f'Processing took {(default_timer() - self.cas_start_timer):.4f}s'
+            self.logger.debug(f'Pipeline Processing took in total {(default_timer() - self.cas_start_timer):.4f}s')
+            self.cas_start_timer = default_timer()
