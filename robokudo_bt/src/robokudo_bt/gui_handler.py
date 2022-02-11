@@ -37,6 +37,9 @@ class Viewer3D(object):
                 self.main_vis.setup_camera(60, bounds.get_center(),
                                            bounds.get_center() + [0, 0, -3],
                                            [0, -1, 0])
+
+                coordinate_frame = o3d.geometry.TriangleMesh.create_coordinate_frame()
+                self.main_vis.add_geometry("origin", coordinate_frame)
             add_first_cloud()
             self.first_cloud = False
         else:
