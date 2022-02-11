@@ -58,6 +58,7 @@ class PointcloudCropAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         cropped_cloud_organized = cloud_organized.crop(abb)
         assert(isinstance(cropped_cloud, o3d.geometry.PointCloud))
 
+        self.get_cas().set_ref(CASViews.CLOUD, cropped_cloud)
         mask = self.get_mask_from_pointcloud(cropped_cloud)
 
         self.get_annotator_output_struct().set_cloud(cropped_cloud)

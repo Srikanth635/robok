@@ -1,7 +1,6 @@
 import copy
 from timeit import default_timer
 
-import cv2
 import py_trees
 
 import robokudo_bt.annotators
@@ -9,7 +8,6 @@ import robokudo_bt.annotators.core
 import robokudo_bt.annotators.outputs
 import robokudo_bt.types.annotation
 from robokudo_bt.cas import CASViews
-import open3d as o3d
 from queue import Queue
 
 
@@ -22,7 +20,6 @@ class PlaneAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
         cloud = self.get_cas().get(CASViews.CLOUD)
         print(f"Loaded cloud with {len(cloud.points)} points")
 
-        start_timer = default_timer()
         plane_model, inliers = cloud.segment_plane(distance_threshold=0.02,
                                                    ransac_n=3,
                                                    num_iterations=50)
