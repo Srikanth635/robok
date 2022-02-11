@@ -42,6 +42,16 @@ class CAS:
         """
         self.views[view_name] = copy.deepcopy(value)
 
+    def set_ref(self, view_name: str, value):
+        """
+        Put data in the CAS index by a given view name. In contrast to set(), this will not make a copy but just
+        does an assignment.
+
+        :param view_name: The name of the view which should be selected from constants in the CASView class.
+        :param value: The value that will be placed in the CAS under view_name by making assigning it.
+        """
+        self.views[view_name] = value
+
     @staticmethod
     def filter_by_type(type_to_include, input_list):
         return [element for element in input_list if isinstance(element, type_to_include)]

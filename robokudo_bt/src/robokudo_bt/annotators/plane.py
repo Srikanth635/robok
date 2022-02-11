@@ -17,9 +17,6 @@ class PlaneAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
     def __init__(self, name="PlaneAnnotator",):
         super(PlaneAnnotator, self).__init__(name)
 
-    """
-    A slow Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
-    """
 
     def compute(self, success: Queue, feedback_message: Queue):
         start_timer = default_timer()
