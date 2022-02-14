@@ -2,7 +2,9 @@ import copy
 from timeit import default_timer
 
 import numpy
+import numpy as np
 import py_trees
+from matplotlib import pyplot as plt
 
 import robokudo_bt.annotators
 import robokudo_bt.annotators.core
@@ -43,11 +45,47 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
 
         on_plane_obb = robokudo_bt.utils.o3d_helper.put_obb_on_target_obb(above_plane_obb, plane_obb)
         on_plane_cloud = outlier_cloud.crop(on_plane_obb)
+        on_plane_cloud_indices = on_plane_obb.get_point_indices_within_bounding_box(outlier_cloud.points)
+        assert (isinstance(on_plane_cloud, o3d.geometry.PointCloud))
+        labels = numpy.array(on_plane_cloud.cluster_dbscan(eps=0.03, min_points=90, print_progress=True))
+
+        max_label = labels.max()
+        self.logger.debug(f"point cloud has {max_label + 1} clusters")
+        clusters = {}
+
+        cmap = plt.get_cmap("tab20")
+        all_vis_clouds = []
+
+        visualization_cloud = o3d.geometry.PointCloud()
+        # DBScan returns label==-1 for all points that appear to be noise
+        for val in range(labels.min(), labels.max() + 1):
+            # Work the indices back from our crop towards our original pointcloud
+            # This will allow us to reference the full Cloud in the CAS
+            # directly and we don't need to store partial pointclouds
+            cluster_indices = numpy.where(labels == val)[0]
+            cluster_indices_in_outlier_cloud = numpy.take(on_plane_cloud_indices, cluster_indices)
+            cluster_cloud = outlier_cloud.select_by_index(list(cluster_indices_in_outlier_cloud))
+
+            clusters[val] = {
+                'cloud' : cluster_cloud,
+                'vis_cloud': copy.deepcopy(cluster_cloud)
+                }
+
+            clusters[val]['vis_cloud'].paint_uniform_color(cmap.colors[val+1]) # +1 to get around-1 for noise.
+            all_vis_clouds.append(clusters[val]['vis_cloud'])
+
+            self.logger.debug(f"Extracted cluster {val} with {len(cluster_cloud.points)} points")
+
+        # TODO Make this(PC concatenation with color) a helper function in utils.o3d_helper
+        all_points = np.concatenate([c.points for c in all_vis_clouds])
+        all_colors = np.concatenate([c.colors for c in all_vis_clouds])
+        visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
+        visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
+
 
         # Visualization
-        self.get_annotator_output_struct().set_cloud(on_plane_cloud)
-
-
+        # self.get_annotator_output_struct().set_cloud(on_plane_cloud)
+        self.get_annotator_output_struct().set_cloud(visualization_cloud)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
