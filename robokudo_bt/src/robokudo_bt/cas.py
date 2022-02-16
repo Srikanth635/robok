@@ -13,6 +13,8 @@ class CASViews:
     CLOUD_ORGANIZED = "cloud_organized"
     TIMESTAMP = "timestamp"
     QUERY = "query"
+    VIEWPOINT_CAM_TO_WORLD = "viewpoint_cam_to_world"
+    VIEWPOINT_WORLD_TO_CAM = "viewpoint_world_to_cam"
 
     # TODO this should rather be a plane annotation. We might have multiple planes.
     PLANE = "plane"
@@ -22,11 +24,15 @@ class CAS:
         self.timestamp = time.time()
         dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
         self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
-        # self.percepts = {}
-        self.viewpoint = {}
-        self.annotations = []
+        # self.viewpoint = {} # this should be a VIEW now. see above for VIEWPOINT_*
 
-        # self.percepts[CASViews.COLOR_IMAGE] = np.zeros((640, 480, 3), dtype="uint8")
+        # Scene annotations are rather global annotations which are describing the scene.
+        # But this would basically only include annotations where you expect multiples of the same type.
+        self.scene_annotations = []
+
+        # Identifiables typically hold object candidates that have been detected in the scene
+        # and which should further be analysed
+        self.identifiables = []
 
         self.views = {}
 
