@@ -34,11 +34,12 @@ class Viewer3D(object):
                 mat.shader = "defaultUnlit"
                 self.main_vis.add_geometry(self.CLOUD_NAME, cloud, mat)
                 self.main_vis.reset_camera_to_default()
-                self.main_vis.setup_camera(60, bounds.get_center(),
-                                           bounds.get_center() + [0, 0, -3],
-                                           [0, -1, 0])
+                self.main_vis.setup_camera(60,
+                                           [0,0,3], # gaze coordinates
+                                           [0,0,-1.5], # camera position
+                                           [0, -1, 0]) #turn cloud in viewer? from tutorial
 
-                coordinate_frame = o3d.geometry.TriangleMesh.create_coordinate_frame()
+                coordinate_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.3)
                 self.main_vis.add_geometry("origin", coordinate_frame)
             add_first_cloud()
             self.first_cloud = False
