@@ -11,7 +11,8 @@ class CASViews:
     CAM_INFO = "cam_info"
     CLOUD = "cloud"
     CLOUD_ORGANIZED = "cloud_organized"
-    TIMESTAMP = "timestamp"
+    TIMESTAMP = "timestamp" # this is the timestamp when the CAS has been created.
+                            # for the timestamp of the percept, you should look into the cam info
     QUERY = "query"
     VIEWPOINT_CAM_TO_WORLD = "viewpoint_cam_to_world"
     VIEWPOINT_WORLD_TO_CAM = "viewpoint_world_to_cam"
@@ -26,15 +27,13 @@ class CAS:
         self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
         # self.viewpoint = {} # this should be a VIEW now. see above for VIEWPOINT_*
 
-        # Scene annotations are rather global annotations which are describing the scene.
-        # But this would basically only include annotations where you expect multiples of the same type.
-        self.scene_annotations = []
-
-        # Identifiables typically hold object candidates that have been detected in the scene
-        # and which should further be analysed
-        self.identifiables = []
-
+        # Views hold data that is typically singular for a single CAS.
+        # This is for example the sensor data, the cam info and cloud which are read from the sensors
         self.views = {}
+
+        # Annotations are describing certain parts of the acquired sensor data.
+        # In contrast to views, multiple annotations can exist for the same 'thing' in the data.
+        self.annotations = []
 
     def get(self, view_name: str):
         return self.views[view_name]
@@ -61,3 +60,6 @@ class CAS:
     @staticmethod
     def filter_by_type(type_to_include, input_list):
         return [element for element in input_list if isinstance(element, type_to_include)]
+
+    def filter_annotations_by_type(self, type_to_include):
+        return CAS.filter_by_type(type_to_include, self.annotations)

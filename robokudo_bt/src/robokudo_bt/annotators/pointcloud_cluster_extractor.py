@@ -10,6 +10,7 @@ import robokudo_bt.annotators
 import robokudo_bt.annotators.core
 import robokudo_bt.annotators.outputs
 import robokudo_bt.types.annotation
+import robokudo_bt.types.scene
 import robokudo_bt.utils.o3d_helper
 from robokudo_bt.cas import CASViews
 from queue import Queue
@@ -25,10 +26,13 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
         print(f"Loaded cloud with {len(cloud.points)} points")
-        plane_model = self.get_cas().get(CASViews.PLANE)
-        if plane_model is None:
+        # plane_model = self.get_cas().get(CASViews.PLANE)
+        plane_model = self.get_cas().filter_annotations_by_type(robokudo_bt.types.annotation.Plane)
+        if plane_model is None or plane_model == []:
             self.feedback_message = "No plane model. Fail."
             return py_trees.Status.FAILURE
+
+        plane_model = plane_model[0]
 
         plane_cloud = cloud.select_by_index(plane_model.inliers)
 
@@ -67,14 +71,21 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             cluster_cloud = outlier_cloud.select_by_index(list(cluster_indices_in_outlier_cloud))
 
             clusters[val] = {
-                'cloud' : cluster_cloud,
+                'cloud': cluster_cloud,
                 'vis_cloud': copy.deepcopy(cluster_cloud)
-                }
+            }
 
-            clusters[val]['vis_cloud'].paint_uniform_color(cmap.colors[val+1]) # +1 to get around-1 for noise.
+            clusters[val]['vis_cloud'].paint_uniform_color(cmap.colors[val + 1])  # +1 to get around-1 for noise.
             all_vis_clouds.append(clusters[val]['vis_cloud'])
 
             self.logger.debug(f"Extracted cluster {val} with {len(cluster_cloud.points)} points")
+
+            # Add each cluster to CAS
+            object_hypothesis = robokudo_bt.types.scene.ObjectHypothesis()
+            object_hypothesis.source = self.name
+            object_hypothesis.points = cluster_cloud
+            object_hypothesis.point_indices = [cluster_indices_in_outlier_cloud]
+            self.get_cas().annotations.append(object_hypothesis)
 
         # TODO Make this(PC concatenation with color) a helper function in utils.o3d_helper
         all_points = np.concatenate([c.points for c in all_vis_clouds])
@@ -82,9 +93,7 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
         visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
 
-
         # Visualization
-        # self.get_annotator_output_struct().set_cloud(on_plane_cloud)
         self.get_annotator_output_struct().set_cloud(visualization_cloud)
 
         end_timer = default_timer()

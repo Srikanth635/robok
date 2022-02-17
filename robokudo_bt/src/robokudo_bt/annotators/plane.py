@@ -30,7 +30,7 @@ class PlaneAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
         plane_annotation = robokudo_bt.types.annotation.Plane()
         plane_annotation.model = plane_model
         plane_annotation.inliers = inliers
-        self.get_cas().set(CASViews.PLANE, plane_annotation)
+        self.get_cas().annotations.append(plane_annotation)
 
         # Visualization
         plane_cloud = cloud.select_by_index(inliers)

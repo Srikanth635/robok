@@ -2,11 +2,12 @@ import robokudo_bt.types.core
 import robokudo_bt.types.annotation
 
 
-class ObjectHypothesis(robokudo_bt.types.core.Identifiable):
+class ObjectHypothesis(robokudo_bt.types.core.IdentifiableAnnotation):
     def __init__(self):
         super(ObjectHypothesis, self).__init__()
         self.annotations = []
-        self.points = None  # TODO : rs.pcl.ClusterPoints
+        self.points = None # o3d.geometry.PointCloud
+        self.point_indices = [] # regular python list
         self.centroid = []  # rs.pcl.ClusterPoints
 
         self.rois = None  # rs.cv.ImageROI

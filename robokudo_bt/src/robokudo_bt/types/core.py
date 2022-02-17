@@ -16,14 +16,19 @@ class Query(Type):
         self.query = str("")
 
 
-class Scene(Identifiable):
-    def __init__(self):
-        super(Scene, self).__init__()
-        self.timestamp = 0
-        self.viewpoint = None  # type: BaseAnnotator #TODO TF time stamped
+# class Scene(Identifiable):
+#     def __init__(self):
+#         super(Scene, self).__init__()
+#         self.timestamp = 0
+#         self.viewpoint = None  # type: BaseAnnotator #TODO TF time stamped
+#
 
-
-class Annotation(Identifiable):
+class Annotation(Type):
     def __init__(self):
         super(Annotation, self).__init__()
         self.source = str("")
+
+
+class IdentifiableAnnotation(Annotation, Identifiable):
+    def __init__(self):
+        super().__init__()
