@@ -288,7 +288,7 @@ def main():
             end = timer()
             print("Execution took %f seconds \n" % (end - start))
             print("\n")
-            py_trees.display.print_ascii_tree(root.root, show_status=True)
+            # py_trees.display.print_ascii_tree(root.root, show_status=True)
 
             if root.root.children[0].status == py_trees.Status.FAILURE:
                 rospy.signal_shutdown("GUI exit called.")

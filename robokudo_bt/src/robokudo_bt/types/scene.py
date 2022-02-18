@@ -1,5 +1,6 @@
 import robokudo_bt.types.core
 import robokudo_bt.types.annotation
+import robokudo_bt.types.cv
 
 
 class ObjectHypothesis(robokudo_bt.types.core.IdentifiableAnnotation):
@@ -10,5 +11,4 @@ class ObjectHypothesis(robokudo_bt.types.core.IdentifiableAnnotation):
         self.point_indices = [] # regular python list
         self.centroid = []  # rs.pcl.ClusterPoints
 
-        self.rois = None  # rs.cv.ImageROI
-        # self.source = str("")
+        self.roi = robokudo_bt.types.cv.ImageROI()

@@ -79,6 +79,10 @@ class GUIHandler(object):
         # This should ensure, that images are primarily update when the pipeline is completed.
         self.update_image_next_time = True
 
+    def mouse_callback_cv(event, x, y, flags, param):
+        if event == cv2.EVENT_LBUTTONDBLCLK:
+            print(f"CV image clicked at {x}x{y}")
+
     def handle(self):
         if self.viewer3d is None:
             self.viewer3d = Viewer3D()
@@ -111,7 +115,9 @@ class GUIHandler(object):
                                                       0.5,
                                                       (0, 255, 0),
                                                       2)
-                cv2.imshow("RoboKudo/" + self.pipeline.name, img_with_annotator_text)
+                window_name = "RoboKudo/" + self.pipeline.name
+                cv2.setMouseCallback(window_name, GUIHandler.mouse_callback_cv)
+                cv2.imshow(window_name, img_with_annotator_text)
 
                 print("3D Viewer")
                 cloud = annotator_outputs.outputs[active_annotator_instance.name].cloud

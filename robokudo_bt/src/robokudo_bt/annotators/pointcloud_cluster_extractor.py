@@ -1,6 +1,7 @@
 import copy
 from timeit import default_timer
 
+import cv2
 import numpy
 import numpy as np
 import py_trees
@@ -11,6 +12,7 @@ import robokudo_bt.annotators.core
 import robokudo_bt.annotators.outputs
 import robokudo_bt.types.annotation
 import robokudo_bt.types.scene
+import robokudo_bt.types.cv
 import robokudo_bt.utils.o3d_helper
 from robokudo_bt.cas import CASViews
 from queue import Queue
@@ -23,8 +25,11 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         super(PointCloudClusterExtractor, self).__init__(name)
 
     def compute(self, success: Queue, feedback_message: Queue):
+        min_cluster_count = 90 # TODO make this a proper descriptor
+
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
+
         print(f"Loaded cloud with {len(cloud.points)} points")
         # plane_model = self.get_cas().get(CASViews.PLANE)
         plane_model = self.get_cas().filter_annotations_by_type(robokudo_bt.types.annotation.Plane)
@@ -51,7 +56,12 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         on_plane_cloud = outlier_cloud.crop(on_plane_obb)
         on_plane_cloud_indices = on_plane_obb.get_point_indices_within_bounding_box(outlier_cloud.points)
         assert (isinstance(on_plane_cloud, o3d.geometry.PointCloud))
-        labels = numpy.array(on_plane_cloud.cluster_dbscan(eps=0.03, min_points=90, print_progress=True))
+
+        if len(on_plane_cloud.points) == 0:
+            self.logger.debug(f"point cloud has 0 points. Skipping")
+            return py_trees.Status.FAILURE
+
+        labels = numpy.array(on_plane_cloud.cluster_dbscan(eps=0.03, min_points=min_cluster_count, print_progress=True))
 
         max_label = labels.max()
         self.logger.debug(f"point cloud has {max_label + 1} clusters")
@@ -61,12 +71,18 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         all_vis_clouds = []
 
         visualization_cloud = o3d.geometry.PointCloud()
+        object_hypotheses = []
         # DBScan returns label==-1 for all points that appear to be noise
         for val in range(labels.min(), labels.max() + 1):
+            cluster_indices = numpy.where(labels == val)[0]
+            # TODO bring this back in without making the visualization explode
+            # if len(cluster_indices) < min_cluster_count:
+            #     self.logger.debug(f"Skipping cluster {val} with {len(cluster_indices)} points")
+            #     continue
+
             # Work the indices back from our crop towards our original pointcloud
             # This will allow us to reference the full Cloud in the CAS
             # directly and we don't need to store partial pointclouds
-            cluster_indices = numpy.where(labels == val)[0]
             cluster_indices_in_outlier_cloud = numpy.take(on_plane_cloud_indices, cluster_indices)
             cluster_cloud = outlier_cloud.select_by_index(list(cluster_indices_in_outlier_cloud))
 
@@ -85,16 +101,48 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             object_hypothesis.source = self.name
             object_hypothesis.points = cluster_cloud
             object_hypothesis.point_indices = [cluster_indices_in_outlier_cloud]
+
+            # Project 3D points to image plane for ROI generation
+            K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
+                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
+            cropped_3d_points = numpy.asarray(cluster_cloud.points)
+            uvd = cropped_3d_points @ K.T
+            x = (uvd[:, 0] / uvd[:, 2]).astype(int)
+            y = (uvd[:, 1] / uvd[:, 2]).astype(int)
+            # WE HAVE TO SCALE FROM THE 640x... POINTCLOUD TO THE HD IMAGE RES
+            x_scaled = x * 2
+            y_scaled = y * 2
+            # height, width, d = self.color.shape
+            print(f"  ROI is between {x_scaled.min()}x{y_scaled.min()} and {x_scaled.max()}x{y_scaled.max()}")
+            object_hypothesis.roi.roi.pos.x = x_scaled.min()
+            object_hypothesis.roi.roi.pos.y = y_scaled.max() - 64*2
+            object_hypothesis.roi.roi.width = x_scaled.max() - x_scaled.min()
+            object_hypothesis.roi.roi.height = y_scaled.max() - y_scaled.min()
             self.get_cas().annotations.append(object_hypothesis)
+            object_hypotheses.append(object_hypothesis)
+
+
+        ##### Visualization
+        #3D
 
         # TODO Make this(PC concatenation with color) a helper function in utils.o3d_helper
         all_points = np.concatenate([c.points for c in all_vis_clouds])
         all_colors = np.concatenate([c.colors for c in all_vis_clouds])
         visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
         visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
-
-        # Visualization
         self.get_annotator_output_struct().set_cloud(visualization_cloud)
+
+        #2D
+        color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        visualization_img = copy.deepcopy(color)
+        for oh in object_hypotheses:
+            assert(isinstance(oh, robokudo_bt.types.scene.ObjectHypothesis))
+            oh_roi = oh.roi.roi
+            visualization_img = cv2.rectangle(visualization_img,
+                                              (oh_roi.pos.x,oh_roi.pos.y),
+                                              (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
+
+        self.get_annotator_output_struct().set_image(visualization_img)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'

@@ -62,7 +62,8 @@ class PointcloudCropAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         mask = self.get_mask_from_pointcloud(cropped_cloud)
 
         self.get_annotator_output_struct().set_cloud(cropped_cloud)
-        self.get_annotator_output_struct().set_image(self.color)
+        # self.get_annotator_output_struct().set_image(self.color)
+        self.get_annotator_output_struct().set_image(mask)
 
         # plt.cla()
         # plt.imshow(mask)
