@@ -8,7 +8,8 @@ import numpy as np
 class CASViews:
     COLOR_IMAGE = "color_image"
     DEPTH_IMAGE = "depth_image"
-    CAM_INFO = "cam_info"
+    CAM_INFO = "cam_info" # this is the cam info message coming from ROS
+    CAM_INTRINSIC = "cam_intrinsic" # Here the camera driver should put a o3d pinhole camera intrinsic model
     CLOUD = "cloud"
     CLOUD_ORGANIZED = "cloud_organized"
     TIMESTAMP = "timestamp" # this is the timestamp when the CAS has been created.

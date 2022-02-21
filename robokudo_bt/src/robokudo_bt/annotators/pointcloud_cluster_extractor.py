@@ -25,7 +25,7 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         super(PointCloudClusterExtractor, self).__init__(name)
 
     def compute(self, success: Queue, feedback_message: Queue):
-        dbscan_min_cluster_count = 90 # TODO why this is sensitive
+        dbscan_min_cluster_count = 90 # TODO why this is sensitive. Make it a proper descriptor
         min_cluster_count = 1000 # TODO make this a proper descriptor
         min_on_plane_point_count = 90 # TODO make this a proper descriptor
 
@@ -68,16 +68,6 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
 
         max_label = labels.max()
         self.logger.debug(f"point cloud has {max_label + 1} clusters")
-        # if (max_label + 1) == 0:
-        #     self.logger.debug(f"point cloud has NO clusters {labels.min()} {labels.max()}. "
-        #                       f"The on plane cloud size is {len(on_plane_cloud.points)}. "
-        #                       f"Plane cloud size is {len(plane_cloud.points)}")
-        #     visualization_cloud = copy.deepcopy(plane_cloud)
-        #     # Visualize the plane cloud if something was weird
-        #     self.get_annotator_output_struct().set_cloud(visualization_cloud)
-        #     end_timer = default_timer()
-        #     self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        #     return py_trees.Status.SUCCESS
 
         clusters = {}
 
@@ -165,23 +155,10 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
 
         #2D
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        # visualization_img = copy.deepcopy(color)
-        # for oh in object_hypotheses:
-        #     assert(isinstance(oh, robokudo_bt.types.scene.ObjectHypothesis))
-        #     oh_roi = oh.roi.roi
-        #     visualization_img = cv2.rectangle(visualization_img,
-        #                                       (oh_roi.pos.x,oh_roi.pos.y),
-        #                                       (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
-        #
-        # visualization_img = robokudo_bt.utils.o3d_helper.get_mask_from_pointcloud(on_plane_cloud, color, mask_scale_factor=2.0, crop_to_ref=True)
-        # visualization_img = cv2.addWeighted(color, 0.5, visualization_img, 0.5,0)
-        # third try
 
         height, width, d = color.shape
         mask = numpy.zeros((height, width, d), numpy.uint8)
         mask[all_y, all_x] = (255, 255, 255)
-        # mask = cv2.resize(mask, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_NEAREST)
-        # mask = mask[0: height, 0: width]
 
         visualization_img = cv2.addWeighted(color, 0.5, mask, 0.5,0)
 

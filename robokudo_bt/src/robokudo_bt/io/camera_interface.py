@@ -6,6 +6,7 @@ import rospy
 import message_filters
 from cv_bridge import CvBridge, CvBridgeError
 from sensor_msgs.msg import CompressedImage, CameraInfo
+import open3d as o3d
 
 import robokudo_bt.cas
 from robokudo_bt.cas import CASViews
@@ -81,8 +82,10 @@ class KinectCameraInterface(CameraInterface):
         ts.registerCallback(self.callback)
 
         self.color = None
+        # self.color_timestamp = None
         self.depth = None
         self.cam_info = None
+        self.cam_intrinsic = None
         self.lock = threading.Lock()
 
         print("KinectCameraInterface initialized")
@@ -98,11 +101,24 @@ class KinectCameraInterface(CameraInterface):
         color_arr = np.fromstring(color_data.data, np.uint8)
         self.lock.acquire()
         self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
-        self.color = self.color[0:960, 0:1280]
-
+        self.color = self.color[0:960, 0:1280] # make it match the 4:3 ratio of the depth image
+        # self.color_timestamp = color_data.header.stamp
         self.depth = depth_convert_workaround(depth_data)
 
         self.cam_info = cam_info
+
+        # Construct o3d camera intrinsics from cam info in CAS
+        self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
+        width = self.cam_info.width
+        # height = self.cam_info.height
+        height = 960 # we assume that the kinect right now only outputs 1280x... images with the 4:3 crop
+        fx = self.cam_info.K[0]
+        cx = self.cam_info.K[2]
+        fy = self.cam_info.K[4]
+        cy = self.cam_info.K[5]
+        self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
+        # Please note that distortion parameters are not implemented in O3D as of today.
+
         self._has_new_data = True
         self.lock.release()
         # '16UC1; compressedDepth'
@@ -130,10 +146,11 @@ class KinectCameraInterface(CameraInterface):
         if not self.has_new_data():
             return
 
-        cas.set(CASViews.TIMESTAMP, 127218)
+        # cas.set(CASViews.TIMESTAMP, self.color_timestamp)
         self.lock.acquire()
         cas.set(CASViews.COLOR_IMAGE, copy.deepcopy(self.color))
         cas.set(CASViews.DEPTH_IMAGE, copy.deepcopy(self.depth))
         cas.set(CASViews.CAM_INFO, copy.deepcopy(self.cam_info))
+        cas.set(CASViews.CAM_INTRINSIC, copy.deepcopy(self.cam_intrinsic))
         self._has_new_data = False
         self.lock.release()
