@@ -72,6 +72,8 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
 
         visualization_cloud = o3d.geometry.PointCloud()
         object_hypotheses = []
+        all_x = []
+        all_y = []
         # DBScan returns label==-1 for all points that appear to be noise
         for val in range(labels.min(), labels.max() + 1):
             cluster_indices = numpy.where(labels == val)[0]
@@ -112,10 +114,15 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             # WE HAVE TO SCALE FROM THE 640x... POINTCLOUD TO THE HD IMAGE RES
             x_scaled = x * 2
             y_scaled = y * 2
+
+            all_x.extend(x_scaled)
+            all_y.extend(y_scaled)
+
             # height, width, d = self.color.shape
             print(f"  ROI is between {x_scaled.min()}x{y_scaled.min()} and {x_scaled.max()}x{y_scaled.max()}")
+            object_hypothesis.id = val
             object_hypothesis.roi.roi.pos.x = x_scaled.min()
-            object_hypothesis.roi.roi.pos.y = y_scaled.max()
+            object_hypothesis.roi.roi.pos.y = y_scaled.min()
             object_hypothesis.roi.roi.width = x_scaled.max() - x_scaled.min()
             object_hypothesis.roi.roi.height = y_scaled.max() - y_scaled.min()
             self.get_cas().annotations.append(object_hypothesis)
@@ -142,8 +149,30 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         #                                       (oh_roi.pos.x,oh_roi.pos.y),
         #                                       (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
         #
-        visualization_img = robokudo_bt.utils.o3d_helper.get_mask_from_pointcloud(on_plane_cloud, color, mask_scale_factor=2.0, crop_to_ref=True)
-        visualization_img = cv2.addWeighted(color, 0.5, visualization_img, 0.5,0)
+        # visualization_img = robokudo_bt.utils.o3d_helper.get_mask_from_pointcloud(on_plane_cloud, color, mask_scale_factor=2.0, crop_to_ref=True)
+        # visualization_img = cv2.addWeighted(color, 0.5, visualization_img, 0.5,0)
+        # third try
+
+        height, width, d = color.shape
+        mask = numpy.zeros((height, width, d), numpy.uint8)
+        mask[all_y, all_x] = (255, 255, 255)
+        # mask = cv2.resize(mask, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_NEAREST)
+        # mask = mask[0: height, 0: width]
+
+        visualization_img = cv2.addWeighted(color, 0.5, mask, 0.5,0)
+
+        for oh in object_hypotheses:
+            assert(isinstance(oh, robokudo_bt.types.scene.ObjectHypothesis))
+            oh_roi = oh.roi.roi
+            upper_left = (oh_roi.pos.x, oh_roi.pos.y)
+            upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
+
+            font = cv2.FONT_HERSHEY_COMPLEX
+            visualization_img = cv2.putText(visualization_img, f"ROI-{oh.id}", upper_left_text, font,1,(0,0,255),1,2)
+            visualization_img = cv2.rectangle(visualization_img,
+                                              upper_left,
+                                              (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
+
         self.get_annotator_output_struct().set_image(visualization_img)
 
         end_timer = default_timer()
