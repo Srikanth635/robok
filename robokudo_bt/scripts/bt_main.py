@@ -66,7 +66,7 @@ def rk_trees_simple_with_crop():
     seq = robokudo_bt.pipeline.Pipeline("RWPipeline")
     seq.add_children(
         [
-            PipelineTrigger(),
+            # PipelineTrigger(),
             robokudo_bt.annotators.outputs.ClearAnnotatorOutputs(),
             CollectionReaderAnnotator(),
             ImagePreprocessorAnnotator("ImagePreprocessor"),

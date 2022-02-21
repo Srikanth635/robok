@@ -25,7 +25,9 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         super(PointCloudClusterExtractor, self).__init__(name)
 
     def compute(self, success: Queue, feedback_message: Queue):
-        min_cluster_count = 90 # TODO make this a proper descriptor
+        dbscan_min_cluster_count = 90 # TODO why this is sensitive
+        min_cluster_count = 1000 # TODO make this a proper descriptor
+        min_on_plane_point_count = 90 # TODO make this a proper descriptor
 
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
@@ -57,30 +59,45 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         on_plane_cloud_indices = on_plane_obb.get_point_indices_within_bounding_box(outlier_cloud.points)
         assert (isinstance(on_plane_cloud, o3d.geometry.PointCloud))
 
-        if len(on_plane_cloud.points) == 0:
-            self.logger.debug(f"point cloud has 0 points. Skipping")
+        on_plane_point_count = len(on_plane_cloud.points)
+        if  on_plane_point_count < min_on_plane_point_count:
+            self.logger.debug(f"above plane point cloud has not enough points ({on_plane_point_count} < {min_on_plane_point_count}). Skipping")
             return py_trees.Status.FAILURE
 
-        labels = numpy.array(on_plane_cloud.cluster_dbscan(eps=0.03, min_points=min_cluster_count, print_progress=True))
+        labels = numpy.array(on_plane_cloud.cluster_dbscan(eps=0.03, min_points=dbscan_min_cluster_count, print_progress=True))
 
         max_label = labels.max()
         self.logger.debug(f"point cloud has {max_label + 1} clusters")
+        # if (max_label + 1) == 0:
+        #     self.logger.debug(f"point cloud has NO clusters {labels.min()} {labels.max()}. "
+        #                       f"The on plane cloud size is {len(on_plane_cloud.points)}. "
+        #                       f"Plane cloud size is {len(plane_cloud.points)}")
+        #     visualization_cloud = copy.deepcopy(plane_cloud)
+        #     # Visualize the plane cloud if something was weird
+        #     self.get_annotator_output_struct().set_cloud(visualization_cloud)
+        #     end_timer = default_timer()
+        #     self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
+        #     return py_trees.Status.SUCCESS
+
         clusters = {}
 
         cmap = plt.get_cmap("tab20")
-        all_vis_clouds = []
 
         visualization_cloud = o3d.geometry.PointCloud()
-        object_hypotheses = []
+
+        all_vis_clouds = []
+        # All x/y coordinates from the projected clusters to the 2d image
         all_x = []
         all_y = []
+
+        object_hypotheses = []
         # DBScan returns label==-1 for all points that appear to be noise
-        for val in range(labels.min(), labels.max() + 1):
+        for val in range(0, labels.max() + 1):
             cluster_indices = numpy.where(labels == val)[0]
             # TODO bring this back in without making the visualization explode
-            # if len(cluster_indices) < min_cluster_count:
-            #     self.logger.debug(f"Skipping cluster {val} with {len(cluster_indices)} points")
-            #     continue
+            if len(cluster_indices) < min_cluster_count:
+                self.logger.debug(f"Skipping cluster {val} with {len(cluster_indices)} points")
+                continue
 
             # Work the indices back from our crop towards our original pointcloud
             # This will allow us to reference the full Cloud in the CAS
@@ -128,6 +145,13 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             self.get_cas().annotations.append(object_hypothesis)
             object_hypotheses.append(object_hypothesis)
 
+        if len(object_hypotheses)==0:
+            self.logger.debug(f"No Clusters have been found.")
+            end_timer = default_timer()
+            self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
+            return py_trees.Status.FAILURE
+
+
 
         ##### Visualization
         #3D
@@ -168,7 +192,8 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
 
             font = cv2.FONT_HERSHEY_COMPLEX
-            visualization_img = cv2.putText(visualization_img, f"ROI-{oh.id}", upper_left_text, font,1,(0,0,255),1,2)
+            visualization_img = cv2.putText(visualization_img, f"ROI-{oh.id}({len(oh.points.points)})",
+                                            upper_left_text, font,0.5,(0,0,255),1,2)
             visualization_img = cv2.rectangle(visualization_img,
                                               upper_left,
                                               (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
