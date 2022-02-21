@@ -115,7 +115,7 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             # height, width, d = self.color.shape
             print(f"  ROI is between {x_scaled.min()}x{y_scaled.min()} and {x_scaled.max()}x{y_scaled.max()}")
             object_hypothesis.roi.roi.pos.x = x_scaled.min()
-            object_hypothesis.roi.roi.pos.y = y_scaled.max() - 64*2
+            object_hypothesis.roi.roi.pos.y = y_scaled.max()
             object_hypothesis.roi.roi.width = x_scaled.max() - x_scaled.min()
             object_hypothesis.roi.roi.height = y_scaled.max() - y_scaled.min()
             self.get_cas().annotations.append(object_hypothesis)
@@ -134,14 +134,16 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
 
         #2D
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        visualization_img = copy.deepcopy(color)
-        for oh in object_hypotheses:
-            assert(isinstance(oh, robokudo_bt.types.scene.ObjectHypothesis))
-            oh_roi = oh.roi.roi
-            visualization_img = cv2.rectangle(visualization_img,
-                                              (oh_roi.pos.x,oh_roi.pos.y),
-                                              (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
-
+        # visualization_img = copy.deepcopy(color)
+        # for oh in object_hypotheses:
+        #     assert(isinstance(oh, robokudo_bt.types.scene.ObjectHypothesis))
+        #     oh_roi = oh.roi.roi
+        #     visualization_img = cv2.rectangle(visualization_img,
+        #                                       (oh_roi.pos.x,oh_roi.pos.y),
+        #                                       (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
+        #
+        visualization_img = robokudo_bt.utils.o3d_helper.get_mask_from_pointcloud(on_plane_cloud, color, mask_scale_factor=2.0, crop_to_ref=True)
+        visualization_img = cv2.addWeighted(color, 0.5, visualization_img, 0.5,0)
         self.get_annotator_output_struct().set_image(visualization_img)
 
         end_timer = default_timer()
