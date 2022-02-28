@@ -25,9 +25,14 @@ class Viewer3D(object):
 
     def update_cloud(self, geometries):
         """
-        TODO
-        :param geometries:
-        :return:
+        This method will update the o3d visualizer based on the outputs of the annotators.
+
+        :param geometries: This parameter holds the geometries to be drawn. It should behave like o3d.visualization.draw,
+        which means that you can either pass a drawable geometry, a dict with a drawable geometry
+        (see
+        https://github.com/isl-org/Open3D/blob/73bbddc8851b1670b7e74b7cf7af969360f48317/examples/python/visualization/draw.py#L123
+        for an example) or a list of both.
+        :return: None
         """
         if geometries is None:
             return
@@ -47,25 +52,21 @@ class Viewer3D(object):
 
         # Add all geometries from the given parameter.
         # It is safe to either input a plain geometry object or a list of objects.
-        def add_all(geometries):
+        def add_all(geometries_to_add):
             n = 1
-            if isinstance(geometries, list):
-                for g in geometries:
+            if isinstance(geometries_to_add, list):
+                for g in geometries_to_add:
                     add(g, n)
                     n += 1
-            elif geometries is not None:
-                add(geometries, n)
+            elif geometries_to_add is not None:
+                add(geometries_to_add, n)
 
         if self.first_cloud:
-            bounds = geometries.get_axis_aligned_bounding_box()
-            extent = bounds.get_extent()
 
             def add_first_cloud():
-                mat = o3d.visualization.rendering.MaterialRecord()
-                mat.shader = "defaultUnlit"
+                # mat = o3d.visualization.rendering.MaterialRecord()
+                # mat.shader = "defaultUnlit"
                 x = [{"name": self.CLOUD_NAME, "geometry": geometries}]
-                # self.main_vis.add_geometry(self.CLOUD_NAME, geometries, mat)
-                # self.main_vis.add_geometry(x)
                 add_all(x)
 
                 self.main_vis.reset_camera_to_default()
@@ -88,19 +89,11 @@ class Viewer3D(object):
                     self.main_vis.remove_geometry(vg)
                 self.visualized_geometries = []
 
-                mat = o3d.visualization.rendering.MaterialRecord()
-                mat.shader = "defaultUnlit"
+                # mat = o3d.visualization.rendering.MaterialRecord()
+                # mat.shader = "defaultUnlit"
                 x = [{"name": self.CLOUD_NAME, "geometry": geometries}]
-                # self.main_vis.add_geometry(self.CLOUD_NAME, geometries, mat)
-                # self.main_vis.add_geometry(x)
-
                 add_all(x)
 
-                # for geometry in x:
-                #     self.visualized_geometries.append(geometry["name"])
-                # self.main_vis.add_geometry(x)
-
-                # self.visualized_geometries.append(x["name"])
             update_with_cloud()
 
 
