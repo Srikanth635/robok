@@ -17,22 +17,57 @@ class Viewer3D(object):
         self.main_vis = o3d.visualization.O3DVisualizer("RK 3D Viewer")
         app.add_window(self.main_vis)
 
+        self.visualized_geometries = [] # names of visualized geometries
+
     def tick(self):
         app = o3d.visualization.gui.Application.instance
         app.run_one_tick()
 
-    def update_cloud(self, cloud):
-        if cloud is None:
+    def update_cloud(self, geometries):
+        """
+        TODO
+        :param geometries:
+        :return:
+        """
+        if geometries is None:
             return
 
+        # local method to add a single geometry. either based on the geometry being fully
+        # defined with a dict or being a plain geometry object
+        def add(g, n):
+            name = None
+            if isinstance(g, dict):
+                self.main_vis.add_geometry(g)
+                name = g["name"]
+            else:
+                self.main_vis.add_geometry(name, g)
+                name = "Object " + str(n)
+
+            self.visualized_geometries.append(name)
+
+        # Add all geometries from the given parameter.
+        # It is safe to either input a plain geometry object or a list of objects.
+        def add_all(geometries):
+            n = 1
+            if isinstance(geometries, list):
+                for g in geometries:
+                    add(g, n)
+                    n += 1
+            elif geometries is not None:
+                add(geometries, n)
+
         if self.first_cloud:
-            bounds = cloud.get_axis_aligned_bounding_box()
+            bounds = geometries.get_axis_aligned_bounding_box()
             extent = bounds.get_extent()
 
             def add_first_cloud():
                 mat = o3d.visualization.rendering.MaterialRecord()
                 mat.shader = "defaultUnlit"
-                self.main_vis.add_geometry(self.CLOUD_NAME, cloud, mat)
+                x = [{"name": self.CLOUD_NAME, "geometry": geometries}]
+                # self.main_vis.add_geometry(self.CLOUD_NAME, geometries, mat)
+                # self.main_vis.add_geometry(x)
+                add_all(x)
+
                 self.main_vis.reset_camera_to_default()
                 self.main_vis.setup_camera(60,
                                            [0,0,3], # gaze coordinates
@@ -40,19 +75,32 @@ class Viewer3D(object):
                                            [0, -1, 0]) #turn cloud in viewer? from tutorial
 
                 coordinate_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.3)
+
+                # The origin should always stay in the window. It will not be added to the
+                # house-keeping list self.visualized_geometries
                 self.main_vis.add_geometry("origin", coordinate_frame)
+
             add_first_cloud()
             self.first_cloud = False
         else:
             def update_with_cloud():
-                # Note: if the number of points is less than or equal to the
-                #       number of points in the original object that was added,
-                #       using self.scene.update_geometry() will be faster.
-                #       Requires that the point cloud be a t.PointCloud.
-                self.main_vis.remove_geometry(self.CLOUD_NAME)
+                for vg in self.visualized_geometries:
+                    self.main_vis.remove_geometry(vg)
+                self.visualized_geometries = []
+
                 mat = o3d.visualization.rendering.MaterialRecord()
                 mat.shader = "defaultUnlit"
-                self.main_vis.add_geometry(self.CLOUD_NAME, cloud, mat)
+                x = [{"name": self.CLOUD_NAME, "geometry": geometries}]
+                # self.main_vis.add_geometry(self.CLOUD_NAME, geometries, mat)
+                # self.main_vis.add_geometry(x)
+
+                add_all(x)
+
+                # for geometry in x:
+                #     self.visualized_geometries.append(geometry["name"])
+                # self.main_vis.add_geometry(x)
+
+                # self.visualized_geometries.append(x["name"])
             update_with_cloud()
 
 
