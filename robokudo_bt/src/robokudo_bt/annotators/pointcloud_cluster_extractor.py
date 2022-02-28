@@ -14,6 +14,7 @@ import robokudo_bt.types.annotation
 import robokudo_bt.types.scene
 import robokudo_bt.types.cv
 import robokudo_bt.utils.o3d_helper
+import robokudo_bt.utils.transform
 from robokudo_bt.cas import CASViews
 from queue import Queue
 
@@ -151,9 +152,16 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         all_colors = np.concatenate([c.colors for c in all_vis_clouds])
         visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
         visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
+
+        plane_normal = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
+        t = robokudo_bt.utils.transform.get_transform_matrix(plane_obb.R, plane_obb.center)
+        plane_normal.transform(t)
+        print(f"Plane OBB rotation: {plane_obb.R}")
+
         x = [
             {"name": "Visualization cloud PCE", "geometry": visualization_cloud},
             {"name": "Plane OBB", "geometry": plane_obb},
+            {"name": "Plane Normal", "geometry": plane_normal},
             {"name": "On Plane OBB", "geometry": on_plane_obb},
         ]
 
