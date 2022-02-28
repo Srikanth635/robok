@@ -34,7 +34,7 @@ class PlaneAnnotator(robokudo_bt.annotators.core.ThreadedAnnotator):
 
         # Visualization
         plane_cloud = cloud.select_by_index(inliers)
-        self.get_annotator_output_struct().set_cloud(plane_cloud)
+        self.get_annotator_output_struct().set_geometries(plane_cloud)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'

@@ -5,7 +5,7 @@ import robokudo_bt.annotators.outputs
 class AnnotatorOutputStruct:
     def __init__(self):
         self.image = np.zeros((640, 480, 3), dtype="uint8")
-        self.cloud = None
+        self.geometries = None
         self.lock = None
         self.render_next_time = True  # render defaults on first run
 
@@ -16,11 +16,17 @@ class AnnotatorOutputStruct:
         self.image = img
         self.render_next_time = True
 
-    def set_cloud(self, cloud):
+    def set_geometries(self, geometries):
         """
-        Set the image in this AnnotatorOutputStruct and instruct the GUI to render it next time.
+        Set the geometries in this AnnotatorOutputStruct and instruct the GUI to render it next time.
+
+        :param geometries: This parameter holds the geometries to be drawn. It should behave like o3d.visualization.draw,
+        which means that you can either pass a drawable geometry, a dict with a drawable geometry
+        (see
+        https://github.com/isl-org/Open3D/blob/73bbddc8851b1670b7e74b7cf7af969360f48317/examples/python/visualization/draw.py#L123
+        for an example) or a list of both.
         """
-        self.cloud = cloud
+        self.geometries = geometries
         self.render_next_time = True
 
 class AnnotatorOutputs:

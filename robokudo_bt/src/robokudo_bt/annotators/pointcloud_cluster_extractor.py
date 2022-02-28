@@ -157,7 +157,7 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             {"name": "On Plane OBB", "geometry": on_plane_obb},
         ]
 
-        self.get_annotator_output_struct().set_cloud(x)
+        self.get_annotator_output_struct().set_geometries(x)
 
         #2D
         color = self.get_cas().get(CASViews.COLOR_IMAGE)

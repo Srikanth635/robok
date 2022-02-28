@@ -155,8 +155,8 @@ class GUIHandler(object):
                 cv2.imshow(window_name, img_with_annotator_text)
 
                 print("3D Viewer")
-                cloud = annotator_outputs.outputs[active_annotator_instance.name].cloud
-                self.viewer3d.update_cloud(cloud)
+                geometries = annotator_outputs.outputs[active_annotator_instance.name].geometries
+                self.viewer3d.update_cloud(geometries)
 
         key = cv2.waitKey(1)
 

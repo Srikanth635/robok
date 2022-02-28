@@ -61,7 +61,7 @@ class PointcloudCropAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
 
         self.get_cas().set_ref(CASViews.CLOUD, cropped_cloud)
         mask = get_mask_from_pointcloud(cropped_cloud, self.color, mask_scale_factor=2.0, crop_to_ref=True)
-        self.get_annotator_output_struct().set_cloud(cropped_cloud)
+        self.get_annotator_output_struct().set_geometries(cropped_cloud)
 
         combined_mask_color = cv2.addWeighted(self.color, 0.5, mask, 0.5,0)
         self.get_annotator_output_struct().set_image(combined_mask_color)

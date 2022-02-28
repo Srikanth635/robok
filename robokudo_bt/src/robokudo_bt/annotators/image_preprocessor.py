@@ -70,7 +70,7 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
 
         self.get_cas().set_ref(CASViews.CLOUD, cloud)
         self.get_cas().set_ref(CASViews.CLOUD_ORGANIZED, cloud_organized)
-        self.get_annotator_output_struct().set_cloud(cloud)  # the visualizer can only show non-NaN pointclouds
+        self.get_annotator_output_struct().set_geometries(cloud)  # the visualizer can only show non-NaN pointclouds
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
