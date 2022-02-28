@@ -151,7 +151,13 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         all_colors = np.concatenate([c.colors for c in all_vis_clouds])
         visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
         visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
-        self.get_annotator_output_struct().set_cloud(visualization_cloud)
+        x = [
+            {"name": "Visualization cloud PCE", "geometry": visualization_cloud},
+            {"name": "Plane OBB", "geometry": plane_obb},
+            {"name": "On Plane OBB", "geometry": on_plane_obb},
+        ]
+
+        self.get_annotator_output_struct().set_cloud(x)
 
         #2D
         color = self.get_cas().get(CASViews.COLOR_IMAGE)

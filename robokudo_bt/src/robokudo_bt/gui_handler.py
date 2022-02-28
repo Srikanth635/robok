@@ -40,13 +40,13 @@ class Viewer3D(object):
         # local method to add a single geometry. either based on the geometry being fully
         # defined with a dict or being a plain geometry object
         def add(g, n):
-            name = None
+            # name = None
             if isinstance(g, dict):
                 self.main_vis.add_geometry(g)
                 name = g["name"]
             else:
-                self.main_vis.add_geometry(name, g)
                 name = "Object " + str(n)
+                self.main_vis.add_geometry(name, g)
 
             self.visualized_geometries.append(name)
 
@@ -64,10 +64,7 @@ class Viewer3D(object):
         if self.first_cloud:
 
             def add_first_cloud():
-                # mat = o3d.visualization.rendering.MaterialRecord()
-                # mat.shader = "defaultUnlit"
-                x = [{"name": self.CLOUD_NAME, "geometry": geometries}]
-                add_all(x)
+                add_all(geometries)
 
                 self.main_vis.reset_camera_to_default()
                 self.main_vis.setup_camera(60,
@@ -89,10 +86,7 @@ class Viewer3D(object):
                     self.main_vis.remove_geometry(vg)
                 self.visualized_geometries = []
 
-                # mat = o3d.visualization.rendering.MaterialRecord()
-                # mat.shader = "defaultUnlit"
-                x = [{"name": self.CLOUD_NAME, "geometry": geometries}]
-                add_all(x)
+                add_all(geometries)
 
             update_with_cloud()
 
