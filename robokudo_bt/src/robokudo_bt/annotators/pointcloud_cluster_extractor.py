@@ -17,7 +17,7 @@ import robokudo_bt.utils.o3d_helper
 import robokudo_bt.utils.transform
 from robokudo_bt.cas import CASViews
 from queue import Queue
-
+from scipy.spatial.transform import Rotation as R
 import open3d as o3d
 
 
@@ -50,6 +50,23 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         plane_obb = plane_cloud.get_oriented_bounding_box()
         assert (isinstance(plane_obb, o3d.geometry.OrientedBoundingBox))
 
+        # Do we need to fix the Plane OBB orientation?
+        # The normal should point 'up' from the detected plane
+        vec_plane_obb_normal = np.matmul(numpy.array([0, 0, 1]), plane_obb.R)  # transform normal vector with plane rotation
+        # Dot product between the vector pointing to the plane center from 0,0,0 and the plane obb normal
+        val = np.dot(plane_obb.center, vec_plane_obb_normal)
+        # print(f"Dot product between VP and Plane OBB Normal: {val}")
+        if val > 0:
+            # fix the OBB orientation. It is pointing downwards now
+            # Rotate by 180 deg around X
+            rotation = R.from_euler('x', np.radians(180)).as_matrix()
+            new_obb_rotation = np.matmul(plane_obb.R, rotation)
+            plane_obb.R = new_obb_rotation
+
+        # ------------------------------------------------
+        # Plane OBB should be good now (normal points up)
+        # Begin the actual segmentation
+
         # Construct OBB which is used to segment objects on the plane
         # We need to transform it so that it is on top of the found plane
         above_plane_obb = o3d.geometry.OrientedBoundingBox()
@@ -61,7 +78,7 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
         assert (isinstance(on_plane_cloud, o3d.geometry.PointCloud))
 
         on_plane_point_count = len(on_plane_cloud.points)
-        if  on_plane_point_count < min_on_plane_point_count:
+        if on_plane_point_count < min_on_plane_point_count:
             self.logger.debug(f"above plane point cloud has not enough points ({on_plane_point_count} < {min_on_plane_point_count}). Skipping")
             return py_trees.Status.FAILURE
 
