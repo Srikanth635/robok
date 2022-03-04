@@ -29,3 +29,10 @@ and source workspace:
 catkin build
 source ~/robokudo_ws/devel/setup.bash
 ```
+
+IDE Setup
+====
+- Go to https://www.jetbrains.com/pycharm/download/#section=linux . Download and extract. Put the pycharm folder in your home directory. It should be in a path like /home/YOURUSERNAME/pycharm-2021.3.2/ (depending on the downloaded version)
+- Create the following script in your home (~/pycharm.sh) to start Pycharm:
+```
+```
