@@ -30,6 +30,15 @@ catkin build
 source ~/robokudo_ws/devel/setup.bash
 ```
 
+Get data for development
+===
+Currently, we are working with the standard RoboSherlock tutorial bag file.
+You can download it like this:
+```
+cd ~/Downloads/
+wget http://robosherlock.org/_downloads/6cd3bff02fd0d7a3933348060faa42fc/test.bag
+```
+
 IDE Setup
 ====
 - Go to https://www.jetbrains.com/pycharm/download/#section=linux . Download and extract. Put the pycharm folder in your home directory. It should be in a path like /home/YOURUSERNAME/pycharm-2021.3.2/ (depending on the downloaded version)
