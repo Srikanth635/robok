@@ -52,3 +52,7 @@ bash -i -c "/home/YOURUSERNAME/PATH_TO_PYCHARM/bin/pycharm.sh" %f
 chmod +x ~/pycharm.sh
 ```
 - Start Pycharm from a terminal with `~/pycharm.sh` where you have sourced your ROS workpace. This ensures that all the ROS paths are loaded properly.
+- The next step follow basically this tutorial from giskard: http://giskard.de/wiki:tutorials:pycharm
+- Don't creata new project, but rather 'Open' the complete RoboKudo Workspace. i.e. /home/YOURUSERNAME/robokudo_ws/
+- Go to Settings → Project: <folder you selected earlier> → Project interpreter
+- Click on the little cog icon next to the Python Interpret and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X)
