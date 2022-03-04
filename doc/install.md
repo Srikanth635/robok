@@ -20,6 +20,12 @@ git clone git@gitlab.informatik.uni-bremen.de:pmania/robokudo.git
 ```
 - Install the dependencies of RoboKudo:
 ```
-cd ~/robokudo_ws/src/
-git clone git@gitlab.informatik.uni-bremen.de:pmania/robokudo.git
+cd ~/robokudo_ws/src/robokudo/
+rosdep install --from-path . --ignore-src
+```
+- Build the Workspace again to get RK components compiled
+and source workspace:
+```
+catkin build
+source ~/robokudo_ws/devel/setup.bash
 ```
