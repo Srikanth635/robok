@@ -35,4 +35,11 @@ IDE Setup
 - Go to https://www.jetbrains.com/pycharm/download/#section=linux . Download and extract. Put the pycharm folder in your home directory. It should be in a path like /home/YOURUSERNAME/pycharm-2021.3.2/ (depending on the downloaded version)
 - Create the following script in your home (~/pycharm.sh) to start Pycharm:
 ```
+#!/bin/bash
+bash -i -c "/home/pmania/pycharm-professional-2021.2.3/pycharm-2021.2.3/bin/pycharm.sh" %f
 ```
+- Make the script executable:
+```
+chmod +x ~/pycharm.sh
+```
+- Start Pycharm from a terminal with `~/pycharm.sh` where you have sourced your ROS workpace. This ensures that all the ROS paths are loaded properly.
