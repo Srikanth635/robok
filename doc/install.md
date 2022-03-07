@@ -5,7 +5,7 @@ Installation guide for RoboKudo Development
 - Reboot
 - Install ROS Noetic. You can follow the whole first chapter from the official docs: http://wiki.ros.org/noetic/Installation/Ubuntu . Please install ros-noetic-desktop-full .
 - In addition, install the following package to get `catkin build` functionality: `sudo apt-get install python3-catkin-tools`
-- Install the following packages for later: `sudo apt-get install ros-noetic-rqt-py-trees`
+- Install the following package for later: `sudo apt-get install ros-noetic-rqt-py-trees`
 - Create a ROS workspace called ``robokudo_ws`` for RK development:
 ```
 source /opt/ros/noetic/setup.bash
@@ -83,7 +83,7 @@ roscore
 ```
 rosbag play ~/Downloads/test.bag --loop
 ```
-- Open a new terminal and execute:
+- Open a new terminal and execute (behaviour tree visualization):
 ```
 rosrun rqt_py_trees rqt_py_trees
 ```
