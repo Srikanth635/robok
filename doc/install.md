@@ -5,6 +5,7 @@ Installation guide for RoboKudo Development
 - Reboot
 - Install ROS Noetic. You can follow the whole first chapter from the official docs: http://wiki.ros.org/noetic/Installation/Ubuntu . Please install ros-noetic-desktop-full .
 - In addition, install the following package to get `catkin build` functionality: `sudo apt-get install python3-catkin-tools`
+- Install the following package for later: `sudo apt-get install ros-noetic-rqt-py-trees`
 - Create a ROS workspace called ``robokudo_ws`` for RK development:
 ```
 source /opt/ros/noetic/setup.bash
@@ -20,6 +21,69 @@ git clone git@gitlab.informatik.uni-bremen.de:pmania/robokudo.git
 ```
 - Install the dependencies of RoboKudo:
 ```
-cd ~/robokudo_ws/src/
-git clone git@gitlab.informatik.uni-bremen.de:pmania/robokudo.git
+cd ~/robokudo_ws/src/robokudo/
+rosdep install --from-path . --ignore-src
+```
+- Build the Workspace again to get RK components compiled
+and source workspace:
+```
+catkin build
+source ~/robokudo_ws/devel/setup.bash
+```
+
+IDE Setup
+====
+- Go to https://www.jetbrains.com/pycharm/download/#section=linux . Download and extract. Put the pycharm folder in your home directory. It should be in a path like /home/YOURUSERNAME/pycharm-2021.3.2/ (depending on the downloaded version)
+- Create the following script in your home (~/pycharm.sh) to start Pycharm:
+```
+#!/bin/bash
+bash -i -c "/home/YOURUSERNAME/PATH_TO_PYCHARM/bin/pycharm.sh" %f
+```
+- Make the script executable:
+```
+chmod +x ~/pycharm.sh
+```
+- Start Pycharm from a terminal with `~/pycharm.sh` where you have sourced your ROS workpace. This ensures that all the ROS paths are loaded properly.
+- The next step follow basically this tutorial from giskard: http://giskard.de/wiki:tutorials:pycharm
+- Don't creata new project, but rather 'Open' the complete RoboKudo Workspace. i.e. /home/YOURUSERNAME/robokudo_ws/
+- Go to Settings → Project: <folder you selected earlier> → Project interpreter
+- Click on the little cog icon next to the Python Interpret and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X). Activate 'Inherit global site-packages'.
+- Close the settings and go to 'Python Console' in the lower part of the Pycharm GUI. `import rospy` Should work there now. 
+- In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Source . Check out the giskard tutorial above to see a screenshot of that.
+- Mark the 'src' directory of robokudo_bt also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo_bt/src
+- Install/update the pip dependencies for your virtual environment. In PyCharm, go to Settings → Project: <folder you selected earlier> → Project interpreter, and install the following packages:
+```
+pytest
+open3d
+```
+- In the same dialog, please go to numpy and install atleast version 1.22.2 (current version as of writing; we need numpy.typing). The numpy version that comes with your OS might be too old.
+
+
+Get data for development
+===
+Currently, we are working with the standard RoboSherlock tutorial bag file.
+You can download it like this:
+```
+cd ~/Downloads/
+wget http://robosherlock.org/_downloads/6cd3bff02fd0d7a3933348060faa42fc/test.bag
+```
+
+Start development
+===
+- Start PyCharm as explained above: Source your RoboKudo Workspace and start PyCharm with the shell script from the terminal:
+```
+source ~/robokudo_ws/devel/setup.bash # if you don't source it automatically in your .bashrc
+~/pycharm.sh
+```
+- Open a new terminal and execute:
+```
+roscore
+```
+- Open a new terminal and execute:
+```
+rosbag play ~/Downloads/test.bag --loop
+```
+- Open a new terminal and execute (behaviour tree visualization):
+```
+rosrun rqt_py_trees rqt_py_trees
 ```
