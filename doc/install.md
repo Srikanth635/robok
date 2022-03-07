@@ -70,7 +70,7 @@ wget http://robosherlock.org/_downloads/6cd3bff02fd0d7a3933348060faa42fc/test.ba
 
 Start development
 ===
-- Start PyCharm as explained above: Source your RoboKudo Workspace and above it:
+- Start PyCharm as explained above: Source your RoboKudo Workspace and start PyCharm with the shell script from the terminal:
 ```
 source ~/robokudo_ws/devel/setup.bash # if you don't source it automatically in your .bashrc
 ~/pycharm.sh
