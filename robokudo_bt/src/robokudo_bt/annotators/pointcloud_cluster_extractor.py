@@ -32,6 +32,7 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
 
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
+        color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
 
         print(f"Loaded cloud with {len(cloud.points)} points")
         # plane_model = self.get_cas().get(CASViews.PLANE)
@@ -136,9 +137,12 @@ class PointCloudClusterExtractor(robokudo_bt.annotators.core.ThreadedAnnotator):
             uvd = cropped_3d_points @ K.T
             x = (uvd[:, 0] / uvd[:, 2]).astype(int)
             y = (uvd[:, 1] / uvd[:, 2]).astype(int)
-            # WE HAVE TO SCALE FROM THE 640x... POINTCLOUD TO THE HD IMAGE RES
-            x_scaled = x * 2
-            y_scaled = y * 2
+
+            # We have to respect the ratio of the depth and rgb image to properly project back.
+            # Invert from RGB-> Depth to Depth->RGB
+            depth2color_ratio = (1 / color2depth_ratio[0], 1 / color2depth_ratio[1])
+            x_scaled = (x * depth2color_ratio[0]).astype(int)
+            y_scaled = (y * depth2color_ratio[1]).astype(int)
 
             all_x.extend(x_scaled)
             all_y.extend(y_scaled)

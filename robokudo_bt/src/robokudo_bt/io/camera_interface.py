@@ -86,6 +86,7 @@ class KinectCameraInterface(CameraInterface):
         self.depth = None
         self.cam_info = None
         self.cam_intrinsic = None
+        self.color2depth_ratio = None
         self.lock = threading.Lock()
 
         print("KinectCameraInterface initialized")
@@ -117,6 +118,7 @@ class KinectCameraInterface(CameraInterface):
         fy = self.cam_info.K[4]
         cy = self.cam_info.K[5]
         self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
+        self.color2depth_ratio = (0.5, 0.5)
         # Please note that distortion parameters are not implemented in O3D as of today.
 
         self._has_new_data = True
@@ -152,5 +154,6 @@ class KinectCameraInterface(CameraInterface):
         cas.set(CASViews.DEPTH_IMAGE, copy.deepcopy(self.depth))
         cas.set(CASViews.CAM_INFO, copy.deepcopy(self.cam_info))
         cas.set(CASViews.CAM_INTRINSIC, copy.deepcopy(self.cam_intrinsic))
+        cas.set(CASViews.COLOR2DEPTH_RATIO, self.color2depth_ratio)
         self._has_new_data = False
         self.lock.release()

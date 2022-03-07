@@ -40,15 +40,21 @@ class ImagePreprocessorAnnotator(robokudo_bt.annotators.core.BaseAnnotator):
         self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
         self.cam_info = self.get_cas().get(CASViews.CAM_INFO)
+        self.color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
 
         if self.display_mode == self.ViewMode.depth:
             self.get_annotator_output_struct().set_image(self.depth)
         else:
             self.get_annotator_output_struct().set_image(self.color)
 
-        # resized_color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        resized_color = cv2.resize(self.color, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST)
-        # resized_depth = cv2.resize(self.depth, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        if not self.color2depth_ratio:
+            self.logger.error("No color to depth ratio set by your camera driver! Can't preprocess.")
+            self.feedback_message = f'Missing color to depth ratio'
+            return py_trees.Status.FAILURE
+
+        # resized_color = cv2.resize(self.color, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST)
+        resized_color = cv2.resize(self.color, None, fx=self.color2depth_ratio[0],
+                                                     fy=self.color2depth_ratio[1], interpolation=cv2.INTER_NEAREST)
 
         # o3d expects color images in RGB order
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
