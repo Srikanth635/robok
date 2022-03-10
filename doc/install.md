@@ -83,3 +83,11 @@ rosbag play ~/Downloads/test.bag --loop
 ```
 rosrun rqt_py_trees rqt_py_trees
 ```
+- In PyCharm, go to robokudo/robokudo_bt/scripts/ and either 'run' or 'debug' main.py
+
+PyCharm Plugins
+===
+Just a list of PyCharm plugins that might be useful for development:
+- Grep Console
+- IdeaVim (for all the vim lovers)
+- Line Profiler
