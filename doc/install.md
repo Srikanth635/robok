@@ -34,14 +34,10 @@ source ~/robokudo_ws/devel/setup.bash
 IDE Setup
 ====
 - Go to https://www.jetbrains.com/pycharm/download/#section=linux . Download and extract. Put the pycharm folder in your home directory. It should be in a path like /home/YOURUSERNAME/pycharm-2021.3.2/ (depending on the downloaded version)
-- Create the following script in your home (~/pycharm.sh) to start Pycharm:
+- Create a symlink to the pycharm executable in your home (~/pycharm.sh) to start Pycharm. Make sure to adjust the path to your pycharm folder:
 ```
-#!/bin/bash
-bash -i -c "/home/YOURUSERNAME/PATH_TO_PYCHARM/bin/pycharm.sh" %f
-```
-- Make the script executable:
-```
-chmod +x ~/pycharm.sh
+cd ~
+ln -s ~/pycharm-professional-2021.2.3/pycharm-2021.2.3/bin/pycharm.sh
 ```
 - Start Pycharm from a terminal with `~/pycharm.sh` where you have sourced your ROS workpace. This ensures that all the ROS paths are loaded properly.
 - The next step follow basically this tutorial from giskard: http://giskard.de/wiki:tutorials:pycharm
@@ -50,7 +46,7 @@ chmod +x ~/pycharm.sh
 - Click on the little cog icon next to the Python Interpret and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X). Activate 'Inherit global site-packages'.
 - Close the settings and go to 'Python Console' in the lower part of the Pycharm GUI. `import rospy` Should work there now. 
 - In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Source . Check out the giskard tutorial above to see a screenshot of that.
-- Mark the 'src' directory of robokudo_bt also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo_bt/src
+- Mark the 'src' directory of robokudo also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo/src
 - Install/update the pip dependencies for your virtual environment. In PyCharm, go to Settings → Project: <folder you selected earlier> → Project interpreter, and install the following packages:
 ```
 pytest
@@ -87,3 +83,11 @@ rosbag play ~/Downloads/test.bag --loop
 ```
 rosrun rqt_py_trees rqt_py_trees
 ```
+- In PyCharm, go to robokudo/robokudo/scripts/ and either 'run' or 'debug' main.py
+
+PyCharm Plugins
+===
+Just a list of PyCharm plugins that might be useful for development:
+- Grep Console
+- IdeaVim (for all the vim lovers)
+- Line Profiler

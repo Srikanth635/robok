@@ -54,13 +54,7 @@ There is also a basic support for key callbacks so that you can press the key in
 
 
 # Setup development
-```
-mkdir -p ~/robokudo_ws/src
-cd robokudo_ws/
-catkin build
-```
-We typically recommend to use PyCharm for development.
-See here how to set it up: http://giskard.de/wiki:tutorials:pycharm
+There is an extensive documentation [about the setup here.](/doc/install.md)
 
 # Contributing
 
