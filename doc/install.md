@@ -46,7 +46,7 @@ ln -s ~/pycharm-professional-2021.2.3/pycharm-2021.2.3/bin/pycharm.sh
 - Click on the little cog icon next to the Python Interpret and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X). Activate 'Inherit global site-packages'.
 - Close the settings and go to 'Python Console' in the lower part of the Pycharm GUI. `import rospy` Should work there now. 
 - In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Source . Check out the giskard tutorial above to see a screenshot of that.
-- Mark the 'src' directory of robokudo_bt also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo_bt/src
+- Mark the 'src' directory of robokudo also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo/src
 - Install/update the pip dependencies for your virtual environment. In PyCharm, go to Settings → Project: <folder you selected earlier> → Project interpreter, and install the following packages:
 ```
 pytest
@@ -83,7 +83,7 @@ rosbag play ~/Downloads/test.bag --loop
 ```
 rosrun rqt_py_trees rqt_py_trees
 ```
-- In PyCharm, go to robokudo/robokudo_bt/scripts/ and either 'run' or 'debug' main.py
+- In PyCharm, go to robokudo/robokudo/scripts/ and either 'run' or 'debug' main.py
 
 PyCharm Plugins
 ===
