@@ -1,13 +1,15 @@
 from typing import Protocol
 
+import py_trees
+
 
 class AnalysisEngineInterface(Protocol):
     """
     Interface for Analysis Engines to implement. This will be loaded by the RK runner.
     """
 
-    def name(self):
+    def name(self) -> str:
         return None
 
-    def implementation(self):
+    def implementation(self) -> py_trees.Behaviour:
         return None

@@ -13,7 +13,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
     def implementation(self):
         """
-        Create a pipeline with a nested belief state pipeline
+        Create a basic pipeline that does tabletop segmentation
         """
 
         seq = robokudo.pipeline.Pipeline("RWPipeline")
