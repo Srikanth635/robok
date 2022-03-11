@@ -91,7 +91,13 @@ def main():
 
         except KeyboardInterrupt:
             break
-        rate.sleep()
+
+        try:
+            rate.sleep()
+        except rospy.ROSTimeMovedBackwardsException:
+            # This might happen when bag files are looped with sim time.
+            pass
+
     print("\n")
 
 

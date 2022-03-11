@@ -4,6 +4,7 @@ import threading
 
 import rospy
 import message_filters
+import tf
 from cv_bridge import CvBridge, CvBridgeError
 from sensor_msgs.msg import CompressedImage, CameraInfo
 import open3d as o3d
@@ -14,6 +15,8 @@ from robokudo.cas import CASViews
 import cv2
 import numpy as np
 
+import robokudo.io.tf_listener_proxy
+import robokudo.types.tf
 
 class CameraInterface(object):
     def __init__(self):
@@ -87,7 +90,16 @@ class KinectCameraInterface(CameraInterface):
         self.cam_info = None
         self.cam_intrinsic = None
         self.color2depth_ratio = None
+        self.cam_translation = None
+        self.cam_quaternion = None
+        self.timestamp = None
         self.lock = threading.Lock()
+
+        self.lookup_viewpoint = True
+
+        self.transform_listener = robokudo.io.tf_listener_proxy.instance()
+        self.tf_from = "/head_mount_kinect_rgb_optical_frame"
+        self.tf_to = "/map"
 
         print("KinectCameraInterface initialized")
 
@@ -103,7 +115,7 @@ class KinectCameraInterface(CameraInterface):
         self.lock.acquire()
         self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
         self.color = self.color[0:960, 0:1280] # make it match the 4:3 ratio of the depth image
-        # self.color_timestamp = color_data.header.stamp
+        self.timestamp = color_data.header.stamp
         self.depth = depth_convert_workaround(depth_data)
 
         self.cam_info = cam_info
@@ -120,6 +132,20 @@ class KinectCameraInterface(CameraInterface):
         self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
         self.color2depth_ratio = (0.5, 0.5)
         # Please note that distortion parameters are not implemented in O3D as of today.
+
+        if self.lookup_viewpoint:
+            print('CIK: Looking up viewpoint')
+            try:
+                print('CIK: Before wait')
+                self.transform_listener.waitForTransform(self.tf_to, self.tf_from, self.timestamp, rospy.Duration(2.0))
+                print('CIK: After wait')
+                self.cam_translation, self.cam_quaternion = self.transform_listener.lookupTransform(self.tf_to, self.tf_from, self.timestamp)
+            except Exception as err:
+                print(f"CIK: Exception caught: {err}")
+                self._has_new_data = False
+                self.lock.release()
+                print(f"CIK: Lock released: {err}")
+                return
 
         self._has_new_data = True
         self.lock.release()
@@ -155,5 +181,14 @@ class KinectCameraInterface(CameraInterface):
         cas.set(CASViews.CAM_INFO, copy.deepcopy(self.cam_info))
         cas.set(CASViews.CAM_INTRINSIC, copy.deepcopy(self.cam_intrinsic))
         cas.set(CASViews.COLOR2DEPTH_RATIO, self.color2depth_ratio)
+
+        st = robokudo.types.tf.StampedTransform()
+        st.rotation = self.cam_quaternion
+        st.translation = self.cam_translation
+        st.frame = self.tf_from
+        st.child_frame = self.tf_to
+        st.timestamp = self.timestamp
+        cas.set(CASViews.VIEWPOINT_CAM_TO_WORLD, st)
+
         self._has_new_data = False
         self.lock.release()
