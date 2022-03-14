@@ -39,7 +39,9 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        self.cam_info = self.get_cas().get(CASViews.CAM_INFO)
+        self.cam_info       = self.get_cas().get(CASViews.CAM_INFO)
+        self.cam_intrinsics = copy.deepcopy(self.get_cas().get(CASViews.CAM_INTRINSIC))
+
         self.color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
 
         if self.display_mode == self.ViewMode.depth:
@@ -56,8 +58,19 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
         if self.color2depth_ratio == (1, 1):
             resized_color = self.color
         else:
-            resized_color = cv2.resize(self.color, None, fx=self.color2depth_ratio[0],
-                                                     fy=self.color2depth_ratio[1], interpolation=cv2.INTER_NEAREST)
+            c2d_ratio_x = self.color2depth_ratio[0]
+            c2d_ratio_y = self.color2depth_ratio[1]
+            resized_color = cv2.resize(self.color, None,
+                                       fx=c2d_ratio_x,
+                                       fy=c2d_ratio_y, interpolation=cv2.INTER_NEAREST)
+
+            width = int(self.cam_intrinsics.width * c2d_ratio_x)
+            height = int(self.cam_intrinsics.height * c2d_ratio_y)
+            fx = self.cam_intrinsics.intrinsic_matrix[0][0] * c2d_ratio_x
+            cx = self.cam_intrinsics.intrinsic_matrix[0][2] * c2d_ratio_x
+            fy = self.cam_intrinsics.intrinsic_matrix[1][1] * c2d_ratio_y
+            cy = self.cam_intrinsics.intrinsic_matrix[1][2] * c2d_ratio_y
+            self.cam_intrinsics.set_intrinsics(width, height, fx, fy, cx, cy)
 
         # o3d expects color images in RGB order
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
@@ -66,19 +79,20 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                         convert_rgb_to_intensity=False,
                                                                         depth_trunc=self.descriptor.parameters.depth_trunc)
-        cloud_organized = o3d.geometry.PointCloud.create_from_rgbd_image(
-            rgbd_image,
-            o3d.camera.PinholeCameraIntrinsic(
-                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault),
-            project_valid_depth_only=False)  # make the cloud organized
+        # cloud_organized = o3d.geometry.PointCloud.create_from_rgbd_image(
+        #     rgbd_image,
+        #     o3d.camera.PinholeCameraIntrinsic(
+        #         o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault),
+        #     project_valid_depth_only=False)  # make the cloud organized
 
         cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
             rgbd_image,
+            # self.cam_intrinsics)
             o3d.camera.PinholeCameraIntrinsic(
                 o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault))
 
         self.get_cas().set_ref(CASViews.CLOUD, cloud)
-        self.get_cas().set_ref(CASViews.CLOUD_ORGANIZED, cloud_organized)
+        # self.get_cas().set_ref(CASViews.CLOUD_ORGANIZED, cloud_organized)
         self.get_annotator_output_struct().set_geometries(cloud)  # the visualizer can only show non-NaN pointclouds
 
         end_timer = default_timer()

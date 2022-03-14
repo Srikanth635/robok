@@ -36,7 +36,7 @@ def main():
     rospy.init_node('RoboKudo')
 
     # Define the AE that should be loaded
-    analysis_engine_name = 'demo'
+    analysis_engine_name = 'mydemo'
     # TODO Check that variable name contains only alphanumeric chars, underscores and hyphens
     # TODO make this a parameter
 
