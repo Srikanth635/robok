@@ -12,6 +12,12 @@ from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 
 
 class CameraViewpointVisualizer(robokudo.annotators.core.BaseAnnotator):
+    """
+    This annotator shows the reference frame that might be set in the viewpoint.
+    For example a /map frame.
+
+    It will return failure if the viewpoint can't be found in the CAS.
+    """
     def __init__(self, name="CameraViewpointVisualizer"):
         """
         Default construction. Minimal one-time init!
