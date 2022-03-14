@@ -10,3 +10,5 @@ class CollectionReader(object):
     def init(self):
         self.interface_type = "Kinect"
         self.camera_interface = robokudo.io.camera_interface.KinectCameraInterface()
+        # self.interface_type = "UnrealVisionBridge"
+        # self.camera_interface = robokudo.io.camera_interface.UnrealVisionBridgeInterface()

@@ -53,7 +53,10 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
             return py_trees.Status.FAILURE
 
         # resized_color = cv2.resize(self.color, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_NEAREST)
-        resized_color = cv2.resize(self.color, None, fx=self.color2depth_ratio[0],
+        if self.color2depth_ratio == (1, 1):
+            resized_color = self.color
+        else:
+            resized_color = cv2.resize(self.color, None, fx=self.color2depth_ratio[0],
                                                      fy=self.color2depth_ratio[1], interpolation=cv2.INTER_NEAREST)
 
         # o3d expects color images in RGB order
