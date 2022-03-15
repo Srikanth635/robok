@@ -44,6 +44,8 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         cloud = self.get_cas().get(CASViews.CLOUD)
         # cloud_organized = self.get_cas().get(CASViews.CLOUD_ORGANIZED)
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
+        color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
 
         assert (isinstance(cloud, o3d.geometry.PointCloud))
         # assert(isinstance(cloud_organized, o3d.geometry.PointCloud))
@@ -60,9 +62,10 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         assert (isinstance(cropped_cloud, o3d.geometry.PointCloud))
 
         self.get_cas().set_ref(CASViews.CLOUD, cropped_cloud)
-        mask = get_mask_from_pointcloud(cropped_cloud, self.color, mask_scale_factor=2.0, crop_to_ref=True)
         self.get_annotator_output_struct().set_geometries(cropped_cloud)
 
+        mask_scale = 1.0 / color2depth_ratio[0]
+        mask = get_mask_from_pointcloud(cropped_cloud, self.color, pc_cam_intrinsics, mask_scale_factor=mask_scale, crop_to_ref=True)
         combined_mask_color = cv2.addWeighted(self.color, 0.5, mask, 0.5, 0)
         self.get_annotator_output_struct().set_image(combined_mask_color)
 

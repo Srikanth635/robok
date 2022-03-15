@@ -31,7 +31,8 @@ def transform_obb_relative_to_obb_center(input_obb, target_obb, transform: npt.N
     return transformed_obb
 
 
-def get_mask_from_pointcloud(input_cloud, ref_image, mask_scale_factor=None, crop_to_ref=None):
+def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
+                             mask_scale_factor=None, crop_to_ref=None):
     """
     Generate a binary mask image by projecting the input_cloud to the ref_image mask
 
@@ -39,6 +40,7 @@ def get_mask_from_pointcloud(input_cloud, ref_image, mask_scale_factor=None, cro
 
     :param input_cloud: 3d points which should be projected to the result maskimage
     :param ref_image: A reference image for the dimensionality of the mask
+    :param cam_intrinsics: Camera intrinsics that have been used to generate input_cloud
     :param mask_scale_factor: If your color and depth image size mismatch, l
     you might have to scale your depth-based mask image to the dimensions of your color image.
     Please provide that factor here. Example: Kinect has 1280x images were as the depth images are only 640x .
@@ -47,8 +49,9 @@ def get_mask_from_pointcloud(input_cloud, ref_image, mask_scale_factor=None, cro
     operation to the size of ref_image (0:height) and (0:width)
     :return: A binary mask image for OpenCV
     """
-    K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
-        o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
+    # K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
+    #     o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
+    K = cam_intrinsics.intrinsic_matrix
     cropped_3d_points = numpy.asarray(input_cloud.points)
     uvd = cropped_3d_points @ K.T
     cropped_x = (uvd[:, 0] / uvd[:, 2]).astype(int)

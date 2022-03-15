@@ -33,6 +33,8 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
         color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
+        pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
+        assert(isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
 
         print(f"Loaded cloud with {len(cloud.points)} points")
         # plane_model = self.get_cas().get(CASViews.PLANE)
@@ -131,8 +133,9 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypothesis.point_indices = [cluster_indices_in_outlier_cloud]
 
             # Project 3D points to image plane for ROI generation
-            K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
-                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
+            # K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
+            #     o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
+            K = pc_cam_intrinsics.intrinsic_matrix
             cropped_3d_points = numpy.asarray(cluster_cloud.points)
             uvd = cropped_3d_points @ K.T
             x = (uvd[:, 0] / uvd[:, 2]).astype(int)
