@@ -24,9 +24,9 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.min_x = -2.0
                 self.min_y = -2.0
                 self.min_z = -9.0
-                self.max_x =  2.0
-                self.max_y =  2.0
-                self.max_z =  3.0
+                self.max_x = 2.0
+                self.max_y = 2.0
+                self.max_z = 3.0
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -42,28 +42,28 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         start_timer = default_timer()
 
         cloud = self.get_cas().get(CASViews.CLOUD)
-        cloud_organized = self.get_cas().get(CASViews.CLOUD_ORGANIZED)
+        # cloud_organized = self.get_cas().get(CASViews.CLOUD_ORGANIZED)
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
 
-        assert(isinstance(cloud, o3d.geometry.PointCloud))
-        assert(isinstance(cloud_organized, o3d.geometry.PointCloud))
+        assert (isinstance(cloud, o3d.geometry.PointCloud))
+        # assert(isinstance(cloud_organized, o3d.geometry.PointCloud))
         abb = open3d.geometry.AxisAlignedBoundingBox(
             [self.descriptor.parameters.min_x,
              self.descriptor.parameters.min_y,
-             self.descriptor.parameters.min_z,],
+             self.descriptor.parameters.min_z, ],
             [self.descriptor.parameters.max_x,
              self.descriptor.parameters.max_y,
-             self.descriptor.parameters.max_z,]
-            )
+             self.descriptor.parameters.max_z, ]
+        )
         cropped_cloud = cloud.crop(abb)
         # cropped_cloud_organized = cloud_organized.crop(abb)
-        assert(isinstance(cropped_cloud, o3d.geometry.PointCloud))
+        assert (isinstance(cropped_cloud, o3d.geometry.PointCloud))
 
         self.get_cas().set_ref(CASViews.CLOUD, cropped_cloud)
         mask = get_mask_from_pointcloud(cropped_cloud, self.color, mask_scale_factor=2.0, crop_to_ref=True)
         self.get_annotator_output_struct().set_geometries(cropped_cloud)
 
-        combined_mask_color = cv2.addWeighted(self.color, 0.5, mask, 0.5,0)
+        combined_mask_color = cv2.addWeighted(self.color, 0.5, mask, 0.5, 0)
         self.get_annotator_output_struct().set_image(combined_mask_color)
 
         # plt.cla()

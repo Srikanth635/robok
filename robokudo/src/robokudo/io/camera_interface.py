@@ -173,10 +173,10 @@ class KinectCameraInterface(ROSCameraInterface):
 
         # cas.set(CASViews.TIMESTAMP, self.color_timestamp)
         self.lock.acquire()
-        cas.set(CASViews.COLOR_IMAGE, copy.deepcopy(self.color))
-        cas.set(CASViews.DEPTH_IMAGE, copy.deepcopy(self.depth))
-        cas.set(CASViews.CAM_INFO, copy.deepcopy(self.cam_info))
-        cas.set(CASViews.CAM_INTRINSIC, copy.deepcopy(self.cam_intrinsic))
+        cas.set(CASViews.COLOR_IMAGE, self.color)
+        cas.set(CASViews.DEPTH_IMAGE, self.depth)
+        cas.set(CASViews.CAM_INFO, self.cam_info)
+        cas.set(CASViews.CAM_INTRINSIC, self.cam_intrinsic)
         cas.set(CASViews.COLOR2DEPTH_RATIO, self.color2depth_ratio)
 
         if self.lookup_viewpoint:
@@ -277,10 +277,10 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
 
         # cas.set(CASViews.TIMESTAMP, self.color_timestamp)
         self.lock.acquire()
-        cas.set(CASViews.COLOR_IMAGE, copy.deepcopy(self.color))
-        cas.set(CASViews.DEPTH_IMAGE, copy.deepcopy(self.depth))
-        cas.set(CASViews.CAM_INFO, copy.deepcopy(self.cam_info))
-        cas.set(CASViews.CAM_INTRINSIC, copy.deepcopy(self.cam_intrinsic))
+        cas.set(CASViews.COLOR_IMAGE, self.color)
+        cas.set(CASViews.DEPTH_IMAGE, self.depth)
+        cas.set(CASViews.CAM_INFO, self.cam_info)
+        cas.set(CASViews.CAM_INTRINSIC, self.cam_intrinsic)
         cas.set(CASViews.COLOR2DEPTH_RATIO, self.color2depth_ratio)
 
         if self.lookup_viewpoint:
