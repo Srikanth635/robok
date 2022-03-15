@@ -243,8 +243,10 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
         self.color = cv_rgb_image
 
         # the next one is weird - You will get a float32 typed numpy array,
-        # but o3d.geometry.Image (in ImagePreprocessor) complains if you don't explicitly type it here
-        self.depth = cv_depth_image.astype(np.float32)
+        # but o3d.geometry.Image (in ImagePreprocessor) complains if you don't explicitly type it here like this:
+        # self.depth = cv_depth_image.astype(np.float32)
+        # But it also works when we do the necessary scaling?
+        self.depth = cv_depth_image * 1000
 
         self.cam_info = cam_info
 

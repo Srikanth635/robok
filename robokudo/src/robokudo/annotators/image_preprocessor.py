@@ -71,7 +71,7 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
         # o3d expects color images in RGB order
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
         o3d_color = o3d.geometry.Image(color_rgb)
-        o3d_depth = o3d.geometry.Image(self.depth)
+        o3d_depth = o3d.geometry.Image(self.depth) # Please note that depth values should be in mm
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                         convert_rgb_to_intensity=False,
                                                                         depth_trunc=self.descriptor.parameters.depth_trunc)
