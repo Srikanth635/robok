@@ -18,6 +18,7 @@ import numpy as np
 import robokudo.io.tf_listener_proxy
 import robokudo.types.tf
 
+
 class CameraInterface(object):
     def __init__(self):
         self._has_new_data = False
@@ -27,6 +28,7 @@ class CameraInterface(object):
 
     def set_data(self, cas: robokudo.cas.CAS):
         pass
+
 
 class ROSCameraInterface(CameraInterface):
     def __init__(self):
@@ -55,6 +57,17 @@ class ROSCameraInterface(CameraInterface):
 
         # TODO Migrate the 'onlyStableViewpoints' option to compare the delta betwee the last and current transform
         return True
+
+    def set_o3d_cam_intrinsics_from_ros_cam_info(self):
+        # Construct o3d camera intrinsics from cam info in CAS
+        self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
+        width = self.cam_info.width
+        height = self.cam_info.height
+        fx = self.cam_info.K[0]
+        cx = self.cam_info.K[2]
+        fy = self.cam_info.K[4]
+        cy = self.cam_info.K[5]
+        self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
 
 
 def depth_convert_workaround(msg):
@@ -104,11 +117,13 @@ class KinectCameraInterface(ROSCameraInterface):
         # self.color_subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
         #                                          CompressedImage, self.callback, queue_size=1)
         self.color_subscriber = message_filters.Subscriber("/kinect_head/rgb/image_color/compressed", CompressedImage)
-        self.depth_subscriber = message_filters.Subscriber("/kinect_head/depth_registered/image_raw/compressedDepth", CompressedImage)
+        self.depth_subscriber = message_filters.Subscriber("/kinect_head/depth_registered/image_raw/compressedDepth",
+                                                           CompressedImage)
         self.cam_info_subscriber = message_filters.Subscriber("/kinect_head/rgb/camera_info", CameraInfo)
 
-        ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
-                                                         queue_size=10, slop=0.1)
+        ts = message_filters.ApproximateTimeSynchronizer(
+            [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
+            queue_size=10, slop=0.1)
         # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber],
         ts.registerCallback(self.callback)
 
@@ -123,10 +138,9 @@ class KinectCameraInterface(ROSCameraInterface):
         self.timestamp = None
         self.lock = threading.Lock()
 
-
         print("KinectCameraInterface initialized")
 
-    def callback(self, color_data, depth_data = None, cam_info = None):
+    def callback(self, color_data, depth_data=None, cam_info=None):
         '''
         TODO make this generic. handle the encoding and order properly.
         For standard and compressed images.
@@ -137,7 +151,7 @@ class KinectCameraInterface(ROSCameraInterface):
         color_arr = np.fromstring(color_data.data, np.uint8)
         self.lock.acquire()
         self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
-        self.color = self.color[0:960, 0:1280] # make it match the 4:3 ratio of the depth image
+        self.color = self.color[0:960, 0:1280]  # make it match the 4:3 ratio of the depth image
         self.timestamp = color_data.header.stamp
         # Conversion workaround for compressed depth images.
         self.depth = depth_convert_workaround(depth_data)
@@ -147,21 +161,19 @@ class KinectCameraInterface(ROSCameraInterface):
         # Construct o3d camera intrinsics from cam info in CAS
         self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
         width = self.cam_info.width
-        # height = self.cam_info.height
-        height = 960 # we assume that the kinect right now only outputs 1280x... images with the 4:3 crop
+        height = 960  # we assume that the kinect right now only outputs 1280x... images with the 4:3 crop
         fx = self.cam_info.K[0]
         cx = self.cam_info.K[2]
         fy = self.cam_info.K[4]
         cy = self.cam_info.K[5]
         self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
+
         self.color2depth_ratio = (0.5, 0.5)
         # Please note that distortion parameters are not implemented in O3D as of today.
 
         if not self.lookup_transform():
-            # print(f"CIK: Exception caught: {err}")
             self._has_new_data = False
             self.lock.release()
-            # print(f"CIK: Lock released: {err}")
             return
 
         self._has_new_data = True
@@ -191,7 +203,13 @@ class KinectCameraInterface(ROSCameraInterface):
         self._has_new_data = False
         self.lock.release()
 
+
 class UnrealVisionBridgeInterface(ROSCameraInterface):
+    """
+    A camera interface that can talk to https://github.com/code-iai/unreal_vision_bridge
+    to get RGBD data from unreal. Make sure to have the bridge running beforehand to get data.
+    """
+
     def __init__(self):
         super(UnrealVisionBridgeInterface, self).__init__()
 
@@ -199,8 +217,9 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
         self.depth_subscriber = message_filters.Subscriber("/unreal_vision/image_depth", Image)
         self.cam_info_subscriber = message_filters.Subscriber("/unreal_vision/camera_info", CameraInfo)
 
-        ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
-                                                         queue_size=10, slop=0.1)
+        ts = message_filters.ApproximateTimeSynchronizer(
+            [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
+            queue_size=10, slop=0.1)
         ts.registerCallback(self.callback)
 
         self.color = None
@@ -214,21 +233,17 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
         self.timestamp = None
         self.lock = threading.Lock()
 
-
         print("UnrealVisionBridgeInterface initialized")
 
-    def callback(self, color_data, depth_data = None, cam_info = None):
-        print(f"UVB CALLBACK: {color_data.header.stamp}")
-        '''
+    def callback(self, color_data, depth_data=None, cam_info=None):
+        """
         TODO make this generic. handle the encoding and order properly.
         For standard and compressed images.
         this might also depend on the fix of image_transport_plugins being published as a package.
         Startpoint can be found at the bottom of this method.
-        '''
+        """
 
-        # color_arr = np.fromstring(color_data.data, np.uint8)
         self.lock.acquire()
-        # self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
         self.timestamp = color_data.header.stamp
 
         bridge = CvBridge()
@@ -236,7 +251,7 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
             cv_rgb_image = bridge.imgmsg_to_cv2(color_data)
             cv_depth_image = bridge.imgmsg_to_cv2(depth_data)
         except Exception as e:
-            print(f"UVB ERROR. Exception caught: {e}")
+            print(f"UnrealVisionBridgeInterface ERROR. Exception caught: {e}")
             self.lock.release()
             return
 
@@ -250,24 +265,13 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
 
         self.cam_info = cam_info
 
-        # Construct o3d camera intrinsics from cam info in CAS
-        self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
-        width = self.cam_info.width
-        height = self.cam_info.height
-        # height = 960 # we assume that the kinect right now only outputs 1280x... images with the 4:3 crop
-        fx = self.cam_info.K[0]
-        cx = self.cam_info.K[2]
-        fy = self.cam_info.K[4]
-        cy = self.cam_info.K[5]
-        self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
+        self.set_o3d_cam_intrinsics_from_ros_cam_info()
         self.color2depth_ratio = (1, 1)
         # Please note that distortion parameters are not implemented in O3D as of today.
 
         if not self.lookup_transform():
-            # print(f"CIK: Exception caught: {err}")
             self._has_new_data = False
             self.lock.release()
-            # print(f"CIK: Lock released: {err}")
             return
 
         self._has_new_data = True
@@ -296,6 +300,7 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
 
         self._has_new_data = False
         self.lock.release()
+
 # Archived ROS lookup
 # '16UC1; compressedDepth'
 # bridge = CvBridge()
