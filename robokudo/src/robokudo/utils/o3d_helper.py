@@ -6,6 +6,7 @@ import open3d as o3d
 
 import robokudo.utils.transform
 
+
 def put_obb_on_target_obb(input_obb, target_obb):
     """
     We assume that positive z is 'up'
@@ -13,7 +14,7 @@ def put_obb_on_target_obb(input_obb, target_obb):
     put_on_translation = numpy.eye(4)
     # set the z(height) based on the extents of the input_obb
     # OBB origins are center of bounds
-    put_on_translation[2, 3] = input_obb.extent[2]/2 + target_obb.extent[2]/2
+    put_on_translation[2, 3] = input_obb.extent[2] / 2 + target_obb.extent[2] / 2
 
     return transform_obb_relative_to_obb_center(input_obb, target_obb, put_on_translation)
 
@@ -28,6 +29,7 @@ def transform_obb_relative_to_obb_center(input_obb, target_obb, transform: npt.N
                                                        R=input_to_target_transform[:3, :3],
                                                        extent=input_obb.extent)
     return transformed_obb
+
 
 def get_mask_from_pointcloud(input_cloud, ref_image, mask_scale_factor=None, crop_to_ref=None):
     """
@@ -62,3 +64,29 @@ def get_mask_from_pointcloud(input_cloud, ref_image, mask_scale_factor=None, cro
         mask = mask[0: height, 0: width]
 
     return mask
+
+
+def scale_o3d_cam_intrinsics(cam_intrinsic: o3d.camera.PinholeCameraIntrinsic,
+                             scalex: float, scaley: float) -> o3d.camera.PinholeCameraIntrinsic:
+    """
+    Create and return a  new cam intrinsic by scaling an input cam_intrinsic
+    based on a scale factor scalex and scaley.
+    Scaling will be done by multipling the factor with the relevant properties.
+    Example: new_height = height * scaley
+
+    :param cam_intrinsic:
+    :param scalex: Scale factor for width/x
+    :param scaley: Scale factor for height/y
+    """
+    new_cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
+
+    width = int(cam_intrinsic.width * scalex)
+    height = int(cam_intrinsic.height * scaley)
+    fx = cam_intrinsic.intrinsic_matrix[0][0] * scalex
+    cx = cam_intrinsic.intrinsic_matrix[0][2] * scalex
+    fy = cam_intrinsic.intrinsic_matrix[1][1] * scaley
+    cy = cam_intrinsic.intrinsic_matrix[1][2] * scaley
+
+    new_cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
+
+    return new_cam_intrinsic

@@ -12,7 +12,9 @@ class CASViews:
                                             # Example: 1280x960 RGB, 640x480 DEPTH -> 0.5 along X and Y
                                             # Format: (x,y)
     CAM_INFO = "cam_info" # this is the cam info message coming from ROS
-    CAM_INTRINSIC = "cam_intrinsic" # Here the camera driver should put a o3d pinhole camera intrinsic model
+    CAM_INTRINSIC = "cam_intrinsic" # Here the camera driver should put a o3d pinhole camera intrinsic model.
+                                    # for now: RGB
+    PC_CAM_INTRINSIC = "pc_cam_intrinsic" # This houses the cam intrinsic that has been used to generate a cloud
     CLOUD = "cloud"
     CLOUD_ORGANIZED = "cloud_organized"
     TIMESTAMP = "timestamp" # this is the timestamp when the CAS has been created.

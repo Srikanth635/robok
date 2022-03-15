@@ -7,6 +7,7 @@ import py_trees
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
+import robokudo.utils.o3d_helper
 from robokudo.cas import CASViews
 import open3d as o3d
 
@@ -64,13 +65,8 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
                                        fx=c2d_ratio_x,
                                        fy=c2d_ratio_y, interpolation=cv2.INTER_NEAREST)
 
-            width = int(self.cam_intrinsics.width * c2d_ratio_x)
-            height = int(self.cam_intrinsics.height * c2d_ratio_y)
-            fx = self.cam_intrinsics.intrinsic_matrix[0][0] * c2d_ratio_x
-            cx = self.cam_intrinsics.intrinsic_matrix[0][2] * c2d_ratio_x
-            fy = self.cam_intrinsics.intrinsic_matrix[1][1] * c2d_ratio_y
-            cy = self.cam_intrinsics.intrinsic_matrix[1][2] * c2d_ratio_y
-            self.cam_intrinsics.set_intrinsics(width, height, fx, fy, cx, cy)
+            self.cam_intrinsics = \
+                robokudo.utils.o3d_helper.scale_o3d_cam_intrinsics(self.cam_intrinsics, c2d_ratio_x, c2d_ratio_y)
 
         # o3d expects color images in RGB order
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
@@ -87,9 +83,11 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
             rgbd_image,
-            # self.cam_intrinsics)
-            o3d.camera.PinholeCameraIntrinsic(
-                o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault))
+            self.cam_intrinsics)
+
+        self.get_cas().set(CASViews.PC_CAM_INTRINSIC, self.cam_intrinsics)
+        # o3d.camera.PinholeCameraIntrinsic(
+            #     o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault))
 
         self.get_cas().set_ref(CASViews.CLOUD, cloud)
         # self.get_cas().set_ref(CASViews.CLOUD_ORGANIZED, cloud_organized)
