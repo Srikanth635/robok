@@ -9,11 +9,19 @@ import robokudo.io.collection_reader
 
 
 class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
-    def __init__(self, name="CollectionReader"):
+
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.interface_type = "Kinect" # the camera interface to use.
+
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+
+    def __init__(self, name="CollectionReader", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
-        super(CollectionReaderAnnotator, self).__init__(name)
+        super(CollectionReaderAnnotator, self).__init__(name, descriptor)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
 
         self.collection_readers = []
@@ -37,7 +45,8 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         # TODO check against proper config
         if len(self.collection_readers) == 0:
-            self.collection_readers.append(robokudo.io.collection_reader.CollectionReader())
+            interface_type = self.descriptor.parameters.interface_type
+            self.collection_readers.append(robokudo.io.collection_reader.CollectionReader(interface_type))
 
             for collection_reader in self.collection_readers:
                 collection_reader.init()

@@ -1,0 +1,45 @@
+import py_trees
+
+import robokudo.analysis_engine
+
+from robokudo.annotators.collection_reader import CollectionReaderAnnotator
+from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
+from robokudo.annotators.testing import SlowAnnotator
+
+
+class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
+    def name(self):
+        return "simple_with_parameters"
+
+    def implementation(self):
+        cr_rw_config = CollectionReaderAnnotator.Descriptor()
+        cr_rw_config.parameters.interface_type = 'Kinect'
+        cr_bs_config = CollectionReaderAnnotator.Descriptor()
+        cr_bs_config.parameters.interface_type = 'UnrealVisionBridge'
+
+        image_preprocessor_config = ImagePreprocessorAnnotator.Descriptor()
+        image_preprocessor_config.parameters.depth_trunc = 3
+
+        # Create the nested BS pipeline
+        bs_seq = robokudo.pipeline.Pipeline("BSPipeline")
+        bs_seq.add_children(
+            [
+                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                CollectionReaderAnnotator(descriptor=cr_bs_config),
+                ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
+            ])
+        condition = py_trees.decorators.Condition(bs_seq)
+
+
+        seq = robokudo.pipeline.Pipeline("RWPipeline")
+        seq.add_children(
+            [
+                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                CollectionReaderAnnotator(descriptor=cr_rw_config),
+                ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
+
+                # add the BS pipeline which is allowed to return when it's successful
+                condition
+            ])
+
+        return seq
