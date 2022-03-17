@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import argparse
 import os
+import re
 import sys
 
 import py_trees
@@ -43,8 +44,8 @@ def main():
     else:
         # TODO extend this to also load AEs from other packages
         # TODO Check string for validness or in general if the file exists
-        if not args.ae.isalnum():
-            print(f"Invalid AE name supplied: {args.ae} is not alphanumeric.")
+        if not re.match("^[A-Za-z0-9_-]*$", args.ae):
+            print(f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
             sys.exit(1)
 
         analysis_engine_name = args.ae
