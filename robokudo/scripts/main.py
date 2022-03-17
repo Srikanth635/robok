@@ -3,11 +3,7 @@ import argparse
 import os
 import sys
 
-import cv2
-import numpy as np
 import py_trees
-# import py_trees.console as console
-import time
 import robokudo.cas
 import robokudo.annotators.core
 import robokudo.tree_components
@@ -83,7 +79,6 @@ def main():
 
 
     rate = rospy.Rate(5)  # in hz
-    # for i in range(1, 5000):
     i = 0
     while not rospy.is_shutdown():
         try:
