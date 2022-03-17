@@ -213,6 +213,7 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
     def __init__(self):
         super(UnrealVisionBridgeInterface, self).__init__()
 
+        # TODO Add object mask information
         self.color_subscriber = message_filters.Subscriber("/unreal_vision/image_color", Image)
         self.depth_subscriber = message_filters.Subscriber("/unreal_vision/image_depth", Image)
         self.cam_info_subscriber = message_filters.Subscriber("/unreal_vision/camera_info", CameraInfo)

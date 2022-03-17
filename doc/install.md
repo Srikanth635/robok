@@ -83,7 +83,8 @@ rosbag play ~/Downloads/test.bag --loop
 ```
 rosrun rqt_py_trees rqt_py_trees
 ```
-- In PyCharm, go to robokudo/robokudo/scripts/ and either 'run' or 'debug' main.py
+- In PyCharm, go to robokudo/robokudo/scripts/ and either 'run' or 'debug' main.py.
+If you would like to specifiy a specific Analysis Engine you want to run, supply the _ae parameter to the run configuration. Example: `_ae=mydemo`
 
 PyCharm Plugins
 ===

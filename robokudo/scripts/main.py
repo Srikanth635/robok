@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import argparse
 import os
 import sys
 
@@ -35,13 +36,24 @@ def main():
     py_trees.logging.level = py_trees.logging.Level.DEBUG
     rospy.init_node('RoboKudo')
 
+    parser = argparse.ArgumentParser(prefix_chars='_')
+    parser.add_argument('_ae', dest='ae', type=str, help='Analysis Engine to run')
+    args = parser.parse_args()
+
     # Define the AE that should be loaded
-    analysis_engine_name = 'mydemo'
-    # TODO Check that variable name contains only alphanumeric chars, underscores and hyphens
-    # TODO make this a parameter
+    if args.ae is None:
+        print("Starting default AE 'demo'")
+        analysis_engine_name = 'demo'
+    else:
+        # TODO extend this to also load AEs from other packages
+        # TODO Check string for validness or in general if the file exists
+        if not args.ae.isalnum():
+            print(f"Invalid AE name supplied: {args.ae} is not alphanumeric.")
+            sys.exit(1)
+
+        analysis_engine_name = args.ae
 
     # Try to load AE from robokudo itself
-    # TODO allow AE definition in other ros packages
     rospack = rospkg.RosPack()
     rk_path = rospack.get_path('robokudo')
     file_path_to_ae = f"{rk_path}/src/robokudo/descriptors/analysis_engines/{analysis_engine_name}.py"
