@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import cv2
 import numpy as np
 import open3d as o3d
@@ -8,13 +11,13 @@ import robokudo.pipeline
 import robokudo.annotators.outputs
 
 class Viewer3D(object):
-    def __init__(self):
+    def __init__(self, title):
         self.first_cloud = True
         self.CLOUD_NAME = 'Viewer3D'
         app = o3d.visualization.gui.Application.instance
         app.initialize()
 
-        self.main_vis = o3d.visualization.O3DVisualizer("RK 3D Viewer")
+        self.main_vis = o3d.visualization.O3DVisualizer(title)
         app.add_window(self.main_vis)
 
         self.visualized_geometries = [] # names of visualized geometries
@@ -120,11 +123,11 @@ class GUIHandler(object):
 
     def handle(self):
         if self.viewer3d is None:
-            self.viewer3d = Viewer3D()
+            # self.viewer3d = Viewer3D()
+            self.viewer3d = Viewer3D(self.window_title() + "_3D")
 
         assert (self.active_annotator is not None)
         active_annotator_instance = self.active_annotator  # type: BaseAnnotator
-        annotator_list = self.pipeline.get_annotators()
 
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
@@ -139,9 +142,7 @@ class GUIHandler(object):
         if self.update_image_next_time:
             self.update_image_next_time = False
             if annotator_outputs.outputs[active_annotator_instance.name].render_next_time:
-            # if annotator_outputs.outputs[active_annotator_instance.name]["renderNextTime"]:
                 print("Showing image")
-                # img = annotator_outputs.outputs[active_annotator_instance.name]["image"]
                 img = annotator_outputs.outputs[active_annotator_instance.name].image
                 img_with_annotator_text = cv2.putText(img,
                                                       active_annotator_instance.name,
@@ -150,24 +151,35 @@ class GUIHandler(object):
                                                       0.5,
                                                       (0, 255, 0),
                                                       2)
-                window_name = "RoboKudo/" + self.pipeline.name
-                cv2.setMouseCallback(window_name, GUIHandler.mouse_callback_cv)
-                cv2.imshow(window_name, img_with_annotator_text)
+                window_title = self.window_title()
+                cv2.setMouseCallback(window_title, GUIHandler.mouse_callback_cv)
+                cv2.imshow(window_title, img_with_annotator_text)
 
                 print("3D Viewer")
                 geometries = annotator_outputs.outputs[active_annotator_instance.name].geometries
                 self.viewer3d.update_cloud(geometries)
 
-        key = cv2.waitKey(1)
 
         # The 3d viewer has to tick each time to handle all the GUI interactions.
         # TODO handle exit?
         self.viewer3d.tick()
 
-        if key == -1:  # no key pressed. return directly
-            return True
+        return True
 
-        print("GUI Handler for pipeline " + str(self.pipeline.name) + " received key: %i" % key)
+    def window_title(self):
+        window_name = "RoboKudo/" + self.pipeline.name
+        return window_name
+
+    # TODO properly separate between different pipelines
+    def handle_keycallback(self, key):
+        """
+        Handle a key-presses that happened in the corresponding GUI of this GUIHandler.
+
+        :param key: An ASCII char
+        :return: false if GUI reports abort (right now this only happens when ESC is pressed)
+        """
+        active_annotator_instance = self.active_annotator  # type: BaseAnnotator
+        annotator_list = self.pipeline.get_annotators()
 
         if key == 27:  # ESC
             return False
@@ -186,7 +198,6 @@ class GUIHandler(object):
             self.update_image_next_time = True
             return True
 
-        # TODO properly seperate between different pipelines
         if key == 32: # space
             blackboard = py_trees.blackboard.Blackboard()
             blackboard.set("pipeline_trigger", True)
@@ -194,4 +205,3 @@ class GUIHandler(object):
         # all other keys can be handled by the annotator
         active_annotator_instance.key_callback(key)
 
-        return True

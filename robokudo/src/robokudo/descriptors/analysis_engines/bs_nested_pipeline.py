@@ -27,6 +27,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
                 CollectionReaderAnnotator(descriptor=cr_bs_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
+                SlowAnnotator("SlowAnnotator"),
             ])
         condition = py_trees.decorators.Condition(bs_seq)
 
@@ -37,6 +38,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
                 CollectionReaderAnnotator(descriptor=cr_rw_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
+                SlowAnnotator("SlowAnnotator"),
 
                 # add the BS pipeline which is allowed to return when it's successful
                 condition
