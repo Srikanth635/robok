@@ -4,6 +4,9 @@ import robokudo.analysis_engine
 
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
+from robokudo.annotators.plane import PlaneAnnotator
+from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
+from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo.annotators.testing import SlowAnnotator
 
 
@@ -27,7 +30,10 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
                 CollectionReaderAnnotator(descriptor=cr_bs_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
-                SlowAnnotator("SlowAnnotator"),
+                PointcloudCropAnnotator(),
+                PlaneAnnotator(),
+                PointCloudClusterExtractor(),
+                # SlowAnnotator("SlowAnnotator"),
             ])
         condition = py_trees.decorators.Condition(bs_seq)
 
@@ -38,7 +44,10 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
                 CollectionReaderAnnotator(descriptor=cr_rw_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
-                SlowAnnotator("SlowAnnotator"),
+                PointcloudCropAnnotator(),
+                PlaneAnnotator(),
+                PointCloudClusterExtractor(),
+                # SlowAnnotator("SlowAnnotator"),
 
                 # add the BS pipeline which is allowed to return when it's successful
                 condition

@@ -1,14 +1,12 @@
-import subprocess
-import sys
-
 import cv2
-import numpy as np
 import open3d as o3d
 
 import py_trees
 
 import robokudo.pipeline
 import robokudo.annotators.outputs
+from robokudo.annotators.core import BaseAnnotator
+
 
 class Viewer3D(object):
     def __init__(self, title):
@@ -20,7 +18,7 @@ class Viewer3D(object):
         self.main_vis = o3d.visualization.O3DVisualizer(title)
         app.add_window(self.main_vis)
 
-        self.visualized_geometries = [] # names of visualized geometries
+        self.visualized_geometries = []  # names of visualized geometries
 
     def tick(self):
         app = o3d.visualization.gui.Application.instance
@@ -71,9 +69,9 @@ class Viewer3D(object):
 
                 self.main_vis.reset_camera_to_default()
                 self.main_vis.setup_camera(60,
-                                           [0,0,3], # gaze coordinates
-                                           [0,0,-1.5], # camera position
-                                           [0, -1, 0]) #turn cloud in viewer? from tutorial
+                                           [0, 0, 3],  # gaze coordinates
+                                           [0, 0, -1.5],  # camera position
+                                           [0, -1, 0])  # turn cloud in viewer? from tutorial
 
                 coordinate_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.3)
 
@@ -100,7 +98,7 @@ class GUIHandler(object):
     Will also take care of the callback handling.
     """
 
-    def __init__(self, pipeline : robokudo.pipeline.Pipeline):
+    def __init__(self, pipeline: robokudo.pipeline.Pipeline):
         self.pipeline = pipeline
         self.viewer3d = None
 
@@ -108,7 +106,7 @@ class GUIHandler(object):
         annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
 
         annotator_outputs = annotator_output_pipeline_map_visualized.map[self.pipeline.name]
-        assert(isinstance(annotator_outputs, robokudo.annotators.outputs.AnnotatorOutputs))
+        assert (isinstance(annotator_outputs, robokudo.annotators.outputs.AnnotatorOutputs))
 
         # for now we assume that every annotator outputs an image
         self.active_annotator = self.pipeline.get_annotators()[0]
@@ -127,12 +125,13 @@ class GUIHandler(object):
             self.viewer3d = Viewer3D(self.window_title() + "_3D")
 
         assert (self.active_annotator is not None)
-        active_annotator_instance = self.active_annotator  # type: BaseAnnotator
+        # active_annotator_instance = self.active_annotator  # type: BaseAnnotator
+        active_annotator_instance: BaseAnnotator = self.active_annotator
 
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
         annotator_outputs = annotator_output_pipeline_map_visualized.map[self.pipeline.name]
-        assert(isinstance(annotator_outputs, robokudo.annotators.outputs.AnnotatorOutputs))
+        assert (isinstance(annotator_outputs, robokudo.annotators.outputs.AnnotatorOutputs))
 
         if annotator_outputs.redraw:
             annotator_outputs.redraw = False
@@ -142,7 +141,7 @@ class GUIHandler(object):
         if self.update_image_next_time:
             self.update_image_next_time = False
             if annotator_outputs.outputs[active_annotator_instance.name].render_next_time:
-                print("Showing image")
+                # print("Showing image")
                 img = annotator_outputs.outputs[active_annotator_instance.name].image
                 img_with_annotator_text = cv2.putText(img,
                                                       active_annotator_instance.name,
@@ -155,13 +154,12 @@ class GUIHandler(object):
                 cv2.setMouseCallback(window_title, GUIHandler.mouse_callback_cv)
                 cv2.imshow(window_title, img_with_annotator_text)
 
-                print("3D Viewer")
+                # print("3D Viewer")
                 geometries = annotator_outputs.outputs[active_annotator_instance.name].geometries
                 self.viewer3d.update_cloud(geometries)
 
-
         # The 3d viewer has to tick each time to handle all the GUI interactions.
-        # TODO handle exit?
+        # TODO handle exit from 3DViewer?
         self.viewer3d.tick()
 
         return True
@@ -198,10 +196,9 @@ class GUIHandler(object):
             self.update_image_next_time = True
             return True
 
-        if key == 32: # space
+        if key == 32:  # space
             blackboard = py_trees.blackboard.Blackboard()
             blackboard.set("pipeline_trigger", True)
 
         # all other keys can be handled by the annotator
         active_annotator_instance.key_callback(key)
-
