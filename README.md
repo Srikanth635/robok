@@ -53,8 +53,9 @@ When the pattern has been executed successfully the GUI behavior will take all t
 There is also a basic support for key callbacks so that you can press the key in the visualizers that gets forwarded to the individual annotator. This allows you to set for example a special analysis mode or change the type of visualization for the next one.
 
 
-# Setup development
+# Setup for development
 There is an extensive documentation [about the setup here.](/doc/install.md)
+Please also refer to our [coding style](/doc/coding_style.md)
 
 # Contributing
 
