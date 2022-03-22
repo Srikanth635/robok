@@ -202,3 +202,4 @@ class GUIHandler(object):
 
         # all other keys can be handled by the annotator
         active_annotator_instance.key_callback(key)
+        return True
