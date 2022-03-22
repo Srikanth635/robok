@@ -2,10 +2,14 @@ import cv2
 import open3d as o3d
 
 import py_trees
+import rospy
+import sensor_msgs
 
 import robokudo.pipeline
 import robokudo.annotators.outputs
 from robokudo.annotators.core import BaseAnnotator
+
+from cv_bridge import CvBridge
 
 
 class Viewer3D(object):
@@ -115,6 +119,10 @@ class GUIHandler(object):
         # This should ensure, that images are primarily update when the pipeline is completed.
         self.update_image_next_time = True
 
+        self.ros_image_publisher = rospy.Publisher(f"/RoboKudo/{self.pipeline.name}/output_image", sensor_msgs.msg.Image, queue_size=10)
+        self.ros_image_cv_bridge = CvBridge()
+
+
     def mouse_callback_cv(event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDBLCLK:
             print(f"CV image clicked at {x}x{y}")
@@ -141,7 +149,7 @@ class GUIHandler(object):
         if self.update_image_next_time:
             self.update_image_next_time = False
             if annotator_outputs.outputs[active_annotator_instance.name].render_next_time:
-                # print("Showing image")
+                # 2D imshow output
                 img = annotator_outputs.outputs[active_annotator_instance.name].image
                 img_with_annotator_text = cv2.putText(img,
                                                       active_annotator_instance.name,
@@ -154,9 +162,13 @@ class GUIHandler(object):
                 cv2.setMouseCallback(window_title, GUIHandler.mouse_callback_cv)
                 cv2.imshow(window_title, img_with_annotator_text)
 
-                # print("3D Viewer")
+                # 2D ROS output
+                self.ros_image_publisher.publish(self.ros_image_cv_bridge.cv2_to_imgmsg(img_with_annotator_text))
+
+                # 3D output
                 geometries = annotator_outputs.outputs[active_annotator_instance.name].geometries
                 self.viewer3d.update_cloud(geometries)
+
 
         # The 3d viewer has to tick each time to handle all the GUI interactions.
         # TODO handle exit from 3DViewer?
