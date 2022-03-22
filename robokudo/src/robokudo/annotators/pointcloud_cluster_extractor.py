@@ -36,7 +36,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
         assert(isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
 
-        print(f"Loaded cloud with {len(cloud.points)} points")
+        # print(f"Loaded cloud with {len(cloud.points)} points")
         # plane_model = self.get_cas().get(CASViews.PLANE)
         plane_model = self.get_cas().filter_annotations_by_type(robokudo.types.annotation.Plane)
         if plane_model is None or plane_model == []:
@@ -151,7 +151,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             all_y.extend(y_scaled)
 
             # height, width, d = self.color.shape
-            print(f"  ROI is between {x_scaled.min()}x{y_scaled.min()} and {x_scaled.max()}x{y_scaled.max()}")
+            # print(f"  ROI is between {x_scaled.min()}x{y_scaled.min()} and {x_scaled.max()}x{y_scaled.max()}")
             object_hypothesis.id = val
             object_hypothesis.roi.roi.pos.x = x_scaled.min()
             object_hypothesis.roi.roi.pos.y = y_scaled.min()
@@ -161,7 +161,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypotheses.append(object_hypothesis)
 
         if len(object_hypotheses)==0:
-            self.logger.debug(f"No Clusters have been found.")
+            self.logger.warning(f"No Clusters have been found.")
             end_timer = default_timer()
             self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
             return py_trees.Status.FAILURE
@@ -180,7 +180,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         plane_normal = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
         t = robokudo.utils.transform.get_transform_matrix(plane_obb.R, plane_obb.center)
         plane_normal.transform(t)
-        print(f"Plane OBB rotation: {plane_obb.R}")
+        # print(f"Plane OBB rotation: {plane_obb.R}")
 
         x = [
             {"name": "Visualization cloud PCE", "geometry": visualization_cloud},

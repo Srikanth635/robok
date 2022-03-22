@@ -18,14 +18,14 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     def compute(self, success: Queue, feedback_message: Queue):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
-        print(f"Loaded cloud with {len(cloud.points)} points")
+        # print(f"Loaded cloud with {len(cloud.points)} points")
 
         plane_model, inliers = cloud.segment_plane(distance_threshold=0.02,
                                                    ransac_n=3,
                                                    num_iterations=50)
 
-        [a, b, c, d] = plane_model
-        print(f"Plane equation: {a:.2f}x + {b:.2f}y + {c:.2f}z + {d:.2f} = 0")
+        # [a, b, c, d] = plane_model
+        # print(f"Plane equation: {a:.2f}x + {b:.2f}y + {c:.2f}z + {d:.2f} = 0")
 
         plane_annotation = robokudo.types.annotation.Plane()
         plane_annotation.model = plane_model
