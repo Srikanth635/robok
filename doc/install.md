@@ -52,6 +52,7 @@ ln -s ~/pycharm-professional-2021.2.3/pycharm-2021.2.3/bin/pycharm.sh
 pytest
 open3d
 ```
+- Note: The current list of dependencies is the requirements.txt file in the root folder of this repo.
 - In the same dialog, please go to numpy and install atleast version 1.22.2 (current version as of writing; we need numpy.typing). The numpy version that comes with your OS might be too old.
 
 
