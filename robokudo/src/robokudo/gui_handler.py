@@ -26,7 +26,7 @@ class Viewer3D(object):
 
     def tick(self):
         app = o3d.visualization.gui.Application.instance
-        app.run_one_tick()
+        return app.run_one_tick()
 
     def update_cloud(self, geometries):
         """
@@ -171,10 +171,8 @@ class GUIHandler(object):
 
 
         # The 3d viewer has to tick each time to handle all the GUI interactions.
-        # TODO handle exit from 3DViewer?
-        self.viewer3d.tick()
-
-        return True
+        return self.viewer3d.tick() # right now, this is the last update call. if that's true, the GUI is happy.
+        # return True
 
     def window_title(self):
         window_name = "RoboKudo/" + self.pipeline.name
