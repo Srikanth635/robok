@@ -35,12 +35,12 @@ class ROSCameraInterface(CameraInterface):
         super().__init__()
 
         self.lookup_viewpoint = False
+        # self.lookup_viewpoint = True
         if self.lookup_viewpoint:
             self.transform_listener = robokudo.io.tf_listener_proxy.instance()
 
         self.tf_from = "/head_mount_kinect_rgb_optical_frame"
         self.tf_to = "/map"
-        # self.lookup_viewpoint = True
 
     def lookup_transform(self):
         if self.lookup_viewpoint:

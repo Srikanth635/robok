@@ -26,8 +26,9 @@ class CameraViewpointVisualizer(robokudo.annotators.core.BaseAnnotator):
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def update(self):
-        cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
-        if cam_to_world_transform is None:
+        try:
+            cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
+        except:
             self.logger.warning("Couldn't find viewpoint in the CAS")
             return py_trees.Status.FAILURE
 

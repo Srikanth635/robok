@@ -178,7 +178,6 @@ class GUIHandler(object):
         window_name = "RoboKudo/" + self.pipeline.name
         return window_name
 
-    # TODO properly separate between different pipelines
     def handle_keycallback(self, key):
         """
         Handle a key-presses that happened in the corresponding GUI of this GUIHandler.
