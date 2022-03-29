@@ -35,7 +35,10 @@ This allows you for example to retrieve all Classification annotations and then 
 
 ## Pipelines
 
-As previously mentioned pipelines are a specialized version of the behavior tree sequence. The main difference is that Pipelines get assigned a new CAS whenever they are created or are running a new iteration, but they also contain data structures for visualization and provide helper methods to access the other annotators that are also running in the pipeline or get a reference to the CAS of the pipeline, even if your behavior or annotator is not a direct successor of the pipeline or is nested below other behaviors
+As previously mentioned pipelines are a specialized version of the behavior tree sequence. The main difference is that Pipelines get assigned a new CAS whenever they are created or are running a new iteration, but they also contain data structures for visualization and provide helper methods to access the other annotators that are also running in the pipeline or get a reference to the CAS of the pipeline, even if your behavior or annotator is not a direct successor of the pipeline or is nested below other behaviors.
+
+![BT-CAS-Interaction graphic](https://user.informatik.uni-bremen.de/pmania/overview-bt-cas.png)
+
 
 ## Annotations
 
