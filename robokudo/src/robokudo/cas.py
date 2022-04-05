@@ -8,7 +8,7 @@ import numpy as np
 class CASViews:
     COLOR_IMAGE = "color_image"
     DEPTH_IMAGE = "depth_image"
-    COLOR2DEPTH_RATIO = "COLOR2DEPTH_RATIO" # How do i have to scale the COLOR image to get the resolution of the DEPTH?
+    COLOR2DEPTH_RATIO = "color2depth_ratio" # How do i have to scale the COLOR image to get the resolution of the DEPTH?
                                             # Example: 1280x960 RGB, 640x480 DEPTH -> 0.5 along X and Y
                                             # Format: (x,y)
     CAM_INFO = "cam_info" # this is the cam info message coming from ROS
