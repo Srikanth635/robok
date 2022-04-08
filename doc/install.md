@@ -40,6 +40,11 @@ cd ~
 ln -s ~/pycharm-professional-2021.2.3/pycharm-2021.2.3/bin/pycharm.sh
 ```
 - Start Pycharm from a terminal with `~/pycharm.sh` where you have sourced your ROS workpace. This ensures that all the ROS paths are loaded properly.
+```
+source ~/robokudo_ws/devel/setup.bash
+~/pycharm.sh
+```
+
 - The next step follow basically this tutorial from giskard: http://giskard.de/wiki:tutorials:pycharm
 - Don't creata new project, but rather 'Open' the complete RoboKudo Workspace. i.e. /home/YOURUSERNAME/robokudo_ws/
 - Go to Settings → Project: <folder you selected earlier> → Project interpreter
