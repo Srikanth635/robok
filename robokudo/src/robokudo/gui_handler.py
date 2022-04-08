@@ -159,6 +159,7 @@ class GUIHandler(object):
                                                       (0, 255, 0),
                                                       2)
                 window_title = self.window_title()
+                cv2.namedWindow(window_title)
                 cv2.setMouseCallback(window_title, GUIHandler.mouse_callback_cv)
                 cv2.imshow(window_title, img_with_annotator_text)
 
