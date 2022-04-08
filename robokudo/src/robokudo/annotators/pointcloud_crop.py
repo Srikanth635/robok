@@ -2,7 +2,6 @@ import copy
 from timeit import default_timer
 
 import cv2
-import open3d.cuda.pybind.geometry
 import py_trees
 from matplotlib import pyplot as plt
 
