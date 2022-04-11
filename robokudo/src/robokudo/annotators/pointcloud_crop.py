@@ -48,7 +48,7 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         assert (isinstance(cloud, o3d.geometry.PointCloud))
         # assert(isinstance(cloud_organized, o3d.geometry.PointCloud))
-        abb = open3d.geometry.AxisAlignedBoundingBox(
+        abb = o3d.geometry.AxisAlignedBoundingBox(
             [self.descriptor.parameters.min_x,
              self.descriptor.parameters.min_y,
              self.descriptor.parameters.min_z, ],
