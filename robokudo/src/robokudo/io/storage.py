@@ -2,9 +2,12 @@ import io
 import sys
 from typing import Optional
 
+import sensor_msgs.msg
 from pymongo import MongoClient
 import numpy
 import robokudo.cas
+
+import rospy_message_converter.message_converter
 
 
 class Storage:
@@ -44,6 +47,15 @@ class Storage:
         memfile.seek(0)
         return numpy.load(memfile)
 
+    def ros_cam_info_to_mongo(cam_info):
+        return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
+
+    def ros_cam_info_from_mongo(mongo_cam_info):
+        return rospy_message_converter.message_converter.convert_dictionary_to_ros_message(sensor_msgs.msg.CameraInfo,
+                                                                                           mongo_cam_info)
+
+    # TODO Have a seperate module for conversion handling
+
     # TODO This should be overwritable in the Descriptor/Config. Atleast the Views you want to save/restore.
     view_configuration = {
         'color_image': {
@@ -56,6 +68,10 @@ class Storage:
         },
         'color2depth_ratio': {
             'from_mongo': lambda x: tuple(x),  # mongodb will serialize and load to lists
+        },
+        'cam_info': {
+            'to_mongo' : lambda x: Storage.ros_cam_info_to_mongo(x),
+            'from_mongo' : lambda x : Storage.ros_cam_info_from_mongo(x),
         },
     }
 
@@ -104,7 +120,7 @@ class Storage:
         """
         # TODO to support annotations, we have to convert these to dicts/something-mongo-understands in the future.
         result = {'timestamp': cas.timestamp, 'timestamp_readable': cas.timestamp_readable,
-                'annotations': cas.annotations, 'views': cas.views}
+                  'annotations': cas.annotations, 'views': cas.views}
 
         return result
 

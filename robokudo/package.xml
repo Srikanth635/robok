@@ -65,6 +65,7 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
   <depend>robokudo_msgs</depend>
+  <depend>rospy_message_converter</depend>
 
 
   <!-- The export tag contains other, unspecified, tags -->
