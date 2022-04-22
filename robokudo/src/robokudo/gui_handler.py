@@ -192,14 +192,14 @@ class GUIHandler(object):
         if key == 27:  # ESC
             return False
 
-        if key == 81:  # left arrow
+        if key == 81 or key == 112:
             self.active_annotator_i = len(annotator_list) - 1 \
                 if self.active_annotator_i == 0 else self.active_annotator_i - 1
             self.active_annotator = annotator_list[self.active_annotator_i]
             self.update_image_next_time = True
             return True
 
-        if key == 83:  # right arrow
+        if key == 83 or key == 110:  # right arrow
             self.active_annotator_i = 0 \
                 if self.active_annotator_i == len(annotator_list) - 1 else self.active_annotator_i + 1
             self.active_annotator = annotator_list[self.active_annotator_i]
