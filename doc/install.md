@@ -19,6 +19,8 @@ source ~/robokudo_ws/devel/setup.bash
 cd ~/robokudo_ws/src/
 git clone git@gitlab.informatik.uni-bremen.de:pmania/robokudo.git
 ```
+If the git clone command does not work, plesae make sure that you have added SSH keys to your gitlab account: https://docs.gitlab.com/ee/user/ssh.html
+
 - Install the dependencies of RoboKudo:
 ```
 cd ~/robokudo_ws/src/robokudo/
@@ -33,8 +35,8 @@ source ~/robokudo_ws/devel/setup.bash
 
 IDE Setup
 ====
-- Go to https://www.jetbrains.com/pycharm/download/#section=linux . Download and extract. Put the pycharm folder in your home directory. It should be in a path like /home/YOURUSERNAME/pycharm-2021.3.2/ (depending on the downloaded version)
-- Create a symlink to the pycharm executable in your home (~/pycharm.sh) to start Pycharm. Make sure to adjust the path to your pycharm folder:
+- Go to https://www.jetbrains.com/pycharm/download/#section=linux . Download the Professional Edition and extract it. Put the pycharm folder in your home directory. It should be in a path like /home/YOURUSERNAME/pycharm-2021.3.2/ (depending on the downloaded version)
+- Create a symlink to the pycharm executable in your home (~/pycharm.sh) to start Pycharm. **Make sure to adjust the path to your pycharm folder**. The following is **just an example path**:
 ```
 cd ~
 ln -s ~/pycharm-professional-2021.2.3/pycharm-2021.2.3/bin/pycharm.sh
