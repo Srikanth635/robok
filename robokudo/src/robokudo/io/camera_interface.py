@@ -20,8 +20,9 @@ import robokudo.types.tf
 
 
 class CameraInterface(object):
-    def __init__(self):
+    def __init__(self, camera_config):
         self._has_new_data = False
+        self.camera_config = camera_config
 
     def has_new_data(self):
         return self._has_new_data
@@ -31,11 +32,10 @@ class CameraInterface(object):
 
 
 class ROSCameraInterface(CameraInterface):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, camera_config):
+        super().__init__(camera_config)
 
-        self.lookup_viewpoint = False
-        # self.lookup_viewpoint = True
+        self.lookup_viewpoint = self.camera_config.lookup_viewpoint
         if self.lookup_viewpoint:
             self.transform_listener = robokudo.io.tf_listener_proxy.instance()
 
@@ -55,7 +55,7 @@ class ROSCameraInterface(CameraInterface):
                 print(f"CIK: Exception caught: {err}")
                 return False
 
-        # TODO Migrate the 'onlyStableViewpoints' option to compare the delta betwee the last and current transform
+        # TODO Migrate the 'onlyStableViewpoints' option to compare the delta between the last and current transform
         return True
 
     def set_o3d_cam_intrinsics_from_ros_cam_info(self):
@@ -112,8 +112,8 @@ def depth_convert_workaround(msg):
 
 
 class KinectCameraInterface(ROSCameraInterface):
-    def __init__(self):
-        super(KinectCameraInterface, self).__init__()
+    def __init__(self, camera_config):
+        super(KinectCameraInterface, self).__init__(camera_config)
         # self.color_subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
         #                                          CompressedImage, self.callback, queue_size=1)
         self.color_subscriber = message_filters.Subscriber("/kinect_head/rgb/image_color/compressed", CompressedImage)
@@ -210,8 +210,8 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
     to get RGBD data from unreal. Make sure to have the bridge running beforehand to get data.
     """
 
-    def __init__(self):
-        super(UnrealVisionBridgeInterface, self).__init__()
+    def __init__(self, camera_config):
+        super(UnrealVisionBridgeInterface, self).__init__(camera_config)
 
         # TODO Add object mask information
         self.color_subscriber = message_filters.Subscriber("/unreal_vision/image_color", Image)

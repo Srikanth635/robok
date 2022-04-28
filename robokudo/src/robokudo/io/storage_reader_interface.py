@@ -7,15 +7,14 @@ from robokudo.cas import CASViews
 
 
 class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, camera_config):
+        super().__init__(camera_config)
         self.storage = robokudo.io.storage.Storage()
         self.reader = self.storage.Reader()
-        self.loop_mode = True
 
     def has_new_data(self):
         # Check if we have to reinitialize the cursor after we hit the end of the recorded data
-        if self.loop_mode and not self.reader.cursor_has_frames():
+        if self.camera_config.loop and not self.reader.cursor_has_frames():
             self.reader.reset_cursor()
 
         return self.reader.cursor_has_frames()
@@ -35,7 +34,8 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
         # this is harder to serialize and put transparently into mongo as of today, so we'll do it here
         # Construct o3d camera intrinsics from cam info in CAS
 
-        # TODO this can be unified with the cam intrinsic creation in the cam interface
+        # TODO this can be unified with the cam intrinsic creation in the cam interface. Check
+        #  ROSCamInterface.set_o3d_cam_intrinsics_from_ros_cam_info
         if "cam_info" in cas_frame['views']:
             cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
             cam_info = cas_frame['views']["cam_info"]

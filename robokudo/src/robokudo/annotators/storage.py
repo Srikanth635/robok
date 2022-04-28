@@ -19,6 +19,10 @@ class StorageWriter(robokudo.annotators.core.BaseAnnotator):
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         self.storage = robokudo.io.storage.Storage()
 
+        # Wipe the database completely before recording data
+        # TODO Make this a parameter(on/off) in the descriptor
+        self.storage.drop_database()
+
     def update(self):
         start_timer = default_timer()
 

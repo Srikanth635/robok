@@ -2,6 +2,7 @@ import io
 import sys
 from typing import Optional
 
+import rospy
 from pymongo import MongoClient
 import numpy
 import robokudo.cas
@@ -32,8 +33,11 @@ class Storage:
             return self.cursor.next()
 
     def __init__(self):
-        client = MongoClient()
-        self.db = client.rk_scenes
+        self.client = MongoClient()
+        self.db = self.client.rk_scenes
+
+    def drop_database(self):
+        self.client.drop_database('rk_scenes')
 
     def nd_array_to_numpy_binary(arr):
         memfile = io.BytesIO()
@@ -53,6 +57,29 @@ class Storage:
         return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
                                                                                            mongo_cam_info)
 
+    def rk_stamped_transform_to_mongo(stamped_transform):
+        result = stamped_transform.__dict__
+        time = result['timestamp']  # this is a ros type that has no __dict__
+        result['timestamp'] = {
+            'secs': time.secs,
+            'nsecs': time.nsecs,
+        }
+        return result
+
+    def rk_stamped_transform_from_mongo(stamped_transform_dict):
+        pass
+        st = robokudo.types.tf.StampedTransform()
+        st.rotation = stamped_transform_dict['rotation']
+        st.translation = stamped_transform_dict['translation']
+        st.frame = stamped_transform_dict['frame']
+        st.child_frame = stamped_transform_dict['child_frame']
+        st.timestamp = rospy.Time(
+            secs=stamped_transform_dict['timestamp']['secs'],
+            nsecs=stamped_transform_dict['timestamp']['nsecs'],
+        )
+
+        return st
+
     # TODO Have a seperate module for conversion handling
 
     # TODO This should be overwritable in the Descriptor/Config. Atleast the Views you want to save/restore.
@@ -69,9 +96,13 @@ class Storage:
             'from_mongo': lambda x: tuple(x),  # mongodb will serialize and load to lists
         },
         'cam_info': {
-            'to_mongo' : lambda x: Storage.ros_cam_info_to_mongo(x),
-            'from_mongo' : lambda x : Storage.ros_cam_info_from_mongo(x),
+            'to_mongo': lambda x: Storage.ros_cam_info_to_mongo(x),
+            'from_mongo': lambda x: Storage.ros_cam_info_from_mongo(x),
         },
+        'viewpoint_cam_to_world': {
+            'to_mongo': lambda x: Storage.rk_stamped_transform_to_mongo(x),
+            'from_mongo': lambda x: Storage.rk_stamped_transform_from_mongo(x),
+        }
     }
 
     def store_views_in_mongo(self, cas: robokudo.cas.CAS):

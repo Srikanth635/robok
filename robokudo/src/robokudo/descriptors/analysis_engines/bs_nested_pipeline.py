@@ -9,6 +9,9 @@ from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterEx
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo.annotators.testing import SlowAnnotator
 
+import robokudo.descriptors.camera_configs.config_kinect_robot
+import robokudo.descriptors.camera_configs.config_unreal_vision_bridge
+
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
@@ -16,9 +19,9 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
     def implementation(self):
         cr_rw_config = CollectionReaderAnnotator.Descriptor()
-        cr_rw_config.parameters.interface_type = 'Kinect'
+        cr_rw_config.parameters.camera_config = robokudo.descriptors.camera_configs.config_kinect_robot.CameraConfig()
         cr_bs_config = CollectionReaderAnnotator.Descriptor()
-        cr_bs_config.parameters.interface_type = 'UnrealVisionBridge'
+        cr_bs_config.parameters.camera_config = robokudo.descriptors.camera_configs.config_unreal_vision_bridge.CameraConfig()
 
         image_preprocessor_config = ImagePreprocessorAnnotator.Descriptor()
         image_preprocessor_config.parameters.depth_trunc = 3
@@ -36,7 +39,6 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 # SlowAnnotator("SlowAnnotator"),
             ])
         condition = py_trees.decorators.Condition(bs_seq)
-
 
         seq = robokudo.pipeline.Pipeline("RWPipeline")
         seq.add_children(
