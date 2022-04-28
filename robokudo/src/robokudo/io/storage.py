@@ -2,7 +2,6 @@ import io
 import sys
 from typing import Optional
 
-import sensor_msgs.msg
 from pymongo import MongoClient
 import numpy
 import robokudo.cas
@@ -51,7 +50,7 @@ class Storage:
         return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
 
     def ros_cam_info_from_mongo(mongo_cam_info):
-        return rospy_message_converter.message_converter.convert_dictionary_to_ros_message(sensor_msgs.msg.CameraInfo,
+        return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
                                                                                            mongo_cam_info)
 
     # TODO Have a seperate module for conversion handling
