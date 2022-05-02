@@ -26,7 +26,10 @@ class Viewer3D(object):
 
     def tick(self):
         app = o3d.visualization.gui.Application.instance
-        return app.run_one_tick()
+        tick_return = app.run_one_tick()
+        if tick_return:
+            self.main_vis.post_redraw()
+        return tick_return
 
     def update_cloud(self, geometries):
         """
