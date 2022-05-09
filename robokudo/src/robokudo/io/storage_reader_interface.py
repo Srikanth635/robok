@@ -7,6 +7,10 @@ from robokudo.cas import CASViews
 
 
 class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
+    """
+    CameraInterface that can read stored data in the MongoDB that one has written with the StorageWriter Annotator.
+    """
+
     def __init__(self, camera_config):
         super().__init__(camera_config)
         self.storage = robokudo.io.storage.Storage()
@@ -47,32 +51,3 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
             cy = cam_info.K[5]
             cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
             cas.set(CASViews.CAM_INTRINSIC, cam_intrinsic)
-
-        # self.lock.acquire()
-        # cas.set(CASViews.COLOR_IMAGE, self.color)
-        # cas.set(CASViews.DEPTH_IMAGE, self.depth)
-        # cas.set(CASViews.CAM_INFO, self.cam_info)
-        # cas.set(CASViews.CAM_INTRINSIC, self.cam_intrinsic)
-        # cas.set(CASViews.COLOR2DEPTH_RATIO, self.color2depth_ratio)
-        #
-        # TODO this can be unified with the cam intrinsic creation in the cam interface
-        # if self.lookup_viewpoint:
-        #     st = robokudo.types.tf.StampedTransform()
-        #     st.rotation = self.cam_quaternion
-        #     st.translation = self.cam_translation
-        #     st.frame = self.tf_from
-        #     st.child_frame = self.tf_to
-        #     st.timestamp = self.timestamp
-        #     cas.set(CASViews.VIEWPOINT_CAM_TO_WORLD, st)
-        #
-        # self._has_new_data = False
-        # self.lock.release()
-
-        # color_image =
-        # cursor = db.cas.find()
-        # cursor.next()
-        # cursor.alive
-        # if not self.has_new_data():
-        #     return
-
-    # self._has_new_data = True

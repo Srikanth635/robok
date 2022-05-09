@@ -6,6 +6,10 @@ import numpy as np
 
 
 class CASViews:
+    """
+    Definition of the standard 'keys' for the data we want to store.
+    """
+
     COLOR_IMAGE = "color_image"
     DEPTH_IMAGE = "depth_image"
     COLOR2DEPTH_RATIO = "color2depth_ratio" # How do i have to scale the COLOR image to get the resolution of the DEPTH?
@@ -27,6 +31,12 @@ class CASViews:
     PLANE = "plane"
 
 class CAS:
+    """
+    The main data representation in RoboKudo.
+    Annotators can fetch information from it and should also assert back their information back to the CAS.
+    Each pipeline has one CAS.
+    """
+
     def __init__(self):
         self.timestamp = time.time()
         dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)

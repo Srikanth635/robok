@@ -12,6 +12,10 @@ from queue import Queue
 
 
 class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
+    """
+    Find the biggest plane in a cloud and store it as an annotation in the CAS.
+    """
+
     def __init__(self, name="PlaneAnnotator", ):
         super(PlaneAnnotator, self).__init__(name)
 

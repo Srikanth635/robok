@@ -22,6 +22,14 @@ import open3d as o3d
 
 
 class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
+    """
+    Annotator for object detection.
+    The main idea is to look for the Plane annotation in the CAS extract the points that belong to  he plane,
+    constructs an oriented bounding box around it, pull it up to create volume above the plane and
+    then extract all the inlier points. After that, a clustering process is executed
+    and each cluster is annotated in the CAS.
+    """
+
     def __init__(self, name="PointCloudClusterExtractor", ):
         super(PointCloudClusterExtractor, self).__init__(name)
 

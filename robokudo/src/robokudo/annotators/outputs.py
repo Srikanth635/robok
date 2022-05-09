@@ -3,6 +3,12 @@ import py_trees
 import robokudo.annotators.outputs
 
 class AnnotatorOutputStruct:
+    """
+    This class is the main data representation for visual outputs that the annotators generated.
+    These will get consumed by the GUI after the pipeline is ran or you have used the SetPipelineRedraw Behaviour.
+    Check out the GUI related classes for more details.
+    """
+
     def __init__(self):
         self.image = np.zeros((640, 480, 3), dtype="uint8")
         self.geometries = None

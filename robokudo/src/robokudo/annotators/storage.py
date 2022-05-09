@@ -1,8 +1,3 @@
-"""
-This module provides method to store sensor data into a mongo db and also read it back.
-This way you can work on recorded data without having to use bag files.
-"""
-
 import copy
 from timeit import default_timer
 import py_trees
@@ -11,6 +6,11 @@ import robokudo.io.storage
 
 
 class StorageWriter(robokudo.annotators.core.BaseAnnotator):
+    """
+    This module provides methods to store sensor data into a mongo db.
+    This way you can work on recorded data without having to use bag files.
+    """
+
     def __init__(self, name="StorageWriter"):
         """
         Default construction. Minimal one-time init!

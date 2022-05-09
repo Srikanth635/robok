@@ -17,6 +17,9 @@ from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 
 
 class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """
+    Crop a subset of points from a pointcloud data based on min/max X,Y,Z values.
+    """
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):

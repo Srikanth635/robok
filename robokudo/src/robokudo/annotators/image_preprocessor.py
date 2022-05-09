@@ -13,6 +13,10 @@ import open3d as o3d
 
 
 class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """
+    This annotator converts existing camera data stored in the CAS into PointClouds.
+    """
+
     class ViewMode:
         color = 1
         depth = 2

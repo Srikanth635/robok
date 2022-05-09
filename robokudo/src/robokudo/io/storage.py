@@ -11,6 +11,13 @@ import rospy_message_converter.message_converter
 
 
 class Storage:
+    """
+    This class holds the main interface code between RoboKudo and the MongoDB database.
+    The latter can be used to store perceived data and also CAS views that you have specified.
+    Here we also handle the conversion between concrete, non-standard classes (o3d data, RK types)
+    and the representation that MongoDB can store (mainly Dict).
+    """
+
     class Reader:
         def __init__(self):
             client = MongoClient()

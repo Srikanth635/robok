@@ -18,6 +18,10 @@ from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 
 
 class PointcloudCropMapAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """Exploit the camera transformation to segment points in the world relative to the world frame.
+    This would allow you to segment always the same region of the world instead of calculating everything
+    in camera coordinates."""
+
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):

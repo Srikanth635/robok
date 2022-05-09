@@ -4,6 +4,11 @@ import robokudo.annotators
 
 
 class PipelineTrigger(robokudo.annotators.core.BaseAnnotator):
+    """
+    This annotator basically gives you a way to wait for a 'trigger'
+    before a pipeline should start.
+    It basically just returns RUNNING until it received the trigger from the blackboard.
+    """
     def __init__(self, name="PipelineTrigger"):
         super(PipelineTrigger, self).__init__(name)
 

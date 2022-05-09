@@ -12,6 +12,12 @@ import robokudo.utils.tree
 
 from queue import Queue
 
+"""
+This module contains superclasses for annotators.  the two main superclasses are Base- and ThreadedAnnotator.
+The first superclass provides convenience methods to access the CAS, 
+the tree structure as well as GUI result related functionality.
+The threaded annotator provides functionality to call long-running annotators without blocking the main thread.
+"""
 
 class BaseAnnotator(py_trees.behaviour.Behaviour):
     class Descriptor:

@@ -9,6 +9,13 @@ import robokudo.io.collection_reader
 
 
 class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """
+    The CollectionReaderAnnotator s usually the first annotator in the pipeline.
+    Its main task is the reading of sensor data and  setting it into the CAS.
+    The collection reader itself doesn't know how to read sensor data.
+    For this, it uses a separate class 'CollectionReader' which is having camera interfaces
+    that know how to deal with each sensor.
+    """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
