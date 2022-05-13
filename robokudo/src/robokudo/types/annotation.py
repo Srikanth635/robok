@@ -1,4 +1,5 @@
 import robokudo.types.core
+import robokudo.types.tf
 
 
 class Classification(robokudo.types.core.Annotation):
@@ -19,3 +20,23 @@ class Plane(robokudo.types.core.Annotation):
         super(Plane, self).__init__()
         self.model = []  # 4-dim list
         self.inliers = []  # List of pointcloud indices
+
+
+class PoseAnnotation(robokudo.types.tf.Pose, robokudo.types.core.Annotation):
+    pass
+
+
+class PositionAnnotation(robokudo.types.tf.Position, robokudo.types.core.Annotation):
+    pass
+
+
+class StampedPoseAnnotation(robokudo.types.tf.StampedPose, robokudo.types.core.Annotation):
+    pass
+
+
+class StampedPositionAnnotation(robokudo.types.tf.StampedPosition, robokudo.types.core.Annotation):
+    pass
+
+
+class StampedTransformAnnotation(robokudo.types.tf.StampedTransform, robokudo.types.core.Annotation):
+    pass
