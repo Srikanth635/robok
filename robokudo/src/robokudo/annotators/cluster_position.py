@@ -42,10 +42,10 @@ class ClusterPositionAnnotator(robokudo.annotators.core.BaseAnnotator):
             cluster_cloud = object_hypothesis.points
             centroid, covariance = cluster_cloud.compute_mean_and_covariance()
 
-            pose = robokudo.types.annotation.PositionAnnotation()
-            pose.source = type(self).__name__
-            pose.translation = centroid
-            object_hypothesis.annotations.append(pose)
+            position = robokudo.types.annotation.PositionAnnotation()
+            position.source = type(self).__name__
+            position.translation = centroid
+            object_hypothesis.annotations.append(position)
 
             centroid_sphere = o3d.geometry.TriangleMesh.create_sphere(radius=0.04)  # in meters
             centroid_sphere.paint_uniform_color([255, 0, 0])
