@@ -1,10 +1,13 @@
 #!/usr/bin/env python
 import argparse
-import os
 import re
 import sys
+from pathlib import Path
 
+import click
 import py_trees
+import py_trees_ros.trees
+
 import robokudo.cas
 import robokudo.annotators.core
 import robokudo.tree_components
@@ -16,83 +19,153 @@ import robokudo.annotators.outputs
 import robokudo.annotators.core
 import robokudo.annotators.query
 import robokudo.io.collection_reader
-from matplotlib import pyplot as plt
 from timeit import default_timer as timer
 
 import rospkg
 
 import rospy
 
+PACKAGE_NAME = "robokudo"
+
 
 ##############################################################################
 # Main
 ##############################################################################
 
+def get_ros_package_path_by_name(ros_pkg_name: str) -> Path:
+    """
+    Get the ros package path given the name of the package.
 
-def main():
-    py_trees.logging.level = py_trees.logging.Level.DEBUG
-    rospy.init_node('RoboKudo')
+    The ros package has to be in located in the same workspace.
 
-    parser = argparse.ArgumentParser(prefix_chars='_')
-    parser.add_argument('_ae', dest='ae', type=str, help='Analysis Engine to run')
-    args = parser.parse_args()
+    Parameters
+    ----------
+    ros_pkg_name : str
+        name of the ros package where the AE is located
 
-    # Define the AE that should be loaded
-    if args.ae is None:
-        print("Starting default AE 'demo'")
-        analysis_engine_name = 'demo'
-    else:
-        # TODO extend this to also load AEs from other packages
-        # TODO Check string for validness or in general if the file exists
-        if not re.match("^[A-Za-z0-9_-]*$", args.ae):
-            print(f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
-            sys.exit(1)
-
-        analysis_engine_name = args.ae
-
-    # Try to load AE from robokudo itself
+    Returns
+    -------
+    ros_pkg_path : Path
+        path object for the ros package path
+    """
     rospack = rospkg.RosPack()
-    rk_path = rospack.get_path('robokudo')
-    file_path_to_ae = f"{rk_path}/src/robokudo/descriptors/analysis_engines/{analysis_engine_name}.py"
+    try:
+        package_path = Path(rospack.get_path(ros_pkg_name))
+    except:
+        raise Exception(f"ROS package with name '{ros_pkg_name}' does not exist")
+    else:
+        print(f"found ros package path: {package_path}")
+        return package_path
 
-    if not os.path.isfile(file_path_to_ae):
-        print(f"Couldn't find AE with name '{analysis_engine_name}'")
+
+def get_ae_path(ae_name: str, ros_pkg_name: str) -> Path:
+    """
+    Run Analysis Engine (AE) given the AE name and the ros package name where the AE is located.
+
+    The AE path within the package is meant to be: $package_path/src/robokudo_example_package/descriptors/analysis_engines/.
+
+    Parameters
+    ----------
+    ae_name : str
+        name of the AE
+    ros_pkg_name : str
+        name of the ros package where the AE is located
+
+    Returns
+    -------
+    ae_path : Path
+        path object for the AE
+    """
+    package_path = get_ros_package_path_by_name(ros_pkg_name=ros_pkg_name)
+    ae_dir = Path("src").joinpath(ros_pkg_name).joinpath("descriptors").joinpath(
+        "analysis_engines")
+    ae_dir_path = package_path.joinpath(ae_dir)
+
+    if not ae_dir_path.exists():
+        print(f"The path for AEs does not exist in the '{ros_pkg_name}' package,"
+              f"expected path: {ae_dir_path}'")
         sys.exit(1)
+
+    ae_path = ae_dir_path.joinpath(f"{ae_name}.py")
+    if not ae_path.exists():
+        print(f"Couldn't find AE with name '{ae_name}' in '{ae_path}'")
+        sys.exit(1)
+
+    print(f"found path to AE: {ae_path}")
+    return ae_path
+
+
+def load_ae(ae_name: str, ros_pkg_name: str):
+    """
+    Run Analysis Engine (AE) given the AE name and the ros package name where the AE is located.
+
+    The ros package has to be in located in the same workspace.
+    The AE path within the package is meant to be: $package_path/src/robokudo_example_package/descriptors/analysis_engines/.
+
+    Parameters
+    ----------
+    ae_name : str
+        name of the AE
+    ros_pkg_name : str
+        name of the ros package where the AE is located
+
+    Returns
+    -------
+    ae_root
+        root of the AE
+    """
+    ae_path = get_ae_path(ae_name=ae_name, ros_pkg_name=ros_pkg_name)
+    print(f"loading AE with name '{ae_name}' from package '{ros_pkg_name}'...")
 
     from importlib.util import spec_from_loader, module_from_spec
     from importlib.machinery import SourceFileLoader
+
     spec = spec_from_loader("robokudo.LoadedAnalysisEngine",
-                            SourceFileLoader("robokudo.LoadedAnalysisEngine",
-                                             file_path_to_ae))
+                            SourceFileLoader("robokudo.LoadedAnalysisEngine", str(ae_path)))
     mod = module_from_spec(spec)
     spec.loader.exec_module(mod)
     loaded_ae = mod.AnalysisEngine()
-    root = robokudo.garden.grow_tree(loaded_ae.implementation())
+    ae_root = robokudo.garden.grow_tree(loaded_ae.implementation())
 
     # mimic the setup_with_descendants available in newer versions
-    for child in root.root.children:
+    for child in ae_root.root.children:
         for node in child.iterate():
             node.setup(0)
-        root.root.setup(0)
+        ae_root.root.setup(0)
+
+    return ae_root
+
+
+def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
+    """
+    Run Analysis Engine (AE) given the AE behavior tree root.
+
+    Parameters
+    ----------
+    ae_name : str
+        name of the AE
+    ae_root: py_trees_ros.trees.BehaviourTree
+        root of the AE behavior tree
+    """
+    print(f"running AE with name '{ae_name}'...")
 
     blackboard = py_trees.blackboard.Blackboard()
     blackboard.set("CAS", None)
-
 
     rate = rospy.Rate(5)  # in hz
     i = 0
     while not rospy.is_shutdown():
         try:
             print("\n--------- Tick {0} ---------\n".format(i))
-            assert (isinstance(root, py_trees.BehaviourTree))
+            assert (isinstance(ae_root, py_trees.BehaviourTree))
             start = timer()
-            root.tick()
+            ae_root.tick()
             end = timer()
             print("Execution took %f seconds \n" % (end - start))
             print("\n")
             # py_trees.display.print_ascii_tree(root.root, show_status=True)
 
-            if root.root.children[0].status == py_trees.Status.FAILURE:
+            if ae_root.root.children[0].status == py_trees.Status.FAILURE:
                 rospy.signal_shutdown("GUI exit called.")
 
             i = i + 1
@@ -106,8 +179,25 @@ def main():
             # This might happen when bag files are looped with sim time.
             pass
 
-    print("\n")
+
+def main(ae: str, ros_pkg: str):
+    ae_root = load_ae(ae_name=ae, ros_pkg_name=ros_pkg)
+    run_ae(ae_name=ae, ae_root=ae_root)
 
 
 if __name__ == '__main__':
-    main()
+    #py_trees.logging.level = py_trees.logging.Level.DEBUG
+    rospy.init_node(PACKAGE_NAME)
+    print(f"initialized ros node with name '{PACKAGE_NAME}'")
+
+    parser = argparse.ArgumentParser(prefix_chars='_')
+    parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo", help='Analysis Engine to run')
+    parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1, default=PACKAGE_NAME,
+                        help='ROS package containing the Analysis Engine to run')
+    args = parser.parse_args()
+
+    if not re.match("^[A-Za-z0-9_-]*$", args.ae):
+        print(f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
+        sys.exit(1)
+
+    main(ae=args.ae, ros_pkg=args.ros_pkg)
