@@ -30,19 +30,25 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
     and each cluster is annotated in the CAS.
     """
 
+    DILATION_KERNEL = np.ones((3, 3), np.uint8)
+
     def __init__(self, name="PointCloudClusterExtractor", ):
         super(PointCloudClusterExtractor, self).__init__(name)
 
     def compute(self, success: Queue, feedback_message: Queue):
-        dbscan_min_cluster_count = 90 # TODO why this is sensitive. Make it a proper descriptor
-        min_cluster_count = 1000 # TODO make this a proper descriptor
-        min_on_plane_point_count = 90 # TODO make this a proper descriptor
+        dbscan_min_cluster_count = 90  # TODO why this is sensitive. Make it a proper descriptor
+        min_cluster_count = 1000  # TODO make this a proper descriptor
+        min_on_plane_point_count = 90  # TODO make this a proper descriptor
 
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
         color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
         pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
-        assert(isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
+        assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
+
+        color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        height, width, d = color.shape
+        mask = numpy.zeros((height, width), numpy.uint8)
 
         # print(f"Loaded cloud with {len(cloud.points)} points")
         # plane_model = self.get_cas().get(CASViews.PLANE)
@@ -63,7 +69,8 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         # Do we need to fix the Plane OBB orientation?
         # The normal should point 'up' from the detected plane
-        vec_plane_obb_normal = np.matmul(numpy.array([0, 0, 1]), plane_obb.R)  # transform normal vector with plane rotation
+        vec_plane_obb_normal = np.matmul(numpy.array([0, 0, 1]),
+                                         plane_obb.R)  # transform normal vector with plane rotation
         # Dot product between the vector pointing to the plane center from 0,0,0 and the plane obb normal
         val = np.dot(plane_obb.center, vec_plane_obb_normal)
         # print(f"Dot product between VP and Plane OBB Normal: {val}")
@@ -90,10 +97,12 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         on_plane_point_count = len(on_plane_cloud.points)
         if on_plane_point_count < min_on_plane_point_count:
-            self.logger.debug(f"above plane point cloud has not enough points ({on_plane_point_count} < {min_on_plane_point_count}). Skipping")
+            self.logger.debug(
+                f"above plane point cloud has not enough points ({on_plane_point_count} < {min_on_plane_point_count}). Skipping")
             return py_trees.Status.FAILURE
 
-        labels = numpy.array(on_plane_cloud.cluster_dbscan(eps=0.03, min_points=dbscan_min_cluster_count, print_progress=True))
+        labels = numpy.array(
+            on_plane_cloud.cluster_dbscan(eps=0.03, min_points=dbscan_min_cluster_count, print_progress=True))
 
         max_label = labels.max()
         self.logger.debug(f"point cloud has {max_label + 1} clusters")
@@ -155,8 +164,9 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             x_scaled = (x * depth2color_ratio[0]).astype(int)
             y_scaled = (y * depth2color_ratio[1]).astype(int)
 
-            all_x.extend(x_scaled)
-            all_y.extend(y_scaled)
+            mask[y_scaled, x_scaled] = 255
+            # all_x.extend(x_scaled)
+            # all_y.extend(y_scaled)
 
             # height, width, d = self.color.shape
             # print(f"  ROI is between {x_scaled.min()}x{y_scaled.min()} and {x_scaled.max()}x{y_scaled.max()}")
@@ -165,19 +175,24 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypothesis.roi.roi.pos.y = y_scaled.min()
             object_hypothesis.roi.roi.width = x_scaled.max() - x_scaled.min()
             object_hypothesis.roi.roi.height = y_scaled.max() - y_scaled.min()
+
+            roi = object_hypothesis.roi.roi
+
+            object_hypothesis.roi.mask = mask[roi.pos.y: roi.pos.y + roi.height,
+                                              roi.pos.x: roi.pos.x + roi.width]
+            object_hypothesis.roi.mask = cv2.dilate(object_hypothesis.roi.mask, self.DILATION_KERNEL, iterations=1)
+
             self.get_cas().annotations.append(object_hypothesis)
             object_hypotheses.append(object_hypothesis)
 
-        if len(object_hypotheses)==0:
+        if len(object_hypotheses) == 0:
             self.logger.warning(f"No Clusters have been found.")
             end_timer = default_timer()
             self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
             return py_trees.Status.FAILURE
 
-
-
         ##### Visualization
-        #3D
+        # 3D
 
         # TODO Make this(PC concatenation with color) a helper function in utils.o3d_helper
         all_points = np.concatenate([c.points for c in all_vis_clouds])
@@ -199,27 +214,26 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         self.get_annotator_output_struct().set_geometries(x)
 
-        #2D
-        color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        # mask[all_y, all_x] = (255, 255, 255)
+        mask = cv2.dilate(mask, self.DILATION_KERNEL, iterations=1)
+        # make mask a 3 channel mask in order to make it work with addWeighted
+        mask3d = np.stack((mask,mask,mask), axis=2)
 
-        height, width, d = color.shape
-        mask = numpy.zeros((height, width, d), numpy.uint8)
-        mask[all_y, all_x] = (255, 255, 255)
-
-        visualization_img = cv2.addWeighted(color, 0.5, mask, 0.5,0)
+        visualization_img = cv2.addWeighted(color, 0.5, mask3d, 0.5, 0)
 
         for oh in object_hypotheses:
-            assert(isinstance(oh, robokudo.types.scene.ObjectHypothesis))
+            assert (isinstance(oh, robokudo.types.scene.ObjectHypothesis))
             oh_roi = oh.roi.roi
             upper_left = (oh_roi.pos.x, oh_roi.pos.y)
             upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
 
             font = cv2.FONT_HERSHEY_COMPLEX
             visualization_img = cv2.putText(visualization_img, f"ROI-{oh.id}({len(oh.points.points)})",
-                                            upper_left_text, font,0.5,(0,0,255),1,2)
+                                            upper_left_text, font, 0.5, (0, 0, 255), 1, 2)
             visualization_img = cv2.rectangle(visualization_img,
                                               upper_left,
-                                              (oh_roi.pos.x+oh_roi.width, oh_roi.pos.y+oh_roi.height), (0, 0, 255), 2)
+                                              (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height),
+                                              (0, 0, 255), 2)
 
         self.get_annotator_output_struct().set_image(visualization_img)
 
