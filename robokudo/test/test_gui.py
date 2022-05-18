@@ -1,6 +1,6 @@
 import py_trees
 import pytest
-import rospy
+#import rospy
 
 import robokudo.gui
 import robokudo.gui_manager
@@ -12,20 +12,20 @@ import robokudo.garden
 import robokudo.gui
 
 
-@pytest.fixture(scope=u'module')
-def module_setup(request):
-    py_trees.logging.level = py_trees.logging.Level.DEBUG
-    print("Module setup")
-    rospy.init_node('RoboKudo')
-    pass
-
-
-@pytest.fixture()
-def function_setup(request, module_setup):
-    """
-    :rtype: WorldObject
-    """
-    pass
+#@pytest.fixture(scope=u'module')
+#def module_setup(request):
+#    py_trees.logging.level = py_trees.logging.Level.DEBUG
+#     print("Module setup")
+#    rospy.init_node('RoboKudo')
+#    pass
+#
+#
+#@pytest.fixture()
+#def function_setup(request, module_setup):
+#    """
+#    :rtype: WorldObject
+#    """
+#   pass
 
 
 # TODO
