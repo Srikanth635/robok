@@ -3,7 +3,9 @@ from enum import Enum
 from timeit import default_timer
 
 import cv2
+import numpy as np
 import numpy.ma
+import numpy.typing as npt
 import py_trees
 from matplotlib import pyplot as plt
 
@@ -11,6 +13,7 @@ import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.types.scene
+import robokudo.utils.cv_helper
 from robokudo.cas import CASViews
 
 from line_profiler_pycharm import profile
@@ -50,16 +53,19 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
     #     Color.RED : 'red',
     # }
 
-    color_rgb_values = {
-        Color.RED: (255, 0, 0),
-        Color.YELLOW: (255, 255, 0),
-        Color.GREEN: (0, 255, 0),
-        Color.CYAN: (0, 255, 255),
-        Color.BLUE: (0, 0, 255),
-        Color.MAGENTA: (255, 0, 255),
-        Color.WHITE: (255, 255, 255),
-        Color.BLACK: (0, 0, 0),
-        Color.GREY: (127, 127, 127),
+    # To easily define this, we use RGB here and then flip it. OpenCV in python uses BGR per default.
+    # Please note, that this color will not be used for the segmentation!
+    # The segmentation is mainly done with self.color_hue_positions
+    color_bgr_values = {
+        Color.RED: tuple(reversed((255, 0, 0))),
+        Color.YELLOW: tuple(reversed((255, 255, 0))),
+        Color.GREEN: tuple(reversed((0, 255, 0))),
+        Color.CYAN: tuple(reversed((0, 255, 255))),
+        Color.BLUE: tuple(reversed((0, 0, 255))),
+        Color.MAGENTA: tuple(reversed((255, 0, 255))),
+        Color.WHITE: tuple(reversed((255, 255, 255))),
+        Color.BLACK: tuple(reversed((0, 0, 0))),
+        Color.GREY: tuple(reversed((127, 127, 127))),
     }
 
     def __init__(self, name="ClusterColorAnnotator"):
@@ -82,20 +88,11 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.Color.MAGENTA: hue_intervals[5],
         }
 
-    @profile
-    def count_colors(self, hsv_image, mask):
+        self.cluster_color_info = []
+        self.cluster_rois = []
+
+    def count_colors(self, hsv_image: npt.NDArray, mask: npt.NDArray) -> (int, dict):
         all_image_pixel_values_in_mask = hsv_image[mask == 255]
-        color_count = {
-            self.Color.RED: 0,
-            self.Color.YELLOW: 0,
-            self.Color.GREEN: 0,
-            self.Color.CYAN: 0,
-            self.Color.BLUE: 0,
-            self.Color.MAGENTA: 0,
-            self.Color.WHITE: 0,
-            self.Color.BLACK: 0,
-            self.Color.GREY: 0,
-        }
 
         # indices
         # hue = 0
@@ -108,11 +105,16 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         # Input matrix
         im = all_image_pixel_values_in_mask
+
         # We'll now create multiple pixel lists (pl) in a divide and conquer fashion.
         # Effectively reducing the number of pixels we have to analyze
-        # TODO could this be faster with Cython?
+        # We try to visit pixels as few times as possible.
+        # The current version does the job quite fast compared to a standard for-loop (3.25ms vs. 300-500ms).
+        # But:
+        # TODO maybe this can be solved faster in Cython by iterating over every pixel exactly once like here:
+        # https://github.com/RoboSherlock/robosherlock/blob/63374c8e581f1aaf98b49a112c65c10e26b3868e/robosherlock/src/annotation/src/ClusterColorHistogramCalculator.cpp#L283
         pl_color, pl_bw_range = split(im, numpy.logical_and(im[:, 1] > self.MIN_SATURATION_COLOR_,
-                                                                            im[:, 2] > self.MIN_VALUE_COLOR_))
+                                                            im[:, 2] > self.MIN_VALUE_COLOR_))
 
         pl_black, pl_grey_white = split(pl_bw_range, pl_bw_range[:, 2] <= self.MAX_VALUE_BLACK_)
         pl_white, pl_grey = split(pl_grey_white, pl_grey_white[:, 2] > self.MIN_VALUE_WHITE_)
@@ -124,7 +126,19 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         pl_cyan, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.CYAN])
         pl_blue, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.BLUE])
         pl_magenta, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.MAGENTA])
+        pl_red = np.append(pl_red, pl_rest)  # the rest can be considered as red in the HUE scale
 
+        color_count = {
+            self.Color.RED: len(pl_red),
+            self.Color.YELLOW: len(pl_yellow),
+            self.Color.GREEN: len(pl_green),
+            self.Color.CYAN: len(pl_cyan),
+            self.Color.BLUE: len(pl_blue),
+            self.Color.MAGENTA: len(pl_magenta),
+            self.Color.WHITE: len(pl_white),
+            self.Color.BLACK: len(pl_black),
+            self.Color.GREY: len(pl_grey),
+        }
 
         # result = im[numpy.logical_and(im[:,1] > self.MIN_SATURATION_COLOR_, im[:,2] > self.MIN_VALUE_COLOR_)]
         # split_arr = split(im, im[:,1] > self.MIN_SATURATION_COLOR_ & im[:,2] > self.MIN_VALUE_COLOR_)
@@ -144,6 +158,8 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         #             color_count[self.Color.BLUE] += 1
         #         elif hue < self.color_hue_positions[self.Color.MAGENTA]:
         #             color_count[self.Color.MAGENTA] += 1
+        #         else:
+        #             color_count[self.Color.RED] += 1
         #     elif val <= self.MAX_VALUE_BLACK_:
         #         color_count[self.Color.BLACK] += 1
         #     elif val > self.MIN_VALUE_WHITE_:
@@ -151,7 +167,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         #     else:
         #         color_count[self.Color.GREY] += 1
 
-        return len(all_image_pixel_values_in_mask)
+        return len(all_image_pixel_values_in_mask), color_count
 
     def update(self):
         start_timer = default_timer()
@@ -159,6 +175,10 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         cloud = self.get_cas().get(CASViews.CLOUD)
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
         annotations = self.get_cas().annotations
+
+        # List for visualization purposes
+        self.cluster_color_info = []
+        self.cluster_rois = []
 
         # Iterate over everything that is a Object hypothesis and calculate the centroid
         for annotation in annotations:
@@ -175,20 +195,88 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
             cluster_mask = object_hypothesis.roi.mask
 
+            # If you need to manually check the ROI color calcuation, you can overwrite ROI images:
+            # cluster_color_img = np.zeros((300, 300, 3), np.uint8)
+            # cluster_color_img[:] = self.color_bgr_values[ClusterColorAnnotator.Color.GREY]
+            # cluster_mask = np.zeros((300, 300), np.uint8)
+            # cluster_mask[:] = 255  # take everything
+
             color_height, color_width, color_dim = cluster_color_img.shape
             mask_height, mask_width = cluster_mask.shape
 
             assert (color_height == mask_height)
             assert (color_width == mask_width)
 
-            cluster_hsv_color_img = cv2.cvtColor(cluster_color_img, cv2.COLOR_BGR2HSV)
+            # Convert to HSV_FULL. FULL is important, # because otherwise you just get H=0...180
+            cluster_hsv_color_img = cv2.cvtColor(cluster_color_img, cv2.COLOR_BGR2HSV_FULL)
 
-            self.count_colors(cluster_hsv_color_img, cluster_mask)
+            color_count_result = self.count_colors(cluster_hsv_color_img, cluster_mask)
+            total_pixel_count = color_count_result[0]
 
-            # cv2.imshow("ClusterColor", cluster_color_img)
-            # cv2.imshow("ClusterColor", masked_color_img)
+            # Sort list by color count. Highest value comes first.
+            # Also add the ratio of the color
+            color_count_result_sorted_by_count = \
+                sorted([(color_name, color_pixel_count, color_pixel_count / total_pixel_count)
+                        for color_name, color_pixel_count in color_count_result[1].items()],
+                       key=lambda tup: tup[1], reverse=True)
 
-            continue
+            # TODO
+            # Add Color Annotation if ratio of color > 0.2
+
+            # Prepare visualization
+            self.cluster_color_info.append(color_count_result_sorted_by_count)
+            self.cluster_rois.append(roi)
+
+        visualization_img = copy.deepcopy(color)
+        for i, roi in enumerate(self.cluster_rois):
+            cci = self.cluster_color_info[i]
+            dominant_color = cci[0][0]
+            assert (isinstance(dominant_color, self.Color))
+            dominant_color_value = self.color_bgr_values[dominant_color]
+
+            upper_left = (roi.pos.x, roi.pos.y)
+            upper_left_text = (roi.pos.x, roi.pos.y - 5)
+
+            font = cv2.FONT_HERSHEY_COMPLEX
+            visualization_img = cv2.putText(visualization_img, f"{i}: {dominant_color.name}",
+                                            upper_left_text, font, 0.5, dominant_color_value, 1, 2)
+            visualization_img = cv2.rectangle(visualization_img,
+                                              upper_left,
+                                              (roi.pos.x + roi.width, roi.pos.y + roi.height),
+                                              dominant_color_value, 2)
+
+            # Prepare Histogram
+            histogram_size = roi.width, 10
+            histogram_upper_left = (roi.pos.x, roi.pos.y + roi.height + 1)
+            histogram_lower_right = (roi.pos.x + histogram_size[0], roi.pos.y + roi.height + 1 + histogram_size[1])
+            histogram_region = robokudo.utils.cv_helper.crop_image(visualization_img, histogram_upper_left, histogram_size)
+
+            histogram_region[:] = (255, 255, 255)
+
+            # Draw the broder of the Histogram
+            visualization_img = cv2.rectangle(visualization_img,
+                                              histogram_upper_left,
+                                              histogram_lower_right,
+                                              (0, 0, 0), 1)
+
+            # Draw the actual histogram
+            # Get the ratios of the colors, calculate their width and draw them into the region of the image
+            # where the histogram is located.
+            start = 0
+            for elem in cci:
+                # Tripel: Name, Count, Ratio
+                hist_color = elem[0]
+                assert (isinstance(hist_color, self.Color))
+                ratio = elem[2]
+                hist_color_width = (histogram_size[0] * ratio)
+                hist_color_rect = (int(start + 0.5), 0, int(hist_color_width + 0.5), histogram_size[1])
+                start += hist_color_width
+                cv2.rectangle(histogram_region, hist_color_rect, self.color_bgr_values[hist_color], thickness=-1)
+
+
+        # cv2.imshow("ClusterColor", visualization_img)
+        # cv2.imshow("ClusterColor", masked_color_img)
+
 
         # Visualization
         vis_geometries = [
@@ -196,6 +284,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         ]
 
         self.get_annotator_output_struct().set_geometries(vis_geometries)
+        self.get_annotator_output_struct().set_image(visualization_img)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
