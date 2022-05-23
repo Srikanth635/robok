@@ -253,7 +253,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
             histogram_region[:] = (255, 255, 255)
 
-            # Draw the broder of the Histogram
+            # Draw the border of the Histogram
             visualization_img = cv2.rectangle(visualization_img,
                                               histogram_upper_left,
                                               histogram_lower_right,
