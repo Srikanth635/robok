@@ -1,5 +1,4 @@
 import copy
-import time
 from enum import Enum
 from timeit import default_timer
 
@@ -10,11 +9,11 @@ import numpy.typing as npt
 
 import numba
 import py_trees
-from matplotlib import pyplot as plt
 
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
+import robokudo.types.annotation
 import robokudo.types.scene
 import robokudo.utils.cv_helper
 from robokudo.cas import CASViews
@@ -34,7 +33,7 @@ class Color(Enum):
 
 
 class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Calculate the semantic color and color histogram for every Object Hypothesis (cluster) that has a RGB ROI and
+    """Calculate the semantic color for every Object Hypothesis (cluster) that has a RGB ROI and
     a Mask """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
@@ -47,6 +46,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.min_saturation_color = 60
                 self.max_value_black = 60
                 self.min_value_white = 120
+                self.ratio_annotation_threshold = 0.2
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -307,19 +307,27 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             # Convert to HSV_FULL. FULL is important, # because otherwise you just get H=0...180
             cluster_hsv_color_img = cv2.cvtColor(cluster_color_img, cv2.COLOR_BGR2HSV_FULL)
 
+            # Uncomment the following line if you want to use the non-numba version (roughly 100% slower)
             # color_count_result = self.count_colors(cluster_hsv_color_img, cluster_mask)
-            color_count_result = self.count_colors_numba(cluster_hsv_color_img, cluster_mask)
-            total_pixel_count = color_count_result[0]
+            total_pixel_count, color_count_dict = self.count_colors_numba(cluster_hsv_color_img, cluster_mask)
 
             # Sort list by color count. Highest value comes first.
             # Also add the ratio of the color
             color_count_result_sorted_by_count = \
                 sorted([(color_name, color_pixel_count, color_pixel_count / total_pixel_count)
-                        for color_name, color_pixel_count in color_count_result[1].items()],
+                        for color_name, color_pixel_count in color_count_dict.items()],
                        key=lambda tup: tup[1], reverse=True)
 
-            # TODO
-            # Add Color Annotation if ratio of color > 0.2
+            # Add Color Annotation if ratio of color is large
+            for color_name, color_pixel_count, color_ratio in color_count_result_sorted_by_count:
+                if color_ratio > self.descriptor.parameters.ratio_annotation_threshold:
+                    color_annotation = robokudo.types.annotation.SemanticColor()
+                    color_annotation.color = str(color_name.name.lower())
+                    color_annotation.source = self.name
+                    color_annotation.ratio = color_ratio
+                    object_hypothesis.annotations.append(color_annotation)
+                else:
+                    break
 
             # Prepare visualization
             self.cluster_color_info.append(color_count_result_sorted_by_count)
@@ -363,7 +371,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             # where the histogram is located.
             start = 0
             for elem in cci:
-                # Tripel: Name, Count, Ratio
+                # Triple: Name, Count, Ratio
                 hist_color = elem[0]
                 assert (isinstance(hist_color, Color))
                 ratio = elem[2]
