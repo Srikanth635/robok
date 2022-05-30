@@ -22,6 +22,14 @@ class Plane(robokudo.types.core.Annotation):
         self.inliers = []  # List of pointcloud indices
 
 
+# Usually a 2D histogram containing hue and saturation
+class ColorHistogram(robokudo.types.core.Annotation):
+    def __init__(self):
+        super(ColorHistogram, self).__init__()
+        self.hist = None
+        self.normalized = False
+
+
 class PoseAnnotation(robokudo.types.tf.Pose, robokudo.types.core.Annotation):
     pass
 

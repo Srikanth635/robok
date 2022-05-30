@@ -112,6 +112,10 @@ class ClusterColorHistogramAnnotator(robokudo.annotators.core.BaseAnnotator):
                                         ranges=[0, 256, 0, 256])
             normalized_histogram2d = histogram_2d / histogram_2d.sum()
 
+            color_histogram_annotation = robokudo.types.annotation.ColorHistogram()
+            color_histogram_annotation.normalized = True
+            color_histogram_annotation.hist = normalized_histogram2d
+
             # Add the histogram to the plot if desired
             if self.descriptor.parameters.generate_plot_output:
                 p = axes1d[cluster_index].imshow(normalized_histogram2d, interpolation="nearest")
