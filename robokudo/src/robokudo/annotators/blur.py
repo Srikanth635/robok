@@ -1,20 +1,9 @@
 import copy
-from enum import Enum
 from timeit import default_timer
 
 import cv2
-import numpy as np
-import numpy.ma
-import numpy.typing as npt
-
-import numba
 import py_trees
 
-import robokudo.annotators
-import robokudo.annotators.core
-import robokudo.annotators.outputs
-import robokudo.types.annotation
-import robokudo.types.scene
 import robokudo.utils.cv_helper
 from robokudo.cas import CASViews
 
