@@ -20,7 +20,17 @@ import robokudo.utils.cv_helper
 from robokudo.cas import CASViews
 
 
-# from line_profiler_pycharm import profile
+class Color(Enum):
+    RED = 0,
+    YELLOW = 1,
+    GREEN = 2,
+    CYAN = 3,
+    BLUE = 4,
+    MAGENTA = 5,
+    WHITE = 6,
+    BLACK = 7,
+    GREY = 8,
+    # COUNT # Use len(Color) instead
 
 
 class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -30,27 +40,13 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
     # Parameters
     # TODO: Make this proper descriptor/parameters in RK!
 
-    NUM_OF_COLORS = 6
-    COLOR_RANGE = 256 / NUM_OF_COLORS
+    NUM_OF_COLORS = 6  # The number of colors excluding black, white, grey
+    COLOR_RANGE = 256 / NUM_OF_COLORS  # The intervals on the hue scale for each of the colors
 
-    MIN_VALUE_COLOR_ = 60
-    MIN_SATURATION_COLOR_ = 60
-    MAX_VALUE_BLACK_ = 60
-    MIN_VALUE_WHITE_ = 120
-    HISTOGRAM_COLS_ = 16
-    HISTOGRAM_ROWS_ = 16
-
-    class Color(Enum):
-        RED = 0,
-        YELLOW = 1,
-        GREEN = 2,
-        CYAN = 3,
-        BLUE = 4,
-        MAGENTA = 5,
-        WHITE = 6,
-        BLACK = 7,
-        GREY = 8,
-        # COUNT # Use len(Color) instead
+    MIN_VALUE_COLOR = 60
+    MIN_SATURATION_COLOR = 60
+    MAX_VALUE_BLACK = 60
+    MIN_VALUE_WHITE = 120
 
     # Use Color.RED.name for string. Maybe append a .lower() if you need it lowercase.
     # color_names = {
@@ -72,6 +68,13 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         Color.GREY: tuple(reversed((127, 127, 127))),
     }
 
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.num_colors = 6
+
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+
     def __init__(self, name="ClusterColorAnnotator"):
         """
         Default construction. Minimal one-time init!
@@ -84,30 +87,39 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                          range(0, self.NUM_OF_COLORS)]
 
         self.color_hue_positions = {
-            self.Color.RED: hue_intervals[0],
-            self.Color.YELLOW: hue_intervals[1],
-            self.Color.GREEN: hue_intervals[2],
-            self.Color.CYAN: hue_intervals[3],
-            self.Color.BLUE: hue_intervals[4],
-            self.Color.MAGENTA: hue_intervals[5],
+            Color.RED: hue_intervals[0],
+            Color.YELLOW: hue_intervals[1],
+            Color.GREEN: hue_intervals[2],
+            Color.CYAN: hue_intervals[3],
+            Color.BLUE: hue_intervals[4],
+            Color.MAGENTA: hue_intervals[5],
         }
-
-        ClusterColorAnnotator.hue_positions_per_index = copy.deepcopy(hue_intervals)
 
         self.cluster_color_info = []
         self.cluster_rois = []
+
+        # Trigger JIT by calling method first time with empty data
+        start_timer_jit = default_timer()
+        hsv_image = np.array([[[0, 0, 0]]])
+        mask = np.array([[0]])
+        self.count_colors_numba(hsv_image, mask)
+        end_timer_jit = default_timer()
+        self.logger.info(f'Pre-compilation took {(end_timer_jit - start_timer_jit):.4f}s')
 
     def count_colors_numba(self, hsv_image: npt.NDArray, mask: npt.NDArray) -> (int, dict):
 
         counted_pixel_sum, color_count = \
             ClusterColorAnnotator.count_colors_numba_impl(hsv_image, mask,
-                                                          len(self.Color),
-                                                          self.MIN_SATURATION_COLOR_,
-                                                          self.MIN_VALUE_COLOR_,
-                                                          self.MAX_VALUE_BLACK_,
-                                                          self.MIN_VALUE_WHITE_)
+                                                          len(Color),
+                                                          self.MIN_SATURATION_COLOR,
+                                                          self.MIN_VALUE_COLOR,
+                                                          self.MAX_VALUE_BLACK,
+                                                          self.MIN_VALUE_WHITE,
+                                                          self.NUM_OF_COLORS,
+                                                          self.COLOR_RANGE)
+
         color_count_map = {}
-        for c in self.Color:
+        for c in Color:
             color_count_map[c] = color_count[c.value[0]]
 
         return counted_pixel_sum, color_count_map
@@ -119,13 +131,28 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                                 min_saturation_color: int,
                                 min_value_color: int,
                                 max_value_black: int,
-                                min_value_white: int) -> (int, npt.NDArray):
+                                min_value_white: int,
+                                number_of_colors: int,
+                                color_range: float) -> (int, npt.NDArray):
+        """
+        Iterate over the masked pixels on a given hsv image to count how many pixels can be assigned
+        to the defined color ranges. Requires the numba library and passes the required parameters to avoid
+        class access and object-mode from numba.
+
+        :param hsv_image:
+        :param mask:
+        :param total_amount_of_colors:
+        :param min_saturation_color:
+        :param min_value_color:
+        :param max_value_black:
+        :param min_value_white:
+        :param number_of_colors:
+        :param color_range:
+        :return: A tuple with the number of analyzed pixels (given by the mask) as well as a dict with the counted
+        colors. The key is a Color enum from this module.
+        """
         width, height, channels = hsv_image.shape
         counted_pixel_sum = 0
-
-        # TODO make this a parameter
-        number_of_colors = 6
-        color_range = 256 / number_of_colors
 
         hue_intervals = [i * color_range + color_range / 2 + 0.5 for i in
                          range(0, number_of_colors)]
@@ -141,29 +168,38 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 hue, sat, val = hsv_image[i, j]
                 # Assume check is done in the right order to not mix up indices
                 if sat > min_saturation_color and val > min_value_color:
-                    if hue < hue_intervals[0]:
-                        color_count[0] += 1
-                    elif hue < hue_intervals[1]:
-                        color_count[1] += 1
-                    elif hue < hue_intervals[2]:
-                        color_count[2] += 1
-                    elif hue < hue_intervals[3]:
-                        color_count[3] += 1
-                    elif hue < hue_intervals[4]:
-                        color_count[4] += 1
-                    elif hue < hue_intervals[5]:
-                        color_count[5] += 1
+                    if hue < hue_intervals[Color.RED.value[0]]:
+                        color_count[Color.RED.value[0]] += 1
+                    elif hue < hue_intervals[Color.YELLOW.value[0]]:
+                        color_count[Color.YELLOW.value[0]] += 1
+                    elif hue < hue_intervals[Color.GREEN.value[0]]:
+                        color_count[Color.GREEN.value[0]] += 1
+                    elif hue < hue_intervals[Color.CYAN.value[0]]:
+                        color_count[Color.CYAN.value[0]] += 1
+                    elif hue < hue_intervals[Color.BLUE.value[0]]:
+                        color_count[Color.BLUE.value[0]] += 1
+                    elif hue < hue_intervals[Color.MAGENTA.value[0]]:
+                        color_count[Color.MAGENTA.value[0]] += 1
                     else:
-                        color_count[0] += 1
+                        color_count[Color.RED.value[0]] += 1
                 elif val <= max_value_black:
-                    color_count[7] += 1
+                    color_count[Color.BLACK.value[0]] += 1
                 elif val > min_value_white:
-                    color_count[6] += 1
+                    color_count[Color.WHITE.value[0]] += 1
                 else:
-                    color_count[8] += 1
+                    color_count[Color.GREY.value[0]] += 1
         return counted_pixel_sum, color_count
 
     def count_colors(self, hsv_image: npt.NDArray, mask: npt.NDArray) -> (int, dict):
+        """
+        Non-numba version of the count_colors_numba_impl method.
+        Use only if you can't use numba.
+        Warning: Seems to contain a bug in color counting.
+
+        :param hsv_image:
+        :param mask:
+        :return:
+        """
         all_image_pixel_values_in_mask = hsv_image[mask == 255]
 
         # indices
@@ -185,36 +221,35 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         # But:
         # TODO maybe this can be solved faster in Cython by iterating over every pixel exactly once like here:
         # https://github.com/RoboSherlock/robosherlock/blob/63374c8e581f1aaf98b49a112c65c10e26b3868e/robosherlock/src/annotation/src/ClusterColorHistogramCalculator.cpp#L283
-        pl_color, pl_bw_range = split(im, numpy.logical_and(im[:, 1] > self.MIN_SATURATION_COLOR_,
-                                                            im[:, 2] > self.MIN_VALUE_COLOR_))
+        pl_color, pl_bw_range = split(im, numpy.logical_and(im[:, 1] > self.MIN_SATURATION_COLOR,
+                                                            im[:, 2] > self.MIN_VALUE_COLOR))
 
-        pl_black, pl_grey_white = split(pl_bw_range, pl_bw_range[:, 2] <= self.MAX_VALUE_BLACK_)
-        pl_white, pl_grey = split(pl_grey_white, pl_grey_white[:, 2] > self.MIN_VALUE_WHITE_)
+        pl_black, pl_grey_white = split(pl_bw_range, pl_bw_range[:, 2] <= self.MAX_VALUE_BLACK)
+        pl_white, pl_grey = split(pl_grey_white, pl_grey_white[:, 2] > self.MIN_VALUE_WHITE)
 
         # Check on the HUE channel the color and reduce the list of pixels piece-by-piece
-        pl_red, pl_rest = split(pl_color, pl_color[:, 0] < self.color_hue_positions[self.Color.RED])
-        pl_yellow, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.YELLOW])
-        pl_green, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.GREEN])
-        pl_cyan, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.CYAN])
-        pl_blue, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.BLUE])
-        pl_magenta, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[self.Color.MAGENTA])
+        pl_red, pl_rest = split(pl_color, pl_color[:, 0] < self.color_hue_positions[Color.RED])
+        pl_yellow, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[Color.YELLOW])
+        pl_green, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[Color.GREEN])
+        pl_cyan, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[Color.CYAN])
+        pl_blue, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[Color.BLUE])
+        pl_magenta, pl_rest = split(pl_rest, pl_rest[:, 0] < self.color_hue_positions[Color.MAGENTA])
         pl_red = np.append(pl_red, pl_rest)  # the rest can be considered as red in the HUE scale
 
         color_count = {
-            self.Color.RED: len(pl_red),
-            self.Color.YELLOW: len(pl_yellow),
-            self.Color.GREEN: len(pl_green),
-            self.Color.CYAN: len(pl_cyan),
-            self.Color.BLUE: len(pl_blue),
-            self.Color.MAGENTA: len(pl_magenta),
-            self.Color.WHITE: len(pl_white),
-            self.Color.BLACK: len(pl_black),
-            self.Color.GREY: len(pl_grey),
+            Color.RED: len(pl_red),
+            Color.YELLOW: len(pl_yellow),
+            Color.GREEN: len(pl_green),
+            Color.CYAN: len(pl_cyan),
+            Color.BLUE: len(pl_blue),
+            Color.MAGENTA: len(pl_magenta),
+            Color.WHITE: len(pl_white),
+            Color.BLACK: len(pl_black),
+            Color.GREY: len(pl_grey),
         }
 
         return len(all_image_pixel_values_in_mask), color_count
 
-    @profile
     def update(self):
         start_timer = default_timer()
 
@@ -246,7 +281,6 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
 
-    @profile
     def create_color_annotations(self, annotations, color):
         # Iterate over everything that is a Object hypothesis and calculate the colors
         for annotation in annotations:
@@ -300,7 +334,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         for i, roi in enumerate(self.cluster_rois):
             cci = self.cluster_color_info[i]
             dominant_color = cci[0][0]
-            assert (isinstance(dominant_color, self.Color))
+            assert (isinstance(dominant_color, Color))
             dominant_color_value = self.color_bgr_values[dominant_color]
 
             upper_left = (roi.pos.x, roi.pos.y)
@@ -336,7 +370,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             for elem in cci:
                 # Tripel: Name, Count, Ratio
                 hist_color = elem[0]
-                assert (isinstance(hist_color, self.Color))
+                assert (isinstance(hist_color, Color))
                 ratio = elem[2]
                 hist_color_width = (histogram_size[0] * ratio)
                 hist_color_rect = (int(start + 0.5), 0, int(hist_color_width + 0.5), histogram_size[1])
