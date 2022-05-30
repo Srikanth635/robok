@@ -253,13 +253,12 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         cloud = self.get_cas().get(CASViews.CLOUD)
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        annotations = self.get_cas().annotations
 
         # List for visualization purposes
         self.cluster_color_info = []
         self.cluster_rois = []
 
-        self.create_color_annotations(annotations, color)
+        self.create_color_annotations(color)
 
         visualization_img = copy.deepcopy(color)
         visualization_img = self.draw_visualization(visualization_img)
@@ -276,15 +275,14 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
 
-    def create_color_annotations(self, annotations, color):
+    def create_color_annotations(self, color):
         # Iterate over everything that is a Object hypothesis and calculate the colors
-        for annotation in annotations:
-            if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
-                continue
-            if annotation.roi.mask is None:
+        object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
+
+        for object_hypothesis in object_hypotheses:
+            if object_hypothesis.roi.mask is None:
                 continue
 
-            object_hypothesis = annotation
             roi = object_hypothesis.roi.roi
 
             cluster_color_img = color[roi.pos.y: roi.pos.y + roi.height,
