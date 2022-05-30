@@ -37,26 +37,23 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
     """Calculate the semantic color and color histogram for every Object Hypothesis (cluster) that has a RGB ROI and
     a Mask """
 
-    # Parameters
-    # TODO: Make this proper descriptor/parameters in RK!
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.num_of_colors = 6
+                self.color_range = 256 / self.num_of_colors
+                self.jit_compile_on_init = False
+                self.min_value_color = 60
+                self.min_saturation_color = 60
+                self.max_value_black = 60
+                self.min_value_white = 120
 
-    NUM_OF_COLORS = 6  # The number of colors excluding black, white, grey
-    COLOR_RANGE = 256 / NUM_OF_COLORS  # The intervals on the hue scale for each of the colors
-
-    MIN_VALUE_COLOR = 60
-    MIN_SATURATION_COLOR = 60
-    MAX_VALUE_BLACK = 60
-    MIN_VALUE_WHITE = 120
-
-    # Use Color.RED.name for string. Maybe append a .lower() if you need it lowercase.
-    # color_names = {
-    #     Color.RED : 'red',
-    # }
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     # To easily define this, we use RGB here and then flip it. OpenCV in python uses BGR per default.
     # Please note, that this color will not be used for the segmentation!
     # The segmentation is mainly done with self.color_hue_positions
-    color_bgr_values = {
+    color_name_to_bgr_values = {
         Color.RED: tuple(reversed((255, 0, 0))),
         Color.YELLOW: tuple(reversed((255, 255, 0))),
         Color.GREEN: tuple(reversed((0, 255, 0))),
@@ -68,23 +65,17 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         Color.GREY: tuple(reversed((127, 127, 127))),
     }
 
-    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
-        class Parameters:
-            def __init__(self):
-                self.num_colors = 6
-
-        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
-
-    def __init__(self, name="ClusterColorAnnotator"):
+    def __init__(self, name="ClusterColorAnnotator", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
-        super(ClusterColorAnnotator, self).__init__(name)
+        super(ClusterColorAnnotator, self).__init__(name, descriptor)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
 
         # This list defines the range of a certain color.
-        hue_intervals = [i * self.COLOR_RANGE + self.COLOR_RANGE / 2 + 0.5 for i in
-                         range(0, self.NUM_OF_COLORS)]
+        hue_intervals = \
+            [i * self.descriptor.parameters.color_range + self.descriptor.parameters.color_range / 2 + 0.5 for i in
+             range(0, self.descriptor.parameters.num_of_colors)]
 
         self.color_hue_positions = {
             Color.RED: hue_intervals[0],
@@ -99,24 +90,35 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.cluster_rois = []
 
         # Trigger JIT by calling method first time with empty data
-        start_timer_jit = default_timer()
-        hsv_image = np.array([[[0, 0, 0]]])
-        mask = np.array([[0]])
-        self.count_colors_numba(hsv_image, mask)
-        end_timer_jit = default_timer()
-        self.logger.info(f'Pre-compilation took {(end_timer_jit - start_timer_jit):.4f}s')
+        if self.descriptor.parameters.jit_compile_on_init:
+            start_timer_jit = default_timer()
+            hsv_image = np.array([[[0, 0, 0]]])
+            mask = np.array([[0]])
+            self.count_colors_numba(hsv_image, mask)
+            end_timer_jit = default_timer()
+            self.logger.info(f'Pre-compilation took {(end_timer_jit - start_timer_jit):.4f}s')
 
     def count_colors_numba(self, hsv_image: npt.NDArray, mask: npt.NDArray) -> (int, dict):
+        """
+        Wrapper function for the numba version of the count colors method.
+        The wrapper handles the pythonic/object style data and prepares everything for the requirements
+        of the numba method.
+
+        :param hsv_image:
+        :param mask:
+        :return: A tuple with the number of analyzed pixels (given by the mask) as well as a dict with the counted
+        colors. The key is a Color enum from this module.
+        """
 
         counted_pixel_sum, color_count = \
             ClusterColorAnnotator.count_colors_numba_impl(hsv_image, mask,
                                                           len(Color),
-                                                          self.MIN_SATURATION_COLOR,
-                                                          self.MIN_VALUE_COLOR,
-                                                          self.MAX_VALUE_BLACK,
-                                                          self.MIN_VALUE_WHITE,
-                                                          self.NUM_OF_COLORS,
-                                                          self.COLOR_RANGE)
+                                                          self.descriptor.parameters.min_saturation_color,
+                                                          self.descriptor.parameters.min_value_color,
+                                                          self.descriptor.parameters.max_value_black,
+                                                          self.descriptor.parameters.min_value_white,
+                                                          self.descriptor.parameters.num_of_colors,
+                                                          self.descriptor.parameters.color_range)
 
         color_count_map = {}
         for c in Color:
@@ -148,8 +150,8 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         :param min_value_white:
         :param number_of_colors:
         :param color_range:
-        :return: A tuple with the number of analyzed pixels (given by the mask) as well as a dict with the counted
-        colors. The key is a Color enum from this module.
+        :return: A tuple with the number of analyzed pixels (given by the mask) as well as a numpy array with the counted
+        colors. The id refers the indices of the Color enum from this module.
         """
         width, height, channels = hsv_image.shape
         counted_pixel_sum = 0
@@ -217,15 +219,11 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         # We'll now create multiple pixel lists (pl) in a divide and conquer fashion.
         # Effectively reducing the number of pixels we have to analyze
         # We try to visit pixels as few times as possible.
-        # The current version does the job quite fast compared to a standard for-loop (3.25ms vs. 300-500ms).
-        # But:
-        # TODO maybe this can be solved faster in Cython by iterating over every pixel exactly once like here:
-        # https://github.com/RoboSherlock/robosherlock/blob/63374c8e581f1aaf98b49a112c65c10e26b3868e/robosherlock/src/annotation/src/ClusterColorHistogramCalculator.cpp#L283
-        pl_color, pl_bw_range = split(im, numpy.logical_and(im[:, 1] > self.MIN_SATURATION_COLOR,
-                                                            im[:, 2] > self.MIN_VALUE_COLOR))
+        pl_color, pl_bw_range = split(im, numpy.logical_and(im[:, 1] > self.descriptor.parameters.min_saturation_color,
+                                                            im[:, 2] > self.descriptor.parameters.min_value_color))
 
-        pl_black, pl_grey_white = split(pl_bw_range, pl_bw_range[:, 2] <= self.MAX_VALUE_BLACK)
-        pl_white, pl_grey = split(pl_grey_white, pl_grey_white[:, 2] > self.MIN_VALUE_WHITE)
+        pl_black, pl_grey_white = split(pl_bw_range, pl_bw_range[:, 2] <= self.descriptor.parameters.max_value_black)
+        pl_white, pl_grey = split(pl_grey_white, pl_grey_white[:, 2] > self.descriptor.parameters.min_value_white)
 
         # Check on the HUE channel the color and reduce the list of pixels piece-by-piece
         pl_red, pl_rest = split(pl_color, pl_color[:, 0] < self.color_hue_positions[Color.RED])
@@ -266,10 +264,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         visualization_img = copy.deepcopy(color)
         visualization_img = self.draw_visualization(visualization_img)
 
-        # cv2.imshow("ClusterColor", visualization_img)
-        # cv2.imshow("ClusterColor", masked_color_img)
-
-        # Visualization
+        # 3D Visualization
         vis_geometries = [
             {"name": "Cloud", "geometry": cloud},
         ]
@@ -335,7 +330,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             cci = self.cluster_color_info[i]
             dominant_color = cci[0][0]
             assert (isinstance(dominant_color, Color))
-            dominant_color_value = self.color_bgr_values[dominant_color]
+            dominant_color_value = self.color_name_to_bgr_values[dominant_color]
 
             upper_left = (roi.pos.x, roi.pos.y)
             upper_left_text = (roi.pos.x, roi.pos.y - 5)
@@ -375,5 +370,5 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 hist_color_width = (histogram_size[0] * ratio)
                 hist_color_rect = (int(start + 0.5), 0, int(hist_color_width + 0.5), histogram_size[1])
                 start += hist_color_width
-                cv2.rectangle(histogram_region, hist_color_rect, self.color_bgr_values[hist_color], thickness=-1)
+                cv2.rectangle(histogram_region, hist_color_rect, self.color_name_to_bgr_values[hist_color], thickness=-1)
         return visualization_img
