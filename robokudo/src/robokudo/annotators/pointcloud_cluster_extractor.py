@@ -97,7 +97,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         on_plane_point_count = len(on_plane_cloud.points)
         if on_plane_point_count < min_on_plane_point_count:
-            self.logger.debug(
+            self.rk_logger.debug(
                 f"above plane point cloud has not enough points ({on_plane_point_count} < {min_on_plane_point_count}). Skipping")
             return py_trees.Status.FAILURE
 
@@ -105,7 +105,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             on_plane_cloud.cluster_dbscan(eps=0.03, min_points=dbscan_min_cluster_count, print_progress=True))
 
         max_label = labels.max()
-        self.logger.debug(f"point cloud has {max_label + 1} clusters")
+        self.rk_logger.debug(f"point cloud has {max_label + 1} clusters")
 
         clusters = {}
 
@@ -124,7 +124,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             cluster_indices = numpy.where(labels == val)[0]
             # TODO bring this back in without making the visualization explode
             if len(cluster_indices) < min_cluster_count:
-                self.logger.debug(f"Skipping cluster {val} with {len(cluster_indices)} points")
+                self.rk_logger.debug(f"Skipping cluster {val} with {len(cluster_indices)} points")
                 continue
 
             # Work the indices back from our crop towards our original pointcloud
@@ -141,7 +141,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             clusters[val]['vis_cloud'].paint_uniform_color(cmap.colors[val + 1])  # +1 to get around-1 for noise.
             all_vis_clouds.append(clusters[val]['vis_cloud'])
 
-            self.logger.debug(f"Extracted cluster {val} with {len(cluster_cloud.points)} points")
+            self.rk_logger.debug(f"Extracted cluster {val} with {len(cluster_cloud.points)} points")
 
             # Add each cluster to CAS
             object_hypothesis = robokudo.types.scene.ObjectHypothesis()
@@ -186,7 +186,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypotheses.append(object_hypothesis)
 
         if len(object_hypotheses) == 0:
-            self.logger.warning(f"No Clusters have been found.")
+            self.rk_logger.warning(f"No Clusters have been found.")
             end_timer = default_timer()
             self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
             return py_trees.Status.FAILURE

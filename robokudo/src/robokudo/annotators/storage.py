@@ -16,7 +16,7 @@ class StorageWriter(robokudo.annotators.core.BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super(StorageWriter, self).__init__(name)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.storage = robokudo.io.storage.Storage()
 
         # Wipe the database completely before recording data

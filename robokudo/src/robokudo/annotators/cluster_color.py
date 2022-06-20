@@ -70,7 +70,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super(ClusterColorAnnotator, self).__init__(name, descriptor)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
         # This list defines the range of a certain color.
         hue_intervals = \
@@ -96,7 +96,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             mask = np.array([[0]])
             self.count_colors_numba(hsv_image, mask)
             end_timer_jit = default_timer()
-            self.logger.info(f'Pre-compilation took {(end_timer_jit - start_timer_jit):.4f}s')
+            self.rk_logger.info(f'Pre-compilation took {(end_timer_jit - start_timer_jit):.4f}s')
 
     def count_colors_numba(self, hsv_image: npt.NDArray, mask: npt.NDArray) -> (int, dict):
         """

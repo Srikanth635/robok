@@ -1,4 +1,5 @@
 import copy
+import logging
 import subprocess
 import sys
 from typing import Optional
@@ -8,6 +9,8 @@ import py_trees
 
 import robokudo.pipeline
 import robokudo.gui
+import robokudo.defs
+
 from robokudo.gui_handler import GUIHandler
 
 
@@ -22,19 +25,20 @@ class GUIManager(py_trees.behaviours.Behaviour):
         # self.pipelines_to_update = []
         self.pipelines = {}
         self.gui_handlers = {}
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
 
     def setup(self, timeout):
         """
         Delayed initialisation. For example ROS pub/sub, drivers,
         """
-        self.logger.debug("%s.setup()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
     def initialise(self):
         """
         Called when first tick is received and anytime status is not running after.
         """
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
         self.pipelines = {}
         # The GUIManager should live one level below the top-node (Parallel)
         for node in self.parent.iterate():
@@ -52,7 +56,7 @@ class GUIManager(py_trees.behaviours.Behaviour):
         """
         Called every time the behavior is ticked.
         """
-        self.logger.debug("%s.update()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.update()" % self.__class__.__name__)
 
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
@@ -60,7 +64,7 @@ class GUIManager(py_trees.behaviours.Behaviour):
 
         for pipeline_name in annotator_output_pipeline_map_buffer.map:
             if annotator_output_pipeline_map_buffer.map[pipeline_name].redraw:
-                self.logger.debug("%s.update(): Redraw flag on Pipeline %s is true. Copying data"
+                self.rk_logger.debug("%s.update(): Redraw flag on Pipeline %s is true. Copying data"
                                   % (self.__class__.__name__, pipeline_name))
 
                 annotator_output_pipeline_map_visualized.map[pipeline_name] = \
@@ -75,7 +79,7 @@ class GUIManager(py_trees.behaviours.Behaviour):
                 self.gui_handlers[pipeline_name] = GUIHandler(self.pipelines[pipeline_name])
 
         for gui_handler_key in self.gui_handlers:
-            self.logger.debug("Call handle on GUI Handler for " + str(gui_handler_key))
+            self.rk_logger.debug("Call handle on GUI Handler for " + str(gui_handler_key))
             # TODO this should be handled differently! We can't call waitKey properly in different handlers.
             if not self.gui_handlers[gui_handler_key].handle():  # atleast one GUI has received a terminate command
                 return py_trees.common.Status.FAILURE
@@ -103,9 +107,9 @@ class GUIManager(py_trees.behaviours.Behaviour):
         """
         This method is called whenever the rest of the RK Behavior Tree has failed.
         """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
         if new_status is py_trees.Status.INVALID:
-            self.logger.debug("It seems like the rest of the tree failed!")
+            self.rk_logger.debug("It seems like the rest of the tree failed!")
             # Which pipelines should get updated?
             # TODO TRIGGER UPDATE
             # self.trigger_gui_update()
@@ -132,5 +136,5 @@ class GUIManager(py_trees.behaviours.Behaviour):
 
 #
 # def trigger_gui_update(self, pipeline_to_update : robokudo_bt.pipeline.Pipeline):
-#     self.logger.debug("GUI Manager has been notified to update the pipeline  " + pipeline_to_update.name)
+#     self.rk_logger.debug("GUI Manager has been notified to update the pipeline  " + pipeline_to_update.name)
 #     self.pipelines_to_update.append(pipeline_to_update)

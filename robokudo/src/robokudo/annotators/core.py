@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from typing import Optional
@@ -9,6 +10,7 @@ import robokudo.pipeline
 import robokudo.cas
 import robokudo.annotators.outputs
 import robokudo.utils.tree
+import robokudo.defs
 
 from queue import Queue
 
@@ -18,6 +20,7 @@ The first superclass provides convenience methods to access the CAS,
 the tree structure as well as GUI result related functionality.
 The threaded annotator provides functionality to call long-running annotators without blocking the main thread.
 """
+
 
 class BaseAnnotator(py_trees.behaviour.Behaviour):
     class Descriptor:
@@ -33,28 +36,29 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
             self.parameters = self.Parameters()
             self.capabilities = self.Capabilities()
 
-
     def __init__(self, name="Annotator", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
         super(BaseAnnotator, self).__init__(name)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
-        # self.logger.debug("%s" % (get_line_context(self)))
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
+        # self.rk_logger.debug("%s" % (get_line_context(self)))
         self.descriptor = descriptor
 
     def setup(self, timeout):
         """
         Delayed initialisation. For example ROS pub/sub, drivers,
         """
-        self.logger.debug("%s.setup()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
     def initialise(self):
         """
         Called when first tick is received and anytime status is not running after.
         """
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
     def update(self):
         """
@@ -67,10 +71,10 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
     def key_callback(self, key):
-        self.logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
+        self.rk_logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
 
     def get_cas(self) -> Optional[robokudo.cas.CAS]:
         """
@@ -105,7 +109,7 @@ class ThreadedAnnotator(BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super(ThreadedAnnotator, self).__init__(name, descriptor)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.compute_thread = None
         self.compute_thread_started = None
         self.success_queue = None
@@ -115,7 +119,7 @@ class ThreadedAnnotator(BaseAnnotator):
         """
         Called when first tick is received and anytime status is not running after.
         """
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
         self.success_queue = Queue()
         self.feedback_message_queue = Queue()
         self.compute_thread = threading.Thread(target=self.compute,
@@ -127,7 +131,7 @@ class ThreadedAnnotator(BaseAnnotator):
         """
         Called every time the behavior is ticked.
         """
-        self.logger.debug("%s.update()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.update()" % self.__class__.__name__)
         if self.compute_thread.is_alive():
             return py_trees.common.Status.RUNNING
         elif not self.compute_thread_started:
@@ -172,13 +176,13 @@ class ThreadedAnnotator(BaseAnnotator):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
-        self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
+        self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
         time.sleep(0.5)  # in s
-        self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
+        self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
     def terminate(self, new_status):
         """
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))

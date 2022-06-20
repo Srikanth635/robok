@@ -1,6 +1,9 @@
+import logging
+
 import numpy as np
 import py_trees
 import robokudo.annotators.outputs
+import robokudo.defs
 
 class AnnotatorOutputStruct:
     """
@@ -60,9 +63,10 @@ class ClearAnnotatorOutputs(py_trees.Behaviour):
     """
     def __init__(self,name='ClearAnnotatorOutputs'):
         super(ClearAnnotatorOutputs, self).__init__("ClearAnnotatorOutputs")
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
 
     def update(self):
-        self.logger.debug("%s.update()" % (self.__class__.__name__))
+        self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
         assert (isinstance(annotator_output_pipeline_map_buffer,
