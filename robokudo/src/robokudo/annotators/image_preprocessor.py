@@ -33,7 +33,7 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super(ImagePreprocessorAnnotator, self).__init__(name, descriptor)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
         self.depth = None
 
@@ -55,7 +55,7 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.get_annotator_output_struct().set_image(self.color)
 
         if not self.color2depth_ratio:
-            self.logger.error("No color to depth ratio set by your camera driver! Can't preprocess.")
+            self.rk_logger.error("No color to depth ratio set by your camera driver! Can't preprocess.")
             self.feedback_message = f'Missing color to depth ratio'
             return py_trees.Status.FAILURE
 

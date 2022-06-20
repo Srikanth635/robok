@@ -1,4 +1,5 @@
 import copy
+import logging
 from timeit import default_timer
 
 import cv2
@@ -37,11 +38,16 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super(PointcloudCropAnnotator, self).__init__(name, descriptor)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
 
     def update(self):
         start_timer = default_timer()
+
+        self.rk_logger.error("POINTCLOUD CROP ERROR")
+        self.rk_logger.warning("POINTCLOUD CROP WARNING")
+        self.rk_logger.info("POINTCLOUD CROP INFO")
+        self.rk_logger.debug("POINTCLOUD CROP DEBUG")
 
         cloud = self.get_cas().get(CASViews.CLOUD)
         # cloud_organized = self.get_cas().get(CASViews.CLOUD_ORGANIZED)

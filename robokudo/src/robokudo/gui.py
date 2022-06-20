@@ -16,11 +16,11 @@ class SetPipelineRedraw(py_trees.behaviour.Behaviour):
         super(SetPipelineRedraw, self).__init__(name)
 
     def update(self):
-        self.logger.debug("%s.update()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.update()" % self.__class__.__name__)
 
         pipeline = self.parent
         if not isinstance(pipeline, robokudo.pipeline.Pipeline):
-            self.logger.warning(
+            self.rk_logger.warning(
                 "You've put a PipelineGUI behavior in your tree but your parent is not a Pipeline. Exiting...")
             return
 

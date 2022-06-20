@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import argparse
+import logging
 import re
 import sys
 from pathlib import Path
@@ -19,18 +20,39 @@ import robokudo.annotators.outputs
 import robokudo.annotators.core
 import robokudo.annotators.query
 import robokudo.io.collection_reader
+import robokudo.defs
 from timeit import default_timer as timer
 
 import rospkg
 
 import rospy
 
-PACKAGE_NAME = "robokudo"
 
 
 ##############################################################################
 # Main
 ##############################################################################
+
+def fix_logging(level: int = logging.WARNING):
+    """
+    Fix logging since rospy disables standard python logging.
+
+    discussion: https://github.com/ros/ros_comm/issues/1384
+    might get fixed soon: https://github.com/ros/ros_comm/pull/2243
+    alternatively, you can redirect pythons logging to rospy with: logger = logging.getLogger(f'rosout.{__name__}')
+
+    Parameters
+    ----------
+    level : int, optional
+        logging level from standard python logging
+    """
+    console = logging.StreamHandler()
+    formatter = logging.Formatter(
+        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)s:%(lineno)-20s %(funcName)-28s %(message)s')
+    console.setFormatter(formatter)
+    logging.getLogger().addHandler(console)
+    logging.getLogger().setLevel(level)
+
 
 def get_ros_package_path_by_name(ros_pkg_name: str) -> Path:
     """
@@ -54,7 +76,7 @@ def get_ros_package_path_by_name(ros_pkg_name: str) -> Path:
     except:
         raise Exception(f"ROS package with name '{ros_pkg_name}' does not exist")
     else:
-        print(f"found ros package path: {package_path}")
+        logger.debug(f"found ros package path: {package_path}")
         return package_path
 
 
@@ -82,16 +104,15 @@ def get_ae_path(ae_name: str, ros_pkg_name: str) -> Path:
     ae_dir_path = package_path.joinpath(ae_dir)
 
     if not ae_dir_path.exists():
-        print(f"The path for AEs does not exist in the '{ros_pkg_name}' package,"
-              f"expected path: {ae_dir_path}'")
+        logger.error(f"The path for AEs does not exist in the '{ros_pkg_name}' package, expected path: {ae_dir_path}")
         sys.exit(1)
 
     ae_path = ae_dir_path.joinpath(f"{ae_name}.py")
     if not ae_path.exists():
-        print(f"Couldn't find AE with name '{ae_name}' in '{ae_path}'")
+        logger.error(f"Couldn't find AE with name '{ae_name}' in '{ae_path}'")
         sys.exit(1)
 
-    print(f"found path to AE: {ae_path}")
+    logger.debug(f"found path to AE: {ae_path}")
     return ae_path
 
 
@@ -115,7 +136,7 @@ def load_ae(ae_name: str, ros_pkg_name: str):
         root of the AE
     """
     ae_path = get_ae_path(ae_name=ae_name, ros_pkg_name=ros_pkg_name)
-    print(f"loading AE with name '{ae_name}' from package '{ros_pkg_name}'...")
+    logger.info(f"loading AE with name '{ae_name}' from package '{ros_pkg_name}'...")
 
     from importlib.util import spec_from_loader, module_from_spec
     from importlib.machinery import SourceFileLoader
@@ -147,7 +168,7 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
     ae_root: py_trees_ros.trees.BehaviourTree
         root of the AE behavior tree
     """
-    print(f"running AE with name '{ae_name}'...")
+    logger.info(f"running AE with name '{ae_name}'...")
 
     blackboard = py_trees.blackboard.Blackboard()
     blackboard.set("CAS", None)
@@ -156,13 +177,12 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
     i = 0
     while not rospy.is_shutdown():
         try:
-            print("\n--------- Tick {0} ---------\n".format(i))
+            logger.info(f"--------- Tick {i} ---------")
             assert (isinstance(ae_root, py_trees.BehaviourTree))
             start = timer()
             ae_root.tick()
             end = timer()
-            print("Execution took %f seconds \n" % (end - start))
-            print("\n")
+            logger.info(f"Execution took {end - start} seconds\n")
             # py_trees.display.print_ascii_tree(root.root, show_status=True)
 
             if ae_root.root.children[0].status == py_trees.Status.FAILURE:
@@ -186,18 +206,20 @@ def main(ae: str, ros_pkg: str):
 
 
 if __name__ == '__main__':
-    #py_trees.logging.level = py_trees.logging.Level.DEBUG
-    rospy.init_node(PACKAGE_NAME)
-    print(f"initialized ros node with name '{PACKAGE_NAME}'")
+    # py_trees.logging.level = py_trees.logging.Level.DEBUG
+    rospy.init_node(robokudo.defs.PACKAGE_NAME)
+    fix_logging(level=logging.DEBUG)
+    logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+    logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
 
     parser = argparse.ArgumentParser(prefix_chars='_')
     parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo", help='Analysis Engine to run')
-    parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1, default=PACKAGE_NAME,
+    parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1, default=robokudo.defs.PACKAGE_NAME,
                         help='ROS package containing the Analysis Engine to run')
     args = parser.parse_args()
 
     if not re.match("^[A-Za-z0-9_-]*$", args.ae):
-        print(f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
+        logger.error(f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
         sys.exit(1)
 
     main(ae=args.ae, ros_pkg=args.ros_pkg)

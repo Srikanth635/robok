@@ -23,13 +23,13 @@ class CameraViewpointVisualizer(robokudo.annotators.core.BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super().__init__(name)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def update(self):
         try:
             cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
         except:
-            self.logger.warning("Couldn't find viewpoint in the CAS")
+            self.rk_logger.warning("Couldn't find viewpoint in the CAS")
             return py_trees.Status.FAILURE
 
         assert(isinstance(cam_to_world_transform, robokudo.types.tf.StampedTransform))

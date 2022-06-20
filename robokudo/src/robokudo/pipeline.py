@@ -1,9 +1,11 @@
+import logging
 from timeit import default_timer
 
 import py_trees
 
 from robokudo.annotators.outputs import AnnotatorOutputs
 from robokudo.cas import CAS
+import robokudo.defs
 import robokudo.annotators
 import robokudo.annotators.outputs
 import robokudo.annotators.core
@@ -18,6 +20,7 @@ class Pipeline(py_trees.composites.Sequence):
         super(Pipeline, self).__init__(name, children, *args, **kwargs)
         self.cas = None
         self.cas_start_timer = None
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
 
         self.create_new_cas()
         # self.update_gui_for_this_pipeline = False
@@ -57,9 +60,9 @@ class Pipeline(py_trees.composites.Sequence):
 
     def update(self):
         super(Pipeline, self).update()
-        self.logger.debug("%s.update()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.update()" % self.__class__.__name__)
         if self.status == py_trees.Status.FAILURE:
-            self.logger.debug("%s: Previous execution was a failure. Update GUI." % self.status)
+            self.rk_logger.debug("%s: Previous execution was a failure. Update GUI." % self.status)
             blackboard = py_trees.blackboard.Blackboard()
             annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
             annotator_output_pipeline_map_buffer.map[self.name].redraw = True
@@ -69,7 +72,7 @@ class Pipeline(py_trees.composites.Sequence):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
         if new_status == py_trees.Status.SUCCESS:
             blackboard = py_trees.blackboard.Blackboard()
@@ -78,5 +81,5 @@ class Pipeline(py_trees.composites.Sequence):
 
         if new_status == py_trees.Status.SUCCESS or new_status == py_trees.Status.FAILURE:
             self.feedback_message = f'Processing took {(default_timer() - self.cas_start_timer):.4f}s'
-            self.logger.debug(f'Pipeline Processing took in total {(default_timer() - self.cas_start_timer):.4f}s')
+            self.rk_logger.debug(f'Pipeline Processing took in total {(default_timer() - self.cas_start_timer):.4f}s')
             self.cas_start_timer = default_timer()

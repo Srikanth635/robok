@@ -27,7 +27,7 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
         Default construction. Minimal one-time init!
         """
         super(JobSchedulerBase, self).__init__(name)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
         # Save a reference to the initial job with all the possible sub-behaviours
         self.job_behaviour = None
@@ -36,14 +36,14 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
         """
         Delayed initialisation. For example ROS pub/sub, drivers,
         """
-        self.logger.debug("%s.setup()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
     def initialise(self):
         """
         Called when first tick is received and anytime status is not running after.
         """
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
         # Make sanity checks that we are in a correctly configured environment
         parent = self.parent
@@ -84,7 +84,7 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
         new_job = self.plan_new_job()
 
         if new_job is None:
-            self.logger.debug("Couldn't find solution for Job Scheduling. Aborting...")
+            self.rk_logger.debug("Couldn't find solution for Job Scheduling. Aborting...")
             self.feedback_message = "Couldn't find solution for Job Scheduling. Aborting..."
             return py_trees.common.Status.FAILURE
 
@@ -98,7 +98,7 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 
 class TogglingJobScheduler(JobSchedulerBase):
@@ -124,7 +124,7 @@ class TogglingJobScheduler(JobSchedulerBase):
         new_job = py_trees.Sequence("Job")
 
         if self.count == 0:
-            self.logger.debug("Setting the original job")
+            self.rk_logger.debug("Setting the original job")
             # parent.add_child(self.job_behaviour)  # Please note that this will not work,
             #                                         because add_child for the individual annotators
             #                                         will set the parent attribute on the child to the new job sequence
@@ -138,7 +138,7 @@ class TogglingJobScheduler(JobSchedulerBase):
 
             self.count = 1
         else:
-            self.logger.debug("Setting the new job")
+            self.rk_logger.debug("Setting the new job")
             new_job.add_child(find_children_with_name(self.job_behaviour, "CollectionReader"))
             new_job.add_child(find_children_with_name(self.job_behaviour, "ImagePreprocessor"))
             new_job.add_child(find_children_with_name(self.job_behaviour, "Slow3"))

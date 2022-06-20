@@ -30,20 +30,20 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super(CollectionReaderAnnotator, self).__init__(name, descriptor)
-        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
         self.collection_readers = []
         self.start_timer = None
 
     def setup(self, timeout):
-        self.logger.debug("%s.setup()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
     def initialise(self):
         """
         Called when first tick is received and anytime status is not running after.
         """
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
         # Clear all feedback messages when Collection Reader starts over
         assert (isinstance(self.parent, py_trees.composites.Sequence))
@@ -77,7 +77,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             all_crs_have_data = all_crs_have_data & collection_reader.camera_interface.has_new_data()
 
         if all_crs_have_data:
-            self.logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
+            self.rk_logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
             end_timer = timer()
             print("Waited for %f seconds \n" % (end_timer - self.start_timer))
             self.start_timer = None
@@ -98,4 +98,4 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))

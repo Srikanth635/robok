@@ -21,7 +21,7 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
-        self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
+        self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
 
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
         vis = copy.deepcopy(self.color)
@@ -39,7 +39,7 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
         time.sleep(self.sleep_in_s)  # in s
 
-        self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
+        self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
         feedback_message.put("SlowAnnotator was successful.")
 
 
@@ -58,7 +58,7 @@ class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
-        self.logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
+        self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
         time.sleep(0.5)  # in s
 
         if self.counter == 1:
@@ -70,7 +70,7 @@ class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             self.feedback_message_queue.put("Action successful")
             success.put(True)
 
-        self.logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
+        self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
 
 class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -83,21 +83,21 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         Default construction. Minimal one-time init!
         """
         super(FakeCollectionReaderAnnotator, self).__init__(name)
-        self.logger.debug("%s.__init__()" % (self.__class__.__name__))
+        self.rk_logger.debug("%s.__init__()" % (self.__class__.__name__))
 
         self.collection_readers = []
-        # self.logger.debug("%s" % (get_line_context(self)))
+        # self.rk_logger.debug("%s" % (get_line_context(self)))
 
     def setup(self, timeout):
         self.collection_readers.append(robokudo.io.collection_reader.CollectionReader())
-        self.logger.debug("%s.setup()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
     def initialise(self):
         """
         Called when first tick is received and anytime status is not running after.
         """
-        self.logger.debug("%s.initialise()" % (self.__class__.__name__))
+        self.rk_logger.debug("%s.initialise()" % (self.__class__.__name__))
         self.counter = 0
 
         # Clear all feedback messages when Collection Reader starts over
@@ -121,7 +121,7 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         else:
             self.feedback_message = "Waiting for incoming sensor data ..."
-        self.logger.debug(
+        self.rk_logger.debug(
             "%s.update()[%s->%s][%s]" % (self.__class__.__name__, self.status, new_status, self.feedback_message))
         return new_status
 
@@ -130,6 +130,6 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 

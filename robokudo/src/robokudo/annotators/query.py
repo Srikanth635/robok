@@ -16,7 +16,7 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.action_server = None
 
     def initialise(self):
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
         blackboard = py_trees.Blackboard()
         self.action_server = blackboard.get(BBIdentifier.QUERY_SERVER)
@@ -26,7 +26,7 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
             blackboard.set(BBIdentifier.QUERY_SERVER, self.action_server)
 
     def update(self):
-        self.logger.debug("%s.update()" % (self.__class__.__name__))
+        self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
 
         assert self.action_server is not None  # this should be initialized by now
 
@@ -46,10 +46,10 @@ class QueryReply(py_trees.Behaviour):
         super(QueryReply, self).__init__(name=name)
 
     def initialise(self):
-        self.logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
     def update(self):
-        self.logger.debug("%s.update()" % (self.__class__.__name__))
+        self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
         blackboard = py_trees.Blackboard()
         blackboard.set(BBIdentifier.QUERY_ANSWER, "Foobar")
 
