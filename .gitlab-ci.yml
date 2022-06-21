@@ -3,6 +3,7 @@ image: ros:noetic
 default:
   tags:
     - docker
+    - ci
 
 # Change pip's cache directory to be inside the project directory since we can only cache local items.
 variables:
@@ -19,22 +20,27 @@ cache:
 
 on:
   push:
-    branches: [master]
+    branches:
+    - main
+    - 'releases/**'
   pull_request:
-    branches: [master]
-
-before_script:
-  - sudo apt update && sudo apt upgrade -y
-  - sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees
-  - source /opt/ros/noetic/setup.bash
-  - mkdir -p ~/robokudo_ws/src
-  - cd ~/robokudo_ws/
-  - catkin build
-  - source ~/robokudo_ws/devel/setup.bash
-  - cd ~/robokudo_ws/src/
-  - rosdep install --from-path . --ignore-src
-  - cd ~/robokudo_ws/src/robokudo
-  - python -m pip install -r requirements.txt
+    branches:
+    - main
+    - 'releases/**'
+    
+jobs:
+  before_script:
+    - sudo apt update && sudo apt upgrade -y
+    - sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees
+    - source /opt/ros/noetic/setup.bash
+    - mkdir -p ~/robokudo_ws/src
+    - cd ~/robokudo_ws/
+    - catkin build
+    - source ~/robokudo_ws/devel/setup.bash
+    - cd ~/robokudo_ws/src/
+    - rosdep install --from-path . --ignore-src
+    - cd ~/robokudo_ws/src/robokudo
+    - python -m pip install -r requirements.txt
 
 run:
   script:
