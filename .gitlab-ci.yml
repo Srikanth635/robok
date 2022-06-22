@@ -18,6 +18,13 @@ cache:
     - .cache/pip
     - venv/
 
+#on:
+#  push:
+#    branches: [master]
+#  pull_request:
+#    branches: [master]
+# jobs keyword required
+
 before_script:
   - sudo apt update && sudo apt upgrade -y
   - sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees
@@ -31,8 +38,8 @@ before_script:
   - cd ~/robokudo_ws/src/robokudo
   - python -m pip install -r requirements.txt
   
- run:
-   script:
+run:
+  script:
     - echo "source ~/robokudo_ws/devel/setup.bash"
     - echo "source ~/rk_venv/bin/activate"
     - rosrun robokudo main.py
