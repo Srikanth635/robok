@@ -122,7 +122,7 @@ class GUIHandler(object):
         # This should ensure, that images are primarily update when the pipeline is completed.
         self.update_image_next_time = True
 
-        self.ros_image_publisher = rospy.Publisher(f"/RoboKudo/{self.pipeline.name}/output_image", sensor_msgs.msg.Image, queue_size=10)
+        self.ros_image_publisher = rospy.Publisher(f"/{robokudo.defs.NAME}/{self.pipeline.name}/output_image", sensor_msgs.msg.Image, queue_size=10)
         self.ros_image_cv_bridge = CvBridge()
 
 

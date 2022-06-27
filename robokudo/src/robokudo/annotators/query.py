@@ -7,8 +7,8 @@ import robokudo.annotators.core
 from robokudo.identifier import BBIdentifier
 import robokudo_msgs.msg
 from robokudo.cas import CASViews
+import robokudo.defs
 
-# TODO Shutdown node cleanly to terminate the program properly
 class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
     def __init__(self, name="QueryAnnotator"):
         super(QueryAnnotator, self).__init__(name)
@@ -22,7 +22,7 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.action_server = blackboard.get(BBIdentifier.QUERY_SERVER)
         if self.action_server is None:
             # TODO the name should be under the node's namespace
-            self.action_server = QueryActionServer("~/query")
+            self.action_server = QueryActionServer(f"/{robokudo.defs.NAME}/query")
             blackboard.set(BBIdentifier.QUERY_SERVER, self.action_server)
 
     def update(self):
@@ -32,7 +32,7 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         query = self.action_server.query
         if query:
-            self.feedback_message = 'Query: ' + query
+            self.feedback_message = 'Query: ' + str(query)
             self.get_cas().set(CASViews.QUERY, query)
             return py_trees.Status.SUCCESS
 
@@ -41,7 +41,8 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
         return py_trees.Status.RUNNING
 
 
-class QueryReply(py_trees.Behaviour):
+# class QueryReply(py_trees.Behaviour):
+class QueryReply(robokudo.annotators.core.BaseAnnotator):
     def __init__(self, name="QueryReply"):
         super(QueryReply, self).__init__(name=name)
 
@@ -51,7 +52,8 @@ class QueryReply(py_trees.Behaviour):
     def update(self):
         self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
         blackboard = py_trees.Blackboard()
-        blackboard.set(BBIdentifier.QUERY_ANSWER, "Foobar")
+        empty_query_result = [robokudo_msgs.msg.ObjectDesignator()]
+        blackboard.set(BBIdentifier.QUERY_ANSWER, empty_query_result)
 
         return py_trees.Status.SUCCESS
 
@@ -74,9 +76,12 @@ class QueryActionServer(object):
         self.query = None
 
     def execute_cb(self, goal):
+        # Warning: Exception happening in this callback might not crash your program and hide.
+        # When it is not executed completely, look for lines that throw.
+
         # publish info to the console for the user
-        rospy.loginfo('Received query: %s' % goal.query)
-        self.query = goal.query
+        rospy.loginfo('Received query: %s' % goal.obj)
+        self.query = goal.obj
 
         blackboard = py_trees.Blackboard()
 
@@ -90,7 +95,7 @@ class QueryActionServer(object):
 
             rate.sleep()
 
-        self._result.result = answer
+        self._result.res = answer
 
         # Reset values for action server communication
         blackboard.set(BBIdentifier.QUERY_ANSWER, None)

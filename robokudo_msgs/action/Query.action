@@ -1,8 +1,8 @@
 #goal
-string query
+ObjectDesignator obj
 ---
 #result
-string result
+ObjectDesignator[] res
 ---
 #feedback
-string feedback
+string status

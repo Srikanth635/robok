@@ -1,11 +1,16 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(robokudo_msgs)
 
-find_package(catkin REQUIRED actionlib message_generation)
+find_package(catkin REQUIRED actionlib message_generation std_msgs geometry_msgs)
+
+add_message_files(
+  FILES
+  ObjectDesignator.msg
+)
 
 add_action_files(DIRECTORY action FILES Query.action)
 
-generate_messages(DEPENDENCIES std_msgs actionlib_msgs)
+generate_messages(DEPENDENCIES std_msgs actionlib_msgs geometry_msgs)
 
 catkin_package(
   CATKIN_DEPENDS message_runtime rospy actionlib
