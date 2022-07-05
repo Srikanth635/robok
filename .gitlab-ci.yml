@@ -39,8 +39,7 @@ before_script:
   - ln -s /builds/robokudo/robokudo
   - rosdep install -y --from-path . --ignore-src
   - cd ~/robokudo_ws/src/robokudo
-  - ls -l /usr/bin/python*
-  - python -m pip install -r requirements.txt
+  - python3 -m pip install -r requirements.txt
   
 run:
   script:
