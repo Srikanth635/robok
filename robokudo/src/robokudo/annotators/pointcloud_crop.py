@@ -44,11 +44,6 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
     def update(self):
         start_timer = default_timer()
 
-        self.rk_logger.error("POINTCLOUD CROP ERROR")
-        self.rk_logger.warning("POINTCLOUD CROP WARNING")
-        self.rk_logger.info("POINTCLOUD CROP INFO")
-        self.rk_logger.debug("POINTCLOUD CROP DEBUG")
-
         cloud = self.get_cas().get(CASViews.CLOUD)
         # cloud_organized = self.get_cas().get(CASViews.CLOUD_ORGANIZED)
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
