@@ -59,6 +59,7 @@ source ~/robokudo_ws/devel/setup.bash
 pytest
 open3d
 numba
+pymongo
 ```
 - Note: The current list of dependencies is the requirements.txt file in the root folder of this repo.
 - In the same dialog, please go to numpy and install atleast version 1.22.2 (current version as of writing; we need numpy.typing). The numpy version that comes with your OS might be too old.
