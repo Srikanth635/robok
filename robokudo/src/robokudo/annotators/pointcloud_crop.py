@@ -13,14 +13,15 @@ from robokudo.cas import CASViews
 import open3d as o3d
 import numpy
 
-# from line_profiler_pycharm import profile
 from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 
 
 class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
     """
     Crop a subset of points from a pointcloud data based on min/max X,Y,Z values.
+    The crop is either done in sensor coordinates (default) or relative to the world frame.
     """
+
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):
@@ -30,6 +31,8 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.max_x = 2.0
                 self.max_y = 2.0
                 self.max_z = 3.0
+                self.relative_to_world = False  # Decide if the Crop should be done in the sensor/camera coordinates
+                # or if the PC should be transformed with CASViews.VIEWPOINT_CAM_TO_WORLD first
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -50,8 +53,30 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
         color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
 
+        #
+        # Lookup camera information if the crop should be done relative to the world frame
+        #
+
+        t = None  # camera transform
+        if self.descriptor.parameters.relative_to_world:
+            try:
+                cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
+            except:
+                self.rk_logger.warning("Couldn't find viewpoint in the CAS and relative_to_world is true. Fail.")
+                return py_trees.Status.FAILURE
+
+            assert (isinstance(cam_to_world_transform, robokudo.types.tf.StampedTransform))
+            t = robokudo.utils.transform.get_transform_matrix_from_q(cam_to_world_transform.rotation,
+                                                                     cam_to_world_transform.translation)
+            transformed_cloud = cloud.transform(t)
+
+            cloud = transformed_cloud
+
+        #
+        # Crop the point cloud
+        #
         assert (isinstance(cloud, o3d.geometry.PointCloud))
-        # assert(isinstance(cloud_organized, o3d.geometry.PointCloud))
+
         abb = o3d.geometry.AxisAlignedBoundingBox(
             [self.descriptor.parameters.min_x,
              self.descriptor.parameters.min_y,
@@ -60,15 +85,23 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
              self.descriptor.parameters.max_y,
              self.descriptor.parameters.max_z, ]
         )
+
         cropped_cloud = cloud.crop(abb)
-        # cropped_cloud_organized = cloud_organized.crop(abb)
+
+        # Transform cloud back to camera coordinates if it has been transformed to world before
+        if self.descriptor.parameters.relative_to_world:
+            t = numpy.linalg.inv(t)
+            cropped_cloud_transformed = cropped_cloud.transform(t)
+            cropped_cloud = cropped_cloud_transformed
+
         assert (isinstance(cropped_cloud, o3d.geometry.PointCloud))
 
         self.get_cas().set_ref(CASViews.CLOUD, cropped_cloud)
         self.get_annotator_output_struct().set_geometries(cropped_cloud)
 
         mask_scale = 1.0 / color2depth_ratio[0]
-        mask = get_mask_from_pointcloud(cropped_cloud, self.color, pc_cam_intrinsics, mask_scale_factor=mask_scale, crop_to_ref=True)
+        mask = get_mask_from_pointcloud(cropped_cloud, self.color, pc_cam_intrinsics, mask_scale_factor=mask_scale,
+                                        crop_to_ref=True)
         combined_mask_color = cv2.addWeighted(self.color, 0.5, mask, 0.5, 0)
         self.get_annotator_output_struct().set_image(combined_mask_color)
 
