@@ -14,7 +14,7 @@ import open3d as o3d
 import numpy
 
 from robokudo.utils.o3d_helper import get_mask_from_pointcloud
-
+import robokudo.utils.annotator_helper
 
 class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
     """
@@ -57,20 +57,13 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         # Lookup camera information if the crop should be done relative to the world frame
         #
 
-        t = None  # camera transform
         if self.descriptor.parameters.relative_to_world:
             try:
-                cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
-            except:
-                self.rk_logger.warning("Couldn't find viewpoint in the CAS and relative_to_world is true. Fail.")
+                cloud = robokudo.utils.annotator_helper.transform_cloud_from_cam_to_world(self.get_cas(), cloud)
+            except Exception as e:
+                self.rk_logger.warning(f"Couldn't find camera viewpoint in the CAS and relative_to_world is true. "
+                                       f"Fail. Error: {e}")
                 return py_trees.Status.FAILURE
-
-            assert (isinstance(cam_to_world_transform, robokudo.types.tf.StampedTransform))
-            t = robokudo.utils.transform.get_transform_matrix_from_q(cam_to_world_transform.rotation,
-                                                                     cam_to_world_transform.translation)
-            transformed_cloud = cloud.transform(t)
-
-            cloud = transformed_cloud
 
         #
         # Crop the point cloud
@@ -90,8 +83,8 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         # Transform cloud back to camera coordinates if it has been transformed to world before
         if self.descriptor.parameters.relative_to_world:
-            t = numpy.linalg.inv(t)
-            cropped_cloud_transformed = cropped_cloud.transform(t)
+            cropped_cloud_transformed = robokudo.utils.annotator_helper.transform_cloud_from_world_to_cam(
+                self.get_cas(), cropped_cloud)
             cropped_cloud = cropped_cloud_transformed
 
         assert (isinstance(cropped_cloud, o3d.geometry.PointCloud))
