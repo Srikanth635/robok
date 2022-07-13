@@ -44,8 +44,8 @@ before_script:
   
 run:
   script:
-    - echo "source ~/robokudo_ws/devel/setup.bash"
-    - echo "source ~/rk_venv/bin/activate"
+    - source ~/robokudo_ws/devel/setup.bash
+#    - echo "source ~/rk_venv/bin/activate"
     - rosrun robokudo main.py
     - roscd robokudo/test
     - python -m pytest
