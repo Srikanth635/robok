@@ -26,6 +26,7 @@ cache:
 # jobs keyword required
 
 before_script:
+  - python -v
   - pwd
   - find .
   - sudo apt update && sudo apt upgrade -y
