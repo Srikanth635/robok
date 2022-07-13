@@ -40,7 +40,7 @@ before_script:
   - rosdep install -y --from-path . --ignore-src
   - cd ~/robokudo_ws/src/robokudo
   - python3 -m pip install --upgrade pip -r requirements.txt
-  - sudo pip3 install open3d==0.15.2
+  - sudo pip install open3d
   
 run:
   script:
