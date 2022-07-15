@@ -49,7 +49,7 @@ source ~/robokudo_ws/devel/setup.bash
 
 - The next step follow basically this tutorial from giskard: http://giskard.de/wiki:tutorials:pycharm
 - Don't creata new project, but rather 'Open' the complete RoboKudo Workspace. i.e. /home/YOURUSERNAME/robokudo_ws/
-- Go to Settings → Project: <folder you selected earlier> → Project interpreter
+- Go to File → Settings → Project: <folder you selected earlier> → Project interpreter
 - Click on the little cog icon next to the Python Interpret and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X). Activate 'Inherit global site-packages'.
 - Close the settings and go to 'Python Console' in the lower part of the Pycharm GUI. `import rospy` Should work there now. 
 - In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Source . Check out the giskard tutorial above to see a screenshot of that.
