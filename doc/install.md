@@ -54,15 +54,14 @@ source ~/robokudo_ws/devel/setup.bash
 - Close the settings and go to 'Python Console' in the lower part of the Pycharm GUI. `import rospy` Should work there now. 
 - In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Source . Check out the giskard tutorial above to see a screenshot of that.
 - Mark the 'src' directory of robokudo also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo/src
-- Install/update the pip dependencies for your virtual environment. In PyCharm, go to Settings → Project: <folder you selected earlier> → Project interpreter, and install the following packages:
+- Install/update the pip dependencies for your virtual environment. In PyCharm, go to File → Settings → Project: <folder you selected earlier> → Project interpreter, and install the following packages:
 ```
 pytest
 open3d
-numba
+numba # atleast version 1.22.2 must be installed for numpy.typing
 pymongo
 ```
 - Note: The current list of dependencies is the requirements.txt file in the root folder of this repo.
-- In the same dialog, please go to numpy and install atleast version 1.22.2 (current version as of writing; we need numpy.typing). The numpy version that comes with your OS might be too old.
 
 
 Get data for development
