@@ -14,7 +14,7 @@ import open3d as o3d
 
 
 class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Calculate the 3D Position for every Object Hypothesis (cluster) that has 3d points"""
+    """Calculate the 3D Pose based on simple PCA for every Object Hypothesis (cluster) that has 3d points"""
 
     def __init__(self, name="ClusterPosePCAAnnotator"):
         """
