@@ -59,8 +59,6 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             min_x, min_y, min_z = numpy.asarray(cluster_cloud_in_world.points).min(axis=0)
             max_x, max_y, max_z = numpy.asarray(cluster_cloud_in_world.points).max(axis=0)
 
-            cluster_cloud_in_world
-
             # Calculate 2d point set by ignoring z-axis for every row in the cluster points
             # Multiply by 1000 to create image coordinates from meters
             cluster_cloud_mat_2d = (numpy.asarray(cluster_cloud_in_world.points)[:, 0:2] * 1000).astype(numpy.int32)
@@ -77,10 +75,12 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             sinA = math.sin(rect_angle / 180.0 * math.pi)
             cosA = math.cos(rect_angle / 180.0 * math.pi)
 
+            # Rotation around z
             rotation_matrix = [[cosA, -sinA, 0],
                                [sinA, cosA, 0],
                                [0, 0, 1]]
 
+            # rotation_matrix = numpy.eye(3)
             # We've now got the cluster translation and rotation in world coordinates.
             # Transform back to sensor coordinates
 
@@ -93,9 +93,7 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
                                                                             cam_to_world_stamped_transform.translation)
             cam_to_world_transform_inv = numpy.linalg.inv(cam_to_world_transform)
 
-            # TODO transform to cam coordinates
-            cluster_transform_in_cam = cluster_transform_in_world
-
+            cluster_transform_in_cam = numpy.matmul(cam_to_world_transform_inv, cluster_transform_in_world)
 
 
             cluster_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
@@ -106,6 +104,11 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             # object_hypothesis.annotations.append(position)
 
             poses_to_visualize.append(cluster_frame)
+
+            #centroid_sphere = o3d.geometry.TriangleMesh.create_sphere(radius=0.04)  # in meters
+            #centroid_sphere.paint_uniform_color([255, 0, 0])
+            #centroid_sphere.translate(cluster_transform_in_cam[:3,3]) # get translation vector
+            #poses_to_visualize.append(centroid_sphere)
 
         # Visualization
         vis_geometries = [
