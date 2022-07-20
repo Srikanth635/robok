@@ -70,17 +70,18 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
                 new_rect_size = (rect_size[1], rect_size[0])
                 rect_size = new_rect_size
 
+            bb_size = numpy.asarray(rect_size) / 1000.0
+
             translation = (max_x + min_x) / 2, (max_y + min_y) / 2, (max_z + min_z) / 2
 
             sinA = math.sin(rect_angle / 180.0 * math.pi)
             cosA = math.cos(rect_angle / 180.0 * math.pi)
 
-            # Rotation around z
+            # Rotation around z (up-axis in world coordinates)
             rotation_matrix = [[cosA, -sinA, 0],
                                [sinA, cosA, 0],
                                [0, 0, 1]]
 
-            # rotation_matrix = numpy.eye(3)
             # We've now got the cluster translation and rotation in world coordinates.
             # Transform back to sensor coordinates
 
@@ -89,12 +90,12 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             cam_to_world_stamped_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
             assert (isinstance(cam_to_world_stamped_transform, robokudo.types.tf.StampedTransform))
 
-            cam_to_world_transform = robokudo.utils.transform.get_transform_matrix_from_q(cam_to_world_stamped_transform.rotation,
-                                                                            cam_to_world_stamped_transform.translation)
+            cam_to_world_transform = robokudo.utils.transform.get_transform_matrix_from_q(
+                cam_to_world_stamped_transform.rotation,
+                cam_to_world_stamped_transform.translation)
             cam_to_world_transform_inv = numpy.linalg.inv(cam_to_world_transform)
 
             cluster_transform_in_cam = numpy.matmul(cam_to_world_transform_inv, cluster_transform_in_world)
-
 
             cluster_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
             cluster_frame.transform(cluster_transform_in_cam)
@@ -105,10 +106,10 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
 
             poses_to_visualize.append(cluster_frame)
 
-            #centroid_sphere = o3d.geometry.TriangleMesh.create_sphere(radius=0.04)  # in meters
-            #centroid_sphere.paint_uniform_color([255, 0, 0])
-            #centroid_sphere.translate(cluster_transform_in_cam[:3,3]) # get translation vector
-            #poses_to_visualize.append(centroid_sphere)
+            cluster_obb = o3d.geometry.OrientedBoundingBox(center=cluster_transform_in_cam[:3, 3],
+                                                           R=cluster_transform_in_cam[:3, :3],
+                                                           extent=numpy.array([bb_size[0], bb_size[1], max_z - min_z]))
+            poses_to_visualize.append(cluster_obb)
 
         # Visualization
         vis_geometries = [
