@@ -15,6 +15,7 @@ def get_transform_matrix(rotation: npt.NDArray, translation: npt.NDArray) -> npt
     T[:3, 3] = translation
     return T
 
+
 def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArray) -> npt.NDArray:
     """
     rotation: quaternion (x,y,z,w) in an array
@@ -22,6 +23,30 @@ def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArra
 
     returns 4x4 transformation matrix
     """
-    T = transformations.quaternion_matrix(quaternion) # this is a 4x4 matrix without the translation part
+    T = transformations.quaternion_matrix(quaternion)  # this is a 4x4 matrix without the translation part
     T[:3, 3] = translation
     return T
+
+
+def get_quaternion_from_rotation_matrix(rotation_matrix: npt.NDArray) -> npt.NDArray:
+    """
+    rotation: 3x3 rotation matrix
+
+    returns quaternion(x,y,z,w) in an array
+    """
+
+    # the input of quaternion_from_matrix is 4x4
+    T = np.eye(4)
+    T[:3, :3] = rotation_matrix
+
+    return transformations.quaternion_from_matrix(T)
+
+
+def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
+    """
+    transform_matrix: 4x4 transformation matrix
+
+    returns quaternion(x,y,z,w) in an array
+    """
+
+    return transformations.quaternion_from_matrix(transform_matrix)
