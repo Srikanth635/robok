@@ -1,42 +1,47 @@
 #!/usr/bin/env python3
 import argparse
 import logging
+import yaml
 import re
 import sys
-from timeit import default_timer as timer
 
 import rospy
 import py_trees
 import py_trees_ros.trees
+from timeit import default_timer as timer
 
 import robokudo.defs
 from robokudo.utils.module_loader import ModuleLoader
+
 
 
 ##############################################################################
 # Main
 ##############################################################################
 
-def fix_logging(level: int = logging.WARNING):
+def configure_logging():
     """
-    Fix logging since rospy disables standard python logging.
+    Configures the python default logger.
 
+    The logging level for each logger of each module can be set in logging_levels.py.
+    If you add a new library you may add its loggers to that file.
+    All loggers are forwarded to the standard python logging module (incl. rospy).
+    This forwarding is necessary because rospy has its own logging system and disables pythons
+    default logging system.
+
+    Fix logging since rospy disables standard python logging.
     discussion: https://github.com/ros/ros_comm/issues/1384
     might get fixed soon: https://github.com/ros/ros_comm/pull/2243
-    alternatively, you can redirect pythons logging to rospy with: logger = logging.getLogger(f'rosout.{__name__}')
-
-    Parameters
-    ----------
-    level : int, optional
-        logging level from standard python logging
     """
     console = logging.StreamHandler()
     formatter = logging.Formatter(
         '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)s:%(lineno)-20s %(funcName)-28s %(message)s')
     console.setFormatter(formatter)
     logging.getLogger().addHandler(console)
-    logging.getLogger().setLevel(level)
-
+    with open('logging_levels.yaml', 'r') as yaml_file:
+        logging_config = yaml.safe_load(yaml_file)
+        for logger_name, level in logging_config.items():
+            logging.getLogger(logger_name).setLevel(level)
 
 def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
     """
@@ -88,20 +93,22 @@ def main(ae: str, ros_pkg: str):
 
 
 if __name__ == '__main__':
-    # py_trees.logging.level = py_trees.logging.Level.DEBUG
     rospy.init_node(robokudo.defs.PACKAGE_NAME)
-    fix_logging(level=logging.DEBUG)
+    configure_logging()
     logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
     logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
 
     parser = argparse.ArgumentParser(prefix_chars='_')
-    parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo", help='Analysis Engine to run')
-    parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1, default=robokudo.defs.PACKAGE_NAME,
+    parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo",
+                        help='Analysis Engine to run')
+    parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1,
+                        default=robokudo.defs.PACKAGE_NAME,
                         help='ROS package containing the Analysis Engine to run')
     args = parser.parse_args()
 
     if not re.match("^[A-Za-z0-9_-]*$", args.ae):
-        logger.error(f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
+        logger.error(
+            f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
         sys.exit(1)
 
     main(ae=args.ae, ros_pkg=args.ros_pkg)

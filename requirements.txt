@@ -9,3 +9,4 @@ python-gnupg~=0.4.8
 matplotlib~=3.5.1
 pymongo
 numba
+pyyaml
