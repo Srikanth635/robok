@@ -1,0 +1,91 @@
+# Logging configuration.
+
+# This is a config file to set the logging level of all loggers
+
+# NOTICE: if you add new libraries to robokudo, you may update this config to include their loggers
+#         you can get a list of the names of all available loggers using: logging.root.manager.loggerDict.keys()
+
+# Python logging levels:
+# NOTSET=0
+# DEBUG=10
+# INFO=20
+# WARN=30
+# ERROR=40
+# CRITICAL=50
+
+
+# rospy
+rospy: 20
+rospy.core: 20
+rospy.internal: 20
+rospy.service: 20
+rospy.tcpros: 20
+rospy.impl.masterslave: 20
+rospy.impl: 20
+rospy.impl.statistics: 20
+rospy.topics: 20
+rospy.client: 20
+rospy.registration: 20
+rospy.init: 20
+rospy.rosout: 20
+rospy.simtime: 20
+
+# ROS
+rosout: 20
+rosdistro: 20
+rosgraph: 20
+rosgraph.network: 20
+
+# pkg_resources
+pkg_resources: 20
+pkg_resources.extern: 20
+pkg_resources.extern.packaging: 20
+pkg_resources.extern.packaging.tags: 20
+
+# setuptools
+setuptools: 20
+setuptools.extern: 20
+setuptools.extern.packaging: 20
+setuptools.extern.packaging.tags: 20
+setuptools.config: 20
+setuptools.config.pyprojecttoml: 20
+setuptools.config._apply_pyprojecttoml: 20
+
+# concurrent
+concurrent: 20
+concurrent.futures: 20
+
+# PIL
+PIL: 20
+PIL.Image: 20
+
+# tqdm
+tqdm: 20
+tqdm.cli: 20
+
+# open3d
+open3d: 20
+open3d._ml3d: 20
+open3d._ml3d.datasets: 20
+open3d._ml3d.datasets.base_dataset: 20
+open3d._ml3d.datasets.semantickitti: 20
+open3d._ml3d.datasets.s3dis: 20
+open3d._ml3d.datasets.parislille3d: 20
+open3d._ml3d.datasets.toronto3d: 20
+open3d._ml3d.datasets.customdataset: 20
+open3d._ml3d.datasets.semantic3d: 20
+open3d._ml3d.datasets.inference_dummy: 20
+open3d._ml3d.datasets.kitti: 20
+open3d._ml3d.datasets.nuscenes: 20
+open3d._ml3d.datasets.waymo: 20
+open3d._ml3d.datasets.lyft: 20
+open3d._ml3d.datasets.shapenet: 20
+open3d._ml3d.datasets.argoverse: 20
+open3d._ml3d.datasets.scannet: 20
+open3d._ml3d.datasets.sunrgbd: 20
+open3d._ml3d.datasets.matterport_objects: 20
+
+# other libraries
+gnupg: 20
+sklearn: 20
+xmlrpc: 20

@@ -79,7 +79,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         if all_crs_have_data:
             self.rk_logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
             end_timer = timer()
-            print("Waited for %f seconds \n" % (end_timer - self.start_timer))
+            self.rk_logger.debug("Waited for %f seconds \n" % (end_timer - self.start_timer))
             self.start_timer = None
             pipeline = self.get_parent_pipeline()
             pipeline.create_new_cas()
