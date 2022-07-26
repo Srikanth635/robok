@@ -1,11 +1,9 @@
+from dataclasses import dataclass
+
 import py_trees
 from timeit import default_timer as timer
 
-import robokudo.annotators
-import robokudo.annotators.core
-import robokudo.annotators.outputs
 import robokudo.io
-import robokudo.io.collection_reader
 
 
 class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -18,21 +16,23 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
-        class Parameters:
-            def __init__(self):
-                import robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform
-                self.camera_config = robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform.CameraConfig()
 
-        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+        def __init__(self, camera_config, camera_interface):
+            class Parameters:
+                def __init__(self):
+                    self.camera_config = camera_config
+                    self.camera_interface = camera_interface
 
-    def __init__(self, name="CollectionReader", descriptor=Descriptor()):
+            self.parameters = Parameters()
+
+    def __init__(self, descriptor, name="CollectionReader"):
         """
         Default construction. Minimal one-time init!
         """
         super(CollectionReaderAnnotator, self).__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
-        self.collection_readers = []
+        self.collection_readers = [descriptor]
         self.start_timer = None
 
     def setup(self, timeout):
@@ -50,13 +50,13 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         for child in self.parent.children:
             child.feedback_message = ''
 
-        # TODO check against proper config
-        if len(self.collection_readers) == 0:
-            new_collection_reader = robokudo.io.collection_reader.CollectionReader(self.descriptor.parameters.camera_config)
-            self.collection_readers.append(new_collection_reader)
-
-            for collection_reader in self.collection_readers:
-                collection_reader.init()
+    def add_collection_reader(self, descriptor: Descriptor):
+        """
+        Add a descriptor to the collection reader to read sensor data from another camera interface.
+        """
+        interface_type = descriptor.parameters.camera_interface.interface_type
+        self.collection_readers.append(descriptor)
+        self.logger.debug(f"added descriptor to collection readers with camera interface '{interface_type}'")
 
     def update(self):
         """
@@ -74,7 +74,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         all_crs_have_data = True
         for collection_reader in self.collection_readers:
-            all_crs_have_data = all_crs_have_data & collection_reader.camera_interface.has_new_data()
+            all_crs_have_data = all_crs_have_data & collection_reader.parameters.camera_interface.has_new_data()
 
         if all_crs_have_data:
             self.rk_logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
@@ -85,7 +85,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             pipeline.create_new_cas()
 
             for collection_reader in self.collection_readers:
-                collection_reader.camera_interface.set_data(self.get_cas())
+                collection_reader.parameters.camera_interface.set_data(self.get_cas())
 
             self.feedback_message = "Got sensor data..."
             return py_trees.Status.SUCCESS

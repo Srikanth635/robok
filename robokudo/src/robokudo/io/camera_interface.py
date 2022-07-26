@@ -78,7 +78,7 @@ def depth_convert_workaround(msg):
     # remove white space
     depth_fmt = depth_fmt.strip()
     compr_type = compr_type.strip()
-    if compr_type != "compressedDepth":
+    if "compressedDepth" not in compr_type:
         raise Exception("Compression type is not 'compressedDepth'."
                         "You probably subscribed to the wrong topic.")
 

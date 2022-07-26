@@ -9,6 +9,8 @@ from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 
 import robokudo.descriptors.camera_configs.config_mongodb_playback
 
+import robokudo.io.storage_reader_interface
+
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
@@ -18,8 +20,10 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         """
         Create a basic pipeline that does tabletop segmentation
         """
-        cr_storage_config = CollectionReaderAnnotator.Descriptor()
-        cr_storage_config.parameters.camera_config = robokudo.descriptors.camera_configs.config_mongodb_playback.CameraConfig()
+        cr_storage_camera_config = robokudo.descriptors.camera_configs.config_mongodb_playback.CameraConfig()
+        cr_storage_config = CollectionReaderAnnotator.Descriptor(
+            camera_config=cr_storage_camera_config,
+            camera_interface=robokudo.io.storage_reader_interface.StorageReaderInterface(cr_storage_camera_config))
 
         seq = robokudo.pipeline.Pipeline("StoragePipeline")
         seq.add_children(

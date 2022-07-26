@@ -85,11 +85,10 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         super(FakeCollectionReaderAnnotator, self).__init__(name)
         self.rk_logger.debug("%s.__init__()" % (self.__class__.__name__))
 
-        self.collection_readers = []
+        self.collection_readers = [self.descriptor]
         # self.rk_logger.debug("%s" % (get_line_context(self)))
 
     def setup(self, timeout):
-        self.collection_readers.append(robokudo.io.collection_reader.CollectionReader())
         self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
