@@ -12,16 +12,23 @@ from robokudo.annotators.testing import SlowAnnotator
 import robokudo.descriptors.camera_configs.config_kinect_robot
 import robokudo.descriptors.camera_configs.config_unreal_vision_bridge
 
+import robokudo.io.camera_interface
+import robokudo.io.storage_reader_interface
+
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
         return "simple_with_parameters"
 
     def implementation(self):
-        cr_rw_config = CollectionReaderAnnotator.Descriptor()
-        cr_rw_config.parameters.camera_config = robokudo.descriptors.camera_configs.config_kinect_robot.CameraConfig()
-        cr_bs_config = CollectionReaderAnnotator.Descriptor()
-        cr_bs_config.parameters.camera_config = robokudo.descriptors.camera_configs.config_unreal_vision_bridge.CameraConfig()
+        cr_rw_camera_config = robokudo.descriptors.camera_configs.config_kinect_robot.CameraConfig()
+        cr_rw_config = CollectionReaderAnnotator.Descriptor(
+            camera_config=cr_rw_camera_config,
+            camera_interface=robokudo.io.camera_interface.KinectCameraInterface(cr_rw_camera_config))
+        cr_bs_camera_config = robokudo.descriptors.camera_configs.config_unreal_vision_bridge.CameraConfig()
+        cr_bs_config = CollectionReaderAnnotator.Descriptor(
+            camera_config=cr_bs_camera_config,
+            camera_interface=robokudo.io.camera_interface.UnrealVisionBridgeInterface(cr_bs_camera_config))
 
         image_preprocessor_config = ImagePreprocessorAnnotator.Descriptor()
         image_preprocessor_config.parameters.depth_trunc = 3
