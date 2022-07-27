@@ -40,8 +40,8 @@ before_script:
   - ln -s /builds/robokudo/robokudo
   - rosdep install -y --from-path . --ignore-src
   - cd ~/robokudo_ws/src/robokudo
-  #python3 -m pip install --upgrade pip -r requirements.txt
-  - sudo pip install open3d numba numpy pytest pymongo matplotlib pycryptodomex termcolor opencv-python pydot python-gnupg
+  - python3 -m pip install --upgrade pip -r requirements.txt
+#  - sudo pip install open3d numba numpy pytest pymongo matplotlib pycryptodomex termcolor opencv-python pydot python-gnupg
   
 run:
   script:
