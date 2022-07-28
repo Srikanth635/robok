@@ -164,6 +164,7 @@ class KinectCameraInterface(ROSCameraInterface):
         # Construct o3d camera intrinsics from cam info in CAS
         self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
         width = self.cam_info.width
+        height = self.cam_info.height
         if self.camera_config.hi_res_mode:
             height = 960  # we assume that the kinect right now only outputs 1280x960 images with the 4:3 crop that
             # has been applied above earlier
