@@ -9,9 +9,9 @@ class CameraConfig:
     filterBlurredImages = True
 
     # camera topics
-    topic_depth = "/kinect_head/depth_registered/image_raw"
-    topic_color = "/kinect_head/rgb/image_color"
-    topic_camInfo = "/kinect_head/rgb/camera_info"
+    topic_depth = "/kinect_head/depth_registered/image_raw/compressedDepth"
+    topic_color = "/kinect_head/rgb/image_color/compressed"
+    topic_cam_info = "/kinect_head/rgb/camera_info"
     depthHints = "compressedDepth"
     colorHints = "compressed"
 

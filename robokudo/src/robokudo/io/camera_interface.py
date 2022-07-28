@@ -39,8 +39,8 @@ class ROSCameraInterface(CameraInterface):
         if self.lookup_viewpoint:
             self.transform_listener = robokudo.io.tf_listener_proxy.instance()
 
-        self.tf_from = "/head_mount_kinect_rgb_optical_frame"
-        self.tf_to = "/map"
+        self.tf_from = camera_config.tf_from
+        self.tf_to = camera_config.tf_to
 
     def lookup_transform(self):
         if self.lookup_viewpoint:
@@ -78,7 +78,8 @@ def depth_convert_workaround(msg):
     # remove white space
     depth_fmt = depth_fmt.strip()
     compr_type = compr_type.strip()
-    if "compressedDepth" not in compr_type:
+    if "compressedDepth" not in compr_type: # we use 'not in' here, because the astra camera returns
+        # 'compressedDepth.png' while other drivers might just return 'compressedDepth'
         raise Exception("Compression type is not 'compressedDepth'."
                         "You probably subscribed to the wrong topic.")
 
@@ -112,14 +113,14 @@ def depth_convert_workaround(msg):
 
 
 class KinectCameraInterface(ROSCameraInterface):
+
     def __init__(self, camera_config):
         super(KinectCameraInterface, self).__init__(camera_config)
-        # self.color_subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
-        #                                          CompressedImage, self.callback, queue_size=1)
-        self.color_subscriber = message_filters.Subscriber("/kinect_head/rgb/image_color/compressed", CompressedImage)
-        self.depth_subscriber = message_filters.Subscriber("/kinect_head/depth_registered/image_raw/compressedDepth",
-                                                           CompressedImage)
-        self.cam_info_subscriber = message_filters.Subscriber("/kinect_head/rgb/camera_info", CameraInfo)
+
+        # TODO Handle type hints like 'compressed', 'compressedDepth' and 'raw'
+        self.color_subscriber = message_filters.Subscriber(camera_config.topic_color, CompressedImage)
+        self.depth_subscriber = message_filters.Subscriber(camera_config.topic_depth, CompressedImage)
+        self.cam_info_subscriber = message_filters.Subscriber(camera_config.topic_cam_info, CameraInfo)
 
         ts = message_filters.ApproximateTimeSynchronizer(
             [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
