@@ -69,7 +69,7 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
     def __init__(self, name="GenerateQueryResult"):
         super(GenerateQueryResult, self).__init__(name=name)
 
-    #def initialise(self):
+    # def initialise(self):
     #    self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
     def update(self):
@@ -82,26 +82,25 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
             if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
                 continue
 
-            object_hypotheses_count+=1
+            object_hypotheses_count += 1
 
             object_designator = robokudo_msgs.msg.ObjectDesignator()
 
             for oh_annotation in annotation.annotations:
                 print(oh_annotation)
                 if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
+                    # TODO create PoseStamped and add it to the list
                     object_designator.pose.pose.translation = oh_annotation.translation
                     object_designator.pose.pose.rotation = oh_annotation.rotation
                     # TODO timestamp
                     # TODO proper frame
                     object_designator.pose.header.frame_id = "/xtion_rgb_optical_frame"
 
-
-
-
+            query_result.append(object_designator)
 
         blackboard.set(BBIdentifier.QUERY_ANSWER, query_result)
 
-        self.feedback_message = f"Send result for {object_hypotheses_count})}"
+        self.feedback_message = f"Send result for {object_hypotheses_count} object hypotheses"
         return py_trees.Status.SUCCESS
 
 

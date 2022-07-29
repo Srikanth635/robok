@@ -14,6 +14,7 @@ from robokudo.annotators.camera_viewpoint_visualizer import CameraViewpointVisua
 import robokudo.descriptors.camera_configs.config_tiago
 
 import robokudo.io.camera_interface
+from robokudo.annotators.query import QueryReply, GenerateQueryResult
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -33,18 +34,22 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         # pc_crop_config.parameters.
 
 
-        seq = robokudo.pipeline.Pipeline("RWPipeline")
+        seq = robokudo.pipeline.Pipeline("ContPipeline")
         seq.add_children(
             [
-                # PipelineTrigger(),
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+
+                robokudo.annotators.query.QueryAnnotator(),
+
                 CollectionReaderAnnotator(descriptor=tiago_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 PointcloudCropAnnotator(),
                 PlaneAnnotator(),
                 PointCloudClusterExtractor(),
-                ClusterPoseBBAnnotator(),
+                # ClusterPoseBBAnnotator(),
                 ClusterPosePCAAnnotator(),
-                # SlowAnnotator("SlowAnnotator",sleep_in_s=0),
+
+                GenerateQueryResult(),
+                QueryReply(),
             ])
         return seq
