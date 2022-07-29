@@ -44,6 +44,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 PlaneAnnotator(),
                 PointCloudClusterExtractor(),
                 ClusterPoseBBAnnotator(),
+                ClusterPosePCAAnnotator(),
                 # SlowAnnotator("SlowAnnotator",sleep_in_s=0),
             ])
         return seq

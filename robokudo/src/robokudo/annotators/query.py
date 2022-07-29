@@ -9,7 +9,15 @@ import robokudo_msgs.msg
 from robokudo.cas import CASViews
 import robokudo.defs
 
+
 class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """
+    This Annotator spawns an Action Server that listens for Queries from external ROS nodes.
+    It will then annotate the CAS and put the Query into CASViews.QUERY.
+
+    Look up the QueryReply Class to see how to the result is generated.
+    """
+
     def __init__(self, name="QueryAnnotator"):
         super(QueryAnnotator, self).__init__(name)
         self.query_service = None
@@ -41,7 +49,6 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
         return py_trees.Status.RUNNING
 
 
-# class QueryReply(py_trees.Behaviour):
 class QueryReply(robokudo.annotators.core.BaseAnnotator):
     def __init__(self, name="QueryReply"):
         super(QueryReply, self).__init__(name=name)
@@ -55,6 +62,46 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
         empty_query_result = [robokudo_msgs.msg.ObjectDesignator()]
         blackboard.set(BBIdentifier.QUERY_ANSWER, empty_query_result)
 
+        return py_trees.Status.SUCCESS
+
+
+class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
+    def __init__(self, name="GenerateQueryResult"):
+        super(GenerateQueryResult, self).__init__(name=name)
+
+    #def initialise(self):
+    #    self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
+
+    def update(self):
+        blackboard = py_trees.Blackboard()
+
+        annotations = self.get_cas().annotations
+        object_hypotheses_count = 0
+        query_result = []
+        for annotation in annotations:
+            if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
+                continue
+
+            object_hypotheses_count+=1
+
+            object_designator = robokudo_msgs.msg.ObjectDesignator()
+
+            for oh_annotation in annotation.annotations:
+                print(oh_annotation)
+                if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
+                    object_designator.pose.pose.translation = oh_annotation.translation
+                    object_designator.pose.pose.rotation = oh_annotation.rotation
+                    # TODO timestamp
+                    # TODO proper frame
+                    object_designator.pose.header.frame_id = "/xtion_rgb_optical_frame"
+
+
+
+
+
+        blackboard.set(BBIdentifier.QUERY_ANSWER, query_result)
+
+        self.feedback_message = f"Send result for {object_hypotheses_count})}"
         return py_trees.Status.SUCCESS
 
 
