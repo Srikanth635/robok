@@ -44,11 +44,13 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
 
             object_hypothesis = annotation
 
-            cluster_cloud = object_hypothesis.points
+            # Since we need to do some transformations on the data, we'll deepcopy them first to
+            # avoid altering the points in the CAS
+            cluster_cloud = copy.deepcopy(object_hypothesis.points)
 
             try:
                 cluster_cloud_in_world = robokudo.utils.annotator_helper.transform_cloud_from_cam_to_world(
-                    self.get_cas(), cluster_cloud)
+                    self.get_cas(), cluster_cloud, transform_inplace=True)
             except Exception as e:
                 self.rk_logger.warning(f"Couldn't find camera viewpoint in the CAS."
                                        f"Fail. Error: {e}")
@@ -79,12 +81,13 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
 
             # Rotation around z (up-axis in world coordinates)
             rotation_matrix_in_world = [[cosA, -sinA, 0],
-                               [sinA, cosA, 0],
-                               [0, 0, 1]]
+                                        [sinA, cosA, 0],
+                                        [0, 0, 1]]
 
             # We've now got the cluster translation and rotation in world coordinates.
             # Transform back to sensor coordinates
-            cluster_transform_in_world = robokudo.utils.transform.get_transform_matrix(rotation_matrix_in_world, translation_in_world)
+            cluster_transform_in_world = robokudo.utils.transform.get_transform_matrix(rotation_matrix_in_world,
+                                                                                       translation_in_world)
 
             cam_to_world_stamped_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
             assert (isinstance(cam_to_world_stamped_transform, robokudo.types.tf.StampedTransform))
@@ -106,7 +109,8 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             cluster_translation_in_cam = cluster_transform_in_cam[:3, 3]
             cluster_rotation_in_cam = cluster_transform_in_cam[:3, :3]
             pose_annotation.translation = list(cluster_translation_in_cam)
-            pose_annotation.rotation = list(robokudo.utils.transform.get_quaternion_from_rotation_matrix(cluster_rotation_in_cam))
+            pose_annotation.rotation = list(
+                robokudo.utils.transform.get_quaternion_from_rotation_matrix(cluster_rotation_in_cam))
             pose_annotation.source = type(self).__name__
             object_hypothesis.annotations.append(pose_annotation)
 
