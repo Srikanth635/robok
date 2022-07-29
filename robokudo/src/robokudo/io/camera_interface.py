@@ -44,15 +44,15 @@ class ROSCameraInterface(CameraInterface):
 
     def lookup_transform(self):
         if self.lookup_viewpoint:
-            print('CIK: Looking up viewpoint')
+            #print('CIK: Looking up viewpoint')
             try:
-                print('CIK: Before wait')
+                #print('CIK: Before wait')
                 self.transform_listener.waitForTransform(self.tf_to, self.tf_from, self.timestamp, rospy.Duration(2.0))
-                print('CIK: After wait')
+                #print('CIK: After wait')
                 self.cam_translation, self.cam_quaternion = \
                     self.transform_listener.lookupTransform(self.tf_to, self.tf_from, self.timestamp)
             except Exception as err:
-                print(f"CIK: Exception caught: {err}")
+                print(f"Camera Interface lookup_transform: Exception caught: {err}")
                 return False
 
         # TODO Migrate the 'onlyStableViewpoints' option to compare the delta between the last and current transform
