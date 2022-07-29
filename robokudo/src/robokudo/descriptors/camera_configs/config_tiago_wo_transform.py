@@ -22,7 +22,7 @@ class CameraConfig:
     # tf
     tf_from = "/xtion_rgb_optical_frame"
     tf_to = "/odom"
-    lookup_viewpoint = True
+    lookup_viewpoint = False
     only_stable_viewpoints = True
     max_viewpoint_distance = 0.01
     max_viewpoint_rotation = 1.0
