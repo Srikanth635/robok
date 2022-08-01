@@ -4,7 +4,6 @@ import logging
 import actionlib
 import py_trees
 import rospy
-import std_srvs.srv
 
 import robokudo.annotators.core
 from robokudo.identifier import BBIdentifier
@@ -53,6 +52,12 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
 
 
 class QueryReply(robokudo.annotators.core.BaseAnnotator):
+    """
+    A test class which simply generates an empty Query Answer to check
+    if the Action server can reply properly.
+    Create a single, empty Object Designator that will be send to the caller.
+    """
+
     def __init__(self, name="QueryReply"):
         super(QueryReply, self).__init__(name=name)
 
@@ -69,6 +74,13 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
 
 
 class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
+    """
+    This class reads in the annotations done by the previous Annotators
+    and generates Object Designators from them.
+    These will be placed into the Blackboard so that a running Query Action Server can pick the information
+    up and send it as a query reply.
+    """
+
     def __init__(self, name="GenerateQueryResult"):
         super(GenerateQueryResult, self).__init__(name=name)
 
@@ -113,7 +125,6 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
                     object_designator.pose.append(ps)
 
                     object_designator.poseSource.append(oh_annotation.source)
-
 
             query_result.append(object_designator)
 
