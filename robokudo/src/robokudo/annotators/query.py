@@ -87,14 +87,29 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
             object_designator = robokudo_msgs.msg.ObjectDesignator()
 
             for oh_annotation in annotation.annotations:
-                print(oh_annotation)
+                # TODO Rewrite with a generic conversion module for each of the types
                 if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
+                    import geometry_msgs
+                    ps = geometry_msgs.msg.PoseStamped()
+
                     # TODO create PoseStamped and add it to the list
-                    object_designator.pose.pose.translation = oh_annotation.translation
-                    object_designator.pose.pose.rotation = oh_annotation.rotation
+                    ps.pose.position.x = oh_annotation.translation[0]
+                    ps.pose.position.y = oh_annotation.translation[1]
+                    ps.pose.position.z = oh_annotation.translation[2]
+
+                    ps.pose.orientation.x = oh_annotation.rotation[0]
+                    ps.pose.orientation.y = oh_annotation.rotation[1]
+                    ps.pose.orientation.z = oh_annotation.rotation[2]
+                    ps.pose.orientation.w = oh_annotation.rotation[3]
+
                     # TODO timestamp
-                    # TODO proper frame
-                    object_designator.pose.header.frame_id = "/xtion_rgb_optical_frame"
+                    # TODO proper frame depending on the camera config loaded
+                    ps.header.frame_id = "/xtion_rgb_optical_frame"
+
+                    object_designator.pose.append(ps)
+
+                    object_designator.poseSource.append(oh_annotation.source)
+
 
             query_result.append(object_designator)
 
@@ -126,7 +141,7 @@ class QueryActionServer(object):
         # When it is not executed completely, look for lines that throw.
 
         # publish info to the console for the user
-        rospy.loginfo('Received query: %s' % goal.obj)
+        self.rk_logger.info(f"Received query: {goal.obj}")
         self.query = goal.obj
 
         blackboard = py_trees.Blackboard()

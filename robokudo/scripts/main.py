@@ -63,13 +63,12 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
     i = 0
     while not rospy.is_shutdown():
         try:
-            logger.info(f"--------- Tick {i} ---------")
+            # logger.info(f"--------- Tick {i} ---------")
             assert (isinstance(ae_root, py_trees.BehaviourTree))
             start = timer()
             ae_root.tick()
             end = timer()
-            logger.info(f"Execution took {end - start} seconds\n")
-            # py_trees.display.print_ascii_tree(root.root, show_status=True)
+            # logger.info(f"Execution took {end - start} seconds\n")
 
             if ae_root.root.children[0].status == py_trees.Status.FAILURE:
                 rospy.signal_shutdown("GUI exit called.")
