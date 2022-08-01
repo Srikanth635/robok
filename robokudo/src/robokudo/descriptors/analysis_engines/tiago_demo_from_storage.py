@@ -35,16 +35,17 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
             [
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
 
-                # robokudo.annotators.query.QueryAnnotator(),
+                robokudo.annotators.query.QueryAnnotator(),
 
                 CollectionReaderAnnotator(descriptor=cr_storage_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 PointcloudCropAnnotator(),
                 PlaneAnnotator(),
                 PointCloudClusterExtractor(),
+                ClusterColorAnnotator(),
                 ClusterPosePCAAnnotator(),
 
-                # GenerateQueryResult(),
+                GenerateQueryResult(),
                 # QueryReply(),
             ])
         return seq

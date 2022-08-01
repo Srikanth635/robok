@@ -1,3 +1,6 @@
+import copy
+import logging
+
 import actionlib
 import py_trees
 import rospy
@@ -74,7 +77,6 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
 
     def update(self):
         blackboard = py_trees.Blackboard()
-
         annotations = self.get_cas().annotations
         object_hypotheses_count = 0
         query_result = []
@@ -88,6 +90,9 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
 
             for oh_annotation in annotation.annotations:
                 # TODO Rewrite with a generic conversion module for each of the types
+                if isinstance(oh_annotation, robokudo.types.annotation.SemanticColor):
+                    object_designator.color.append(oh_annotation.color)
+
                 if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
                     import geometry_msgs
                     ps = geometry_msgs.msg.PoseStamped()
@@ -102,9 +107,8 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
                     ps.pose.orientation.z = oh_annotation.rotation[2]
                     ps.pose.orientation.w = oh_annotation.rotation[3]
 
-                    # TODO timestamp
-                    # TODO proper frame depending on the camera config loaded
-                    ps.header.frame_id = "/xtion_rgb_optical_frame"
+                    # We assume that the pose annotation is in CAMERA coordinates
+                    ps.header = copy.deepcopy(self.get_cas().get(CASViews.CAM_INFO).header)
 
                     object_designator.pose.append(ps)
 
@@ -141,7 +145,8 @@ class QueryActionServer(object):
         # When it is not executed completely, look for lines that throw.
 
         # publish info to the console for the user
-        self.rk_logger.info(f"Received query: {goal.obj}")
+        rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+        rk_logger.info(f"Received query: {goal.obj}")
         self.query = goal.obj
 
         blackboard = py_trees.Blackboard()
