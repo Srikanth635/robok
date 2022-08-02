@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import logging
+from pathlib import Path
 
 import rosnode
 import re
@@ -66,6 +67,14 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
 
 def main(ae: str, ros_pkg: str):
     module_loader = ModuleLoader()
+    for file in Path("../src/robokudo/action_servers").iterdir():
+        file_name = file.name
+        if file_name.endswith(".py") and file_name != "action_server_base.py":
+            server_name = file_name.removesuffix(".py")
+            action_server = module_loader.load_action_server(
+                ros_pkg_name=robokudo.defs.PACKAGE_NAME,
+                module_name=server_name)
+            logger.info(f"started action server '{action_server.node_name}'")
     ae_root = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
     run_ae(ae_name=ae, ae_root=ae_root)
 
