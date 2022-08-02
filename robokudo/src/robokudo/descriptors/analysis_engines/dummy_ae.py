@@ -11,7 +11,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         """
         Create a basic pipeline that does tabletop segmentation
         """
-        dummy_config = DummyAnnotator.Descriptor(dummy_param="dummy")
+        dummy_config = DummyAnnotator.Descriptor()
 
         seq = robokudo.pipeline.Pipeline("RWPipeline")
         seq.add_children(

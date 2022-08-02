@@ -1,11 +1,16 @@
 import logging
 import threading
 import time
-from typing import Optional
+from abc import abstractmethod
+from typing import Optional, Any
 
+import actionlib
 import cv2
 import numpy as np
 import py_trees
+import rospy
+from timeit import default_timer as timer
+
 import robokudo.pipeline
 import robokudo.cas
 import robokudo.annotators.outputs
@@ -71,7 +76,8 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug(
+            "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
     def key_callback(self, key):
         self.rk_logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
@@ -90,7 +96,8 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
 
     def get_annotator_outputs(self) -> 'robokudo.annotators.outputs.AnnotatorOutputs':
         blackboard = py_trees.blackboard.Blackboard()
-        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        annotator_output_pipeline_map_buffer = blackboard.get(
+            "annotator_output_pipeline_map_buffer")
         assert (isinstance(annotator_output_pipeline_map_buffer,
                            robokudo.annotators.outputs.AnnotatorOutputPerPipelineMap))
 
@@ -123,7 +130,8 @@ class ThreadedAnnotator(BaseAnnotator):
         self.success_queue = Queue()
         self.feedback_message_queue = Queue()
         self.compute_thread = threading.Thread(target=self.compute,
-                                               args=(self.success_queue, self.feedback_message_queue))
+                                               args=(
+                                                   self.success_queue, self.feedback_message_queue))
         self.compute_thread_started = False
         self.feedback_message = ""
 
@@ -185,4 +193,97 @@ class ThreadedAnnotator(BaseAnnotator):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug(
+            "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+
+class ActionClientAnnotator(BaseAnnotator):
+    """
+    An annotator base that can be used to work with a ros action server.
+    """
+
+    class Descriptor(BaseAnnotator.Descriptor):
+
+        def __init__(self):
+            class Parameters:
+                def __init__(self):
+                    self.server_name = None
+                    self.action = None
+                    self.wait_for_results = False
+
+            self.parameters = Parameters()
+
+    def __init__(self, descriptor: Descriptor, name="ActionClientAnnotator"):
+        super(ActionClientAnnotator, self).__init__(name=name, descriptor=descriptor)
+        self._action_client = None
+        self._start_timer = None
+        self._last_result = None
+        self._last_feedback = None
+        self._result_is_novel = False
+
+    def setup(self, timeout):
+        """
+        Setup annotator to receive data from an action server.
+        Delayed initialisation. For example ROS pub/sub, drivers, etc.
+        """
+        success = self._connect_to_action_server(timeout=timeout)
+        return success
+
+    def update(self):
+        """
+        Receive data from action server.
+        Called every time the behavior is ticked.
+        """
+        if self._start_timer is None:
+            self._start_timer = timer()
+
+        goal_msg = self._create_goal_msg()
+        self._action_client.send_goal(
+            goal_msg,
+            feedback_cb=self._feedback_callback,
+            done_cb=self._get_result_callback)
+
+        if self.descriptor.parameters.wait_for_results:
+            self._action_client.wait_for_result()
+
+        if self._result_is_novel:
+            self.feedback_message = "received novel data from action server"
+            self._result_is_novel = False
+            return py_trees.Status.SUCCESS
+        else:
+            self.feedback_message = "receiving data from action server..."
+            return py_trees.Status.RUNNING
+
+    @abstractmethod
+    def _create_goal_msg(self) -> Any:
+        """
+        Create a goal to send to the action server.
+        """
+        pass
+
+    def _feedback_callback(self, feedback_msg):
+        """
+        Receive feedback from the action server.
+        """
+        self._last_feedback = feedback_msg
+        self.rk_logger.debug(f"received feedback: {self._last_feedback}%")
+
+    def _get_result_callback(self, status, result):
+        """
+        Get result from action server.
+        """
+        self._last_result = result
+        self._result_is_novel = True
+        self.rk_logger.info(f"received result (status: {status}) of type {type(self._last_result)}")
+
+    def _connect_to_action_server(self, timeout: int = 3):
+        """
+        Connect to the action server.
+        """
+        server_name = self.descriptor.parameters.server_name
+        self._action_client = actionlib.SimpleActionClient(
+            ns=server_name,
+            ActionSpec=self.descriptor.parameters.action)
+        success = self._action_client.wait_for_server(timeout=rospy.Duration(secs=timeout))
+        self.rk_logger.info(f"connected to action server '{server_name}'")
+        return success

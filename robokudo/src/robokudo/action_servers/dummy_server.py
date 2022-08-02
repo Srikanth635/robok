@@ -12,15 +12,15 @@ class DummyServer:
     """
     A dummy server that demonstrates how to create a ros action server.
     """
-    name = "dummy_server"
-    action_name = f"{name}_action"
+    node_name = "dummy_server"
+    action_server_name = f"{node_name}_action"
     _feedback_message: DummyFeedback
     _result: DummyResult
 
     def __init__(self):
-        self.logger = logging.getLogger(self.name)
+        self.logger = logging.getLogger(self.node_name)
         self._action_server = actionlib.SimpleActionServer(
-            name=self.action_name,
+            name=self.action_server_name,
             ActionSpec=DummyAction,
             execute_cb=self._on_receive,
             auto_start=False)
