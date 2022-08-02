@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse
 import logging
+
+import rosnode
 import yaml
 import re
 import sys
@@ -12,7 +14,6 @@ from timeit import default_timer as timer
 
 import robokudo.defs
 from robokudo.utils.module_loader import ModuleLoader
-
 
 
 ##############################################################################
@@ -35,13 +36,15 @@ def configure_logging():
     """
     console = logging.StreamHandler()
     formatter = logging.Formatter(
-        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)s:%(lineno)-20s %(funcName)-28s %(message)s')
+        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)-20s in %(lineno)-8s %('
+        'funcName)-36s %(message)s')
     console.setFormatter(formatter)
     logging.getLogger().addHandler(console)
     with open('logging_levels.yaml', 'r') as yaml_file:
         logging_config = yaml.safe_load(yaml_file)
         for logger_name, level in logging_config.items():
             logging.getLogger(logger_name).setLevel(level)
+
 
 def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
     """
@@ -97,6 +100,8 @@ if __name__ == '__main__':
     configure_logging()
     logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
     logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
+    ros_nodes = rosnode.get_node_names()
+    logger.info(f"visible ros nodes: {ros_nodes}")
 
     parser = argparse.ArgumentParser(prefix_chars='_')
     parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo",
