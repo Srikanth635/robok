@@ -1,0 +1,31 @@
+# Logging configuration.
+
+# This is a config file to set the logging level of all loggers
+
+# NOTICE: if you add new libraries to robokudo, you may update this config to include their loggers
+#         you can get a list of the names of all available loggers using: logging.root.manager.loggerDict.keys()
+
+# Python logging levels:
+# NOTSET=0
+# DEBUG=10
+# INFO=20
+# WARN=30
+# ERROR=40
+# CRITICAL=50
+
+
+# rospy
+rospy: 20
+rospy.core: 20
+rospy.internal: 20
+rospy.service: 20
+rospy.tcpros: 20
+rospy.impl.masterslave: 20
+rospy.impl: 20
+rospy.impl.statistics: 20
+rospy.topics: 20
+rospy.client: 20
+rospy.registration: 20
+rospy.init: 20
+rospy.rosout: 20
+rospy.simtime: 20

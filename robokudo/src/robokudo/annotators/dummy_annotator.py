@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import robokudo.io
 from robokudo_msgs.msg import DummyAction, DummyGoal
-from robokudo.action_servers.dummy_server import DummyServer
+from robokudo.action_servers.dummy_server import ActionServer
 
 
 class DummyAnnotator(robokudo.annotators.core.ActionClientAnnotator):
@@ -19,9 +19,10 @@ class DummyAnnotator(robokudo.annotators.core.ActionClientAnnotator):
         def __init__(self):
             class Parameters:
                 def __init__(self):
-                    self.server_name = DummyServer.action_server_name
+                    self.server_name = ActionServer.action_server_name
                     self.action = DummyAction
-                    self.wait_for_results = False
+                    self.wait_for_results = True
+                    self.receive_timeout = 3
 
             self.parameters = Parameters()
 

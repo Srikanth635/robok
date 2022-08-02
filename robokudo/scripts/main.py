@@ -3,7 +3,6 @@ import argparse
 import logging
 
 import rosnode
-import yaml
 import re
 import sys
 
@@ -13,37 +12,13 @@ import py_trees_ros.trees
 from timeit import default_timer as timer
 
 import robokudo.defs
+from robokudo.utils.logging_configuration import configure_logging
 from robokudo.utils.module_loader import ModuleLoader
 
 
 ##############################################################################
 # Main
 ##############################################################################
-
-def configure_logging():
-    """
-    Configures the python default logger.
-
-    The logging level for each logger of each module can be set in logging_levels.py.
-    If you add a new library you may add its loggers to that file.
-    All loggers are forwarded to the standard python logging module (incl. rospy).
-    This forwarding is necessary because rospy has its own logging system and disables pythons
-    default logging system.
-
-    Fix logging since rospy disables standard python logging.
-    discussion: https://github.com/ros/ros_comm/issues/1384
-    might get fixed soon: https://github.com/ros/ros_comm/pull/2243
-    """
-    console = logging.StreamHandler()
-    formatter = logging.Formatter(
-        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)-20s in %(lineno)-8s %('
-        'funcName)-36s %(message)s')
-    console.setFormatter(formatter)
-    logging.getLogger().addHandler(console)
-    with open('logging_levels.yaml', 'r') as yaml_file:
-        logging_config = yaml.safe_load(yaml_file)
-        for logger_name, level in logging_config.items():
-            logging.getLogger(logger_name).setLevel(level)
 
 
 def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
@@ -97,7 +72,7 @@ def main(ae: str, ros_pkg: str):
 
 if __name__ == '__main__':
     rospy.init_node(robokudo.defs.PACKAGE_NAME)
-    configure_logging()
+    configure_logging(logging_config_file_name="logging_levels.yaml")
     logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
     logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
     ros_nodes = rosnode.get_node_names()

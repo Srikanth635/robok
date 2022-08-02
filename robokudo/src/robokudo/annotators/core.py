@@ -209,7 +209,8 @@ class ActionClientAnnotator(BaseAnnotator):
                 def __init__(self):
                     self.server_name = None
                     self.action = None
-                    self.wait_for_results = False
+                    self.wait_for_results = True
+                    self.receive_timeout = 3
 
             self.parameters = Parameters()
 
@@ -244,7 +245,10 @@ class ActionClientAnnotator(BaseAnnotator):
             done_cb=self._get_result_callback)
 
         if self.descriptor.parameters.wait_for_results:
-            self._action_client.wait_for_result()
+            timeout = self.descriptor.parameters.receive_timeout
+            received_results = self._action_client.wait_for_result(timeout=rospy.Duration(
+                secs=timeout))
+            assert received_results, f"could not receive results within {timeout} seconds"
 
         if self._result_is_novel:
             self.feedback_message = "received novel data from action server"
