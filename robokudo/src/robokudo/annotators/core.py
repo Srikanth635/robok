@@ -227,7 +227,7 @@ class ActionClientAnnotator(BaseAnnotator):
         Setup annotator to receive data from an action server.
         Delayed initialisation. For example ROS pub/sub, drivers, etc.
         """
-        success = self._connect_to_action_server(timeout=timeout)
+        success = self._connect_to_server(timeout=timeout)
         return success
 
     def update(self):
@@ -262,27 +262,41 @@ class ActionClientAnnotator(BaseAnnotator):
     def _create_goal_msg(self) -> Any:
         """
         Create a goal to send to the action server.
+        Called in every update method call.
         """
         pass
 
     def _feedback_callback(self, feedback_msg):
         """
         Receive feedback from the action server.
+        Called when feedback from the action server is received.
         """
         self._last_feedback = feedback_msg
-        self.rk_logger.debug(f"received feedback: {self._last_feedback}%")
+        self.rk_logger.debug(f"received feedback: {self._last_feedback}")
+
+    @abstractmethod
+    def _process_result(self):
+        """
+        Process the result received from the action server.
+        Called when a result was received.
+        """
+        pass
 
     def _get_result_callback(self, status, result):
         """
         Get result from action server.
+        Callback for receiving results.
         """
+        # todo: why are results appended?
         self._last_result = result
         self._result_is_novel = True
         self.rk_logger.info(f"received result (status: {status}) of type {type(self._last_result)}")
+        self._process_result()
 
-    def _connect_to_action_server(self, timeout: int = 3):
+    def _connect_to_server(self, timeout: int = 3):
         """
         Connect to the action server.
+        Called in setup method call.
         """
         server_name = self.descriptor.parameters.server_name
         self._action_client = actionlib.SimpleActionClient(

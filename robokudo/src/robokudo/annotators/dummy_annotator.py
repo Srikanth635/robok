@@ -30,5 +30,18 @@ class DummyAnnotator(robokudo.annotators.core.ActionClientAnnotator):
         super(DummyAnnotator, self).__init__(name=name, descriptor=descriptor)
 
     def _create_goal_msg(self) -> DummyGoal:
+        """
+        Create a goal to send to the action server.
+        Called in every update method call.
+        """
         goal_msg = DummyGoal(dummy_goal=5)
         return goal_msg
+
+    def _process_result(self):
+        """
+        Process the result received from the action server.
+        Called when a result was received.
+        """
+        self.rk_logger.info(f"processing result: {self._last_result}")
+        # todo: write result to CAS
+        pass
