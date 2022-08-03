@@ -11,6 +11,7 @@ import py_trees
 import rospy
 from timeit import default_timer as timer
 
+from robokudo.utils.module_loader import ModuleLoader
 import robokudo.pipeline
 import robokudo.cas
 import robokudo.annotators.outputs
@@ -208,6 +209,8 @@ class ActionClientAnnotator(BaseAnnotator):
             class Parameters:
                 def __init__(self):
                     self.server_name = None
+                    self.server_ros_pkg = None
+                    self.start_server = False
                     self.action = None
                     self.wait_for_results = True
                     self.receive_timeout = 3
@@ -228,6 +231,8 @@ class ActionClientAnnotator(BaseAnnotator):
         Setup annotator to receive data from an action server.
         Delayed initialisation. For example ROS pub/sub, drivers, etc.
         """
+        if self.descriptor.parameters.start_server:
+            self._start_server()
         success = self._connect_to_server(timeout=timeout)
         return success
 
@@ -304,5 +309,15 @@ class ActionClientAnnotator(BaseAnnotator):
             ns=server_name,
             ActionSpec=self.descriptor.parameters.action)
         success = self._action_client.wait_for_server(timeout=rospy.Duration(secs=timeout))
+        assert success, f"connection timeout for action server '{server_name}'"
         self.rk_logger.info(f"connected to action server '{server_name}'")
         return success
+
+    def _start_server(self):
+        action_server_name = self.descriptor.parameters.server_name
+        self.rk_logger.info(f"starting ros action server '{action_server_name}'...")
+        module_loader = ModuleLoader()
+        action_server = module_loader.load_action_server(
+            ros_pkg_name=self.descriptor.parameters.server_ros_pkg,
+            module_name=action_server_name)
+        self.rk_logger.info(f"started ros action server '{action_server_name}'")

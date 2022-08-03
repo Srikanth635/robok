@@ -13,6 +13,7 @@ import py_trees_ros.trees
 from timeit import default_timer as timer
 
 import robokudo.defs
+import robokudo.garden
 from robokudo.utils.logging_configuration import configure_logging
 from robokudo.utils.module_loader import ModuleLoader
 
@@ -67,6 +68,7 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
 
 def main(ae: str, ros_pkg: str):
     module_loader = ModuleLoader()
+
     for file in Path("../src/robokudo/action_servers").iterdir():
         file_name = file.name
         if file_name.endswith(".py") and file_name != "action_server_base.py":
@@ -75,7 +77,14 @@ def main(ae: str, ros_pkg: str):
                 ros_pkg_name=robokudo.defs.PACKAGE_NAME,
                 module_name=server_name)
             logger.info(f"started action server '{action_server.node_name}'")
-    ae_root = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
+
+    loaded_ae = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
+    ae_root = robokudo.garden.grow_tree(loaded_ae.implementation())
+    # mimic the setup_with_descendants available in newer versions
+    for child in ae_root.root.children:
+        for node in child.iterate():
+            node.setup(0)
+        ae_root.root.setup(0)
     run_ae(ae_name=ae, ae_root=ae_root)
 
 

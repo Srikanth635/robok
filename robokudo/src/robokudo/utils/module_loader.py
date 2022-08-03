@@ -5,8 +5,6 @@ from pathlib import Path
 
 import rospkg
 
-import robokudo.garden
-
 
 class RobokudoModuleType(Enum):
     ActionServer = Path("action_servers")
@@ -156,17 +154,8 @@ class ModuleLoader:
 
         loaded_module = self._load_module(ros_pkg_name=ros_pkg_name, module_type=module_type,
                                           module_name=module_name)
-
         loaded_ae = loaded_module.AnalysisEngine()
-        ae_root = robokudo.garden.grow_tree(loaded_ae.implementation())
-
-        # mimic the setup_with_descendants available in newer versions
-        for child in ae_root.root.children:
-            for node in child.iterate():
-                node.setup(0)
-            ae_root.root.setup(0)
-
-        return ae_root
+        return loaded_ae
 
     def load_annotator(self, ros_pkg_name: str, module_name: str):
         module_name = f"{module_name}.py"

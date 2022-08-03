@@ -11,8 +11,7 @@ class ActionServerBase:
     """
     A base class for ros action servers.
     """
-    node_name = "action_server"
-    action_server_name = f"{node_name}_action"
+    name = f"action_server"
 
     def __init__(self, action, feedback, result, auto_start: bool = True):
         """
@@ -27,11 +26,11 @@ class ActionServerBase:
         result:
             a ros action result
         """
-        self.logger = logging.getLogger(self.node_name)
+        self.logger = logging.getLogger(self.name)
         self._feedback = feedback
         self._result = result
         self._action_server = actionlib.SimpleActionServer(
-            name=self.action_server_name,
+            name=self.name,
             ActionSpec=action,
             execute_cb=self._on_receive,
             auto_start=False)
