@@ -289,7 +289,6 @@ class ActionClientAnnotator(BaseAnnotator):
         Get result from action server.
         Callback for receiving results.
         """
-        # todo: why are results appended?
         self._last_result = result
         self._result_is_novel = True
         self.rk_logger.info(f"received result (status: {status}) of type {type(self._last_result)}")

@@ -14,8 +14,8 @@ class ActionServer(ActionServerBase):
     action_server_name = f"{node_name}_action"
 
     def __init__(self):
-        super().__init__(action_type=DummyAction, feedback_type=DummyFeedback,
-                         result_type=DummyResult)
+        super().__init__(action=DummyAction, feedback=DummyFeedback,
+                         result=DummyResult)
 
     def _compute_result(self, goal) -> bool:
         success = True
@@ -25,8 +25,8 @@ class ActionServer(ActionServerBase):
                 success = False
                 break
 
-            self._feedback_message.percentage = i / goal.dummy_goal
+            self._feedback_msg.percentage = i / goal.dummy_goal
             super()._send_feedback()
 
-            self._result.dummy_results.append(f"goal {i}")
+            self._result_msg.dummy_results.append(f"goal {i}")
         return success

@@ -43,11 +43,10 @@ class DummyAnnotator(robokudo.annotators.core.ActionClientAnnotator):
         Process the result received from the action server.
         Called when a result was received.
         """
-        self.rk_logger.info(f"processing result: {result}...")
+        self.rk_logger.debug(f"processing result: {result}...")
         dummy_hypothesis = DummyHypothesis()
         dummy_hypothesis.id = "test-object"
         dummy_hypothesis.source = self.descriptor.parameters.server_name
         dummy_hypothesis.goal = goal
         dummy_hypothesis.result = result
         self.get_cas().annotations.append(dummy_hypothesis)
-        print(self.get_cas().annotations)

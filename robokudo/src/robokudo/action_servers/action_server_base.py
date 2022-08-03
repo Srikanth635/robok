@@ -14,27 +14,29 @@ class ActionServerBase:
     node_name = "action_server"
     action_server_name = f"{node_name}_action"
 
-    def __init__(self, action_type, feedback_type, result_type, auto_start: bool = True):
+    def __init__(self, action, feedback, result, auto_start: bool = True):
         """
         Initialize a ros action server.
 
         Parameter
         ---------
-        action_type:
+        action:
             a ros action
-        feedback_type:
+        feedback:
             a ros action feedback
-        result_type:
+        result:
             a ros action result
         """
         self.logger = logging.getLogger(self.node_name)
-        self._feedback_message = feedback_type()
-        self._result = result_type()
+        self._feedback = feedback
+        self._result = result
         self._action_server = actionlib.SimpleActionServer(
             name=self.action_server_name,
-            ActionSpec=action_type,
+            ActionSpec=action,
             execute_cb=self._on_receive,
             auto_start=False)
+        self._feedback_msg = None
+        self._result_msg = None
         self.logger.info("initialized")
         if auto_start:
             self.start_server()
@@ -43,6 +45,8 @@ class ActionServerBase:
         """
         Start the ros action server.
         """
+        self._feedback_msg = self._feedback()
+        self._result_msg = self._result()
         self._action_server.start()
         self.logger.info("running...")
 
@@ -57,18 +61,20 @@ class ActionServerBase:
         """
         success = self._compute_result(goal=goal)
         if success:
-            self._action_server.set_succeeded(self._result)
+            self._action_server.set_succeeded(self._result_msg)
             self.logger.info(f"successfully processed goal: {goal}")
         else:
             self.logger.warning(f"failed to process goal: {goal}")
+        self._feedback_msg = self._feedback()
+        self._result_msg = self._result()
 
     @abstractmethod
     def _compute_result(self, goal) -> bool:
         """
         Compute result and send feedback messages if desired.
 
-        During computation, regularly call self._check_for_preempt(), set self._feedback_message,
-        and call self._send_feedback(). Finally, set self._result.
+        During computation, regularly call self._check_for_preempt(), set self._feedback_msg,
+        and call self._send_feedback(). Finally, set self._result_msg.
 
         Returns
         -------
@@ -96,4 +102,4 @@ class ActionServerBase:
         """
         Send the currently set feedback to the client.
         """
-        self._action_server.publish_feedback(self._feedback_message)
+        self._action_server.publish_feedback(self._feedback_msg)
