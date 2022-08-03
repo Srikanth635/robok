@@ -218,6 +218,7 @@ class ActionClientAnnotator(BaseAnnotator):
         super(ActionClientAnnotator, self).__init__(name=name, descriptor=descriptor)
         self._action_client = None
         self._start_timer = None
+        self._last_goal = None
         self._last_result = None
         self._last_feedback = None
         self._result_is_novel = False
@@ -239,6 +240,7 @@ class ActionClientAnnotator(BaseAnnotator):
             self._start_timer = timer()
 
         goal_msg = self._create_goal_msg()
+        self._last_goal = goal_msg
         self._action_client.send_goal(
             goal_msg,
             feedback_cb=self._feedback_callback,
@@ -248,7 +250,7 @@ class ActionClientAnnotator(BaseAnnotator):
             timeout = self.descriptor.parameters.receive_timeout
             received_results = self._action_client.wait_for_result(timeout=rospy.Duration(
                 secs=timeout))
-            assert received_results, f"could not receive results within {timeout} seconds"
+            # assert received_results, f"could not receive results within {timeout} seconds"
 
         if self._result_is_novel:
             self.feedback_message = "received novel data from action server"
@@ -275,7 +277,7 @@ class ActionClientAnnotator(BaseAnnotator):
         self.rk_logger.debug(f"received feedback: {self._last_feedback}")
 
     @abstractmethod
-    def _process_result(self):
+    def _process_result(self, goal, result):
         """
         Process the result received from the action server.
         Called when a result was received.
@@ -291,7 +293,7 @@ class ActionClientAnnotator(BaseAnnotator):
         self._last_result = result
         self._result_is_novel = True
         self.rk_logger.info(f"received result (status: {status}) of type {type(self._last_result)}")
-        self._process_result()
+        self._process_result(goal=self._last_goal, result=result)
 
     def _connect_to_server(self, timeout: int = 3):
         """

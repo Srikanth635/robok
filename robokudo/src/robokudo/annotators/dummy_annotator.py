@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import robokudo.io
 from robokudo_msgs.msg import DummyAction, DummyGoal
 from robokudo.action_servers.dummy_server import ActionServer
+from robokudo.types.scene import DummyHypothesis
 
 
 class DummyAnnotator(robokudo.annotators.core.ActionClientAnnotator):
@@ -37,11 +38,16 @@ class DummyAnnotator(robokudo.annotators.core.ActionClientAnnotator):
         goal_msg = DummyGoal(dummy_goal=5)
         return goal_msg
 
-    def _process_result(self):
+    def _process_result(self, goal, result):
         """
         Process the result received from the action server.
         Called when a result was received.
         """
-        self.rk_logger.info(f"processing result: {self._last_result}")
-        # todo: write result to CAS
-        pass
+        self.rk_logger.info(f"processing result: {result}...")
+        dummy_hypothesis = DummyHypothesis()
+        dummy_hypothesis.id = "test-object"
+        dummy_hypothesis.source = self.descriptor.parameters.server_name
+        dummy_hypothesis.goal = goal
+        dummy_hypothesis.result = result
+        self.get_cas().annotations.append(dummy_hypothesis)
+        print(self.get_cas().annotations)
