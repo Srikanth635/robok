@@ -17,7 +17,7 @@ source ~/robokudo_ws/devel/setup.bash
 - Clone the RoboKudo repo to your workspace:
 ```
 cd ~/robokudo_ws/src/
-git clone git@gitlab.informatik.uni-bremen.de:robokudo/robokudo.git
+git clone --recurse-submodules git@gitlab.informatik.uni-bremen.de:robokudo/robokudo.git
 ```
 If the git clone command does not work, please make sure that you have added SSH keys to your gitlab account: https://docs.gitlab.com/ee/user/ssh.html
 
