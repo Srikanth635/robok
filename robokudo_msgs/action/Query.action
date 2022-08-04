@@ -1,8 +1,0 @@
-#goal
-ObjectDesignator obj
----
-#result
-ObjectDesignator[] res
----
-#feedback
-string status
