@@ -1,8 +1,0 @@
-#goal
-int32 dummy_goal
----
-#result
-string[] dummy_results
----
-#feedback
-float64 percentage

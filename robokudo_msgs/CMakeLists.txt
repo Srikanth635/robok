@@ -8,7 +8,7 @@ add_message_files(
   ObjectDesignator.msg
 )
 
-add_action_files(DIRECTORY action FILES Query.action Dummy.action)
+add_action_files(DIRECTORY action FILES Query.action)
 
 generate_messages(DEPENDENCIES std_msgs actionlib_msgs geometry_msgs)
 
