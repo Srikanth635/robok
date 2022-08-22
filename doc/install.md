@@ -17,9 +17,9 @@ source ~/robokudo_ws/devel/setup.bash
 - Clone the RoboKudo repo to your workspace:
 ```
 cd ~/robokudo_ws/src/
-git clone git@gitlab.informatik.uni-bremen.de:robokudo/robokudo.git
+git clone --recurse-submodules git@gitlab.informatik.uni-bremen.de:robokudo/robokudo.git
 ```
-If the git clone command does not work, plesae make sure that you have added SSH keys to your gitlab account: https://docs.gitlab.com/ee/user/ssh.html
+If the git clone command does not work, please make sure that you have added SSH keys to your gitlab account: https://docs.gitlab.com/ee/user/ssh.html
 
 - Install the dependencies of RoboKudo:
 ```
@@ -49,16 +49,17 @@ source ~/robokudo_ws/devel/setup.bash
 
 - The next step follow basically this tutorial from giskard: http://giskard.de/wiki:tutorials:pycharm
 - Don't creata new project, but rather 'Open' the complete RoboKudo Workspace. i.e. /home/YOURUSERNAME/robokudo_ws/
-- Go to File → Settings → Project: <folder you selected earlier> → Project interpreter
-- Click on the little cog icon next to the Python Interpret and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X). Activate 'Inherit global site-packages'.
+- Go to File → Settings → Project: <folder you selected earlier> → Python interpreter
+- Click on the little cog icon next to the Project Interpreter and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X). **Activate 'Inherit global site-packages'.**
 - Close the settings and go to 'Python Console' in the lower part of the Pycharm GUI. `import rospy` Should work there now. 
-- In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Source . Check out the giskard tutorial above to see a screenshot of that.
+- In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Sources Root . Check out the giskard tutorial above to see a screenshot of that.
 - Mark the 'src' directory of robokudo also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo/src
 - Install/update the pip dependencies for your virtual environment. In PyCharm, go to File → Settings → Project: <folder you selected earlier> → Project interpreter, and install the following packages:
 ```
 pytest
 open3d
-numba # atleast version 1.22.2 must be installed for numpy.typing
+numpy # atleast version 1.22.2 must be installed for numpy.typing
+numba 
 pymongo
 ```
 - Note: The current list of dependencies is the requirements.txt file in the root folder of this repo.

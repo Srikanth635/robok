@@ -39,20 +39,20 @@ class ROSCameraInterface(CameraInterface):
         if self.lookup_viewpoint:
             self.transform_listener = robokudo.io.tf_listener_proxy.instance()
 
-        self.tf_from = "/head_mount_kinect_rgb_optical_frame"
-        self.tf_to = "/map"
+        self.tf_from = camera_config.tf_from
+        self.tf_to = camera_config.tf_to
 
     def lookup_transform(self):
         if self.lookup_viewpoint:
-            print('CIK: Looking up viewpoint')
+            #print('CIK: Looking up viewpoint')
             try:
-                print('CIK: Before wait')
+                #print('CIK: Before wait')
                 self.transform_listener.waitForTransform(self.tf_to, self.tf_from, self.timestamp, rospy.Duration(2.0))
-                print('CIK: After wait')
+                #print('CIK: After wait')
                 self.cam_translation, self.cam_quaternion = \
                     self.transform_listener.lookupTransform(self.tf_to, self.tf_from, self.timestamp)
             except Exception as err:
-                print(f"CIK: Exception caught: {err}")
+                print(f"Camera Interface lookup_transform: Exception caught: {err}")
                 return False
 
         # TODO Migrate the 'onlyStableViewpoints' option to compare the delta between the last and current transform
@@ -78,7 +78,8 @@ def depth_convert_workaround(msg):
     # remove white space
     depth_fmt = depth_fmt.strip()
     compr_type = compr_type.strip()
-    if "compressedDepth" not in compr_type:
+    if "compressedDepth" not in compr_type: # we use 'not in' here, because the astra camera returns
+        # 'compressedDepth.png' while other drivers might just return 'compressedDepth'
         raise Exception("Compression type is not 'compressedDepth'."
                         "You probably subscribed to the wrong topic.")
 
@@ -112,14 +113,14 @@ def depth_convert_workaround(msg):
 
 
 class KinectCameraInterface(ROSCameraInterface):
+
     def __init__(self, camera_config):
         super(KinectCameraInterface, self).__init__(camera_config)
-        # self.color_subscriber = rospy.Subscriber("/kinect_head/rgb/image_color/compressed",
-        #                                          CompressedImage, self.callback, queue_size=1)
-        self.color_subscriber = message_filters.Subscriber("/kinect_head/rgb/image_color/compressed", CompressedImage)
-        self.depth_subscriber = message_filters.Subscriber("/kinect_head/depth_registered/image_raw/compressedDepth",
-                                                           CompressedImage)
-        self.cam_info_subscriber = message_filters.Subscriber("/kinect_head/rgb/camera_info", CameraInfo)
+
+        # TODO Handle type hints like 'compressed', 'compressedDepth' and 'raw'
+        self.color_subscriber = message_filters.Subscriber(camera_config.topic_color, CompressedImage)
+        self.depth_subscriber = message_filters.Subscriber(camera_config.topic_depth, CompressedImage)
+        self.cam_info_subscriber = message_filters.Subscriber(camera_config.topic_cam_info, CameraInfo)
 
         ts = message_filters.ApproximateTimeSynchronizer(
             [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
@@ -151,7 +152,9 @@ class KinectCameraInterface(ROSCameraInterface):
         color_arr = np.fromstring(color_data.data, np.uint8)
         self.lock.acquire()
         self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
-        self.color = self.color[0:960, 0:1280]  # make it match the 4:3 ratio of the depth image
+        if self.camera_config.hi_res_mode:
+            self.color = self.color[0:960, 0:1280]  # make it match the 4:3 ratio of the depth image
+
         self.timestamp = color_data.header.stamp
         # Conversion workaround for compressed depth images.
         self.depth = depth_convert_workaround(depth_data)
@@ -161,14 +164,17 @@ class KinectCameraInterface(ROSCameraInterface):
         # Construct o3d camera intrinsics from cam info in CAS
         self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
         width = self.cam_info.width
-        height = 960  # we assume that the kinect right now only outputs 1280x... images with the 4:3 crop
+        height = self.cam_info.height
+        if self.camera_config.hi_res_mode:
+            height = 960  # we assume that the kinect right now only outputs 1280x960 images with the 4:3 crop that
+            # has been applied above earlier
         fx = self.cam_info.K[0]
         cx = self.cam_info.K[2]
         fy = self.cam_info.K[4]
         cy = self.cam_info.K[5]
         self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
 
-        self.color2depth_ratio = (0.5, 0.5)
+        self.color2depth_ratio = self.camera_config.color2depth_ratio
         # Please note that distortion parameters are not implemented in O3D as of today.
 
         if not self.lookup_transform():

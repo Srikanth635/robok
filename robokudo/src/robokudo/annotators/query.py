@@ -1,7 +1,9 @@
+import copy
+import logging
+
 import actionlib
 import py_trees
 import rospy
-import std_srvs.srv
 
 import robokudo.annotators.core
 from robokudo.identifier import BBIdentifier
@@ -9,7 +11,15 @@ import robokudo_msgs.msg
 from robokudo.cas import CASViews
 import robokudo.defs
 
+
 class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """
+    This Annotator spawns an Action Server that listens for Queries from external ROS nodes.
+    It will then annotate the CAS and put the Query into CASViews.QUERY.
+
+    Look up the QueryReply Class to see how to the result is generated.
+    """
+
     def __init__(self, name="QueryAnnotator"):
         super(QueryAnnotator, self).__init__(name)
         self.query_service = None
@@ -41,8 +51,13 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
         return py_trees.Status.RUNNING
 
 
-# class QueryReply(py_trees.Behaviour):
 class QueryReply(robokudo.annotators.core.BaseAnnotator):
+    """
+    A test class which simply generates an empty Query Answer to check
+    if the Action server can reply properly.
+    Create a single, empty Object Designator that will be send to the caller.
+    """
+
     def __init__(self, name="QueryReply"):
         super(QueryReply, self).__init__(name=name)
 
@@ -55,6 +70,67 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
         empty_query_result = [robokudo_msgs.msg.ObjectDesignator()]
         blackboard.set(BBIdentifier.QUERY_ANSWER, empty_query_result)
 
+        return py_trees.Status.SUCCESS
+
+
+class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
+    """
+    This class reads in the annotations done by the previous Annotators
+    and generates Object Designators from them.
+    These will be placed into the Blackboard so that a running Query Action Server can pick the information
+    up and send it as a query reply.
+    """
+
+    def __init__(self, name="GenerateQueryResult"):
+        super(GenerateQueryResult, self).__init__(name=name)
+
+    # def initialise(self):
+    #    self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
+
+    def update(self):
+        blackboard = py_trees.Blackboard()
+        annotations = self.get_cas().annotations
+        object_hypotheses_count = 0
+        query_result = []
+        for annotation in annotations:
+            if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
+                continue
+
+            object_hypotheses_count += 1
+
+            object_designator = robokudo_msgs.msg.ObjectDesignator()
+
+            for oh_annotation in annotation.annotations:
+                # TODO Rewrite with a generic conversion module for each of the types
+                if isinstance(oh_annotation, robokudo.types.annotation.SemanticColor):
+                    object_designator.color.append(oh_annotation.color)
+
+                if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
+                    import geometry_msgs
+                    ps = geometry_msgs.msg.PoseStamped()
+
+                    # TODO create PoseStamped and add it to the list
+                    ps.pose.position.x = oh_annotation.translation[0]
+                    ps.pose.position.y = oh_annotation.translation[1]
+                    ps.pose.position.z = oh_annotation.translation[2]
+
+                    ps.pose.orientation.x = oh_annotation.rotation[0]
+                    ps.pose.orientation.y = oh_annotation.rotation[1]
+                    ps.pose.orientation.z = oh_annotation.rotation[2]
+                    ps.pose.orientation.w = oh_annotation.rotation[3]
+
+                    # We assume that the pose annotation is in CAMERA coordinates
+                    ps.header = copy.deepcopy(self.get_cas().get(CASViews.CAM_INFO).header)
+
+                    object_designator.pose.append(ps)
+
+                    object_designator.poseSource.append(oh_annotation.source)
+
+            query_result.append(object_designator)
+
+        blackboard.set(BBIdentifier.QUERY_ANSWER, query_result)
+
+        self.feedback_message = f"Send result for {object_hypotheses_count} object hypotheses"
         return py_trees.Status.SUCCESS
 
 
@@ -80,7 +156,8 @@ class QueryActionServer(object):
         # When it is not executed completely, look for lines that throw.
 
         # publish info to the console for the user
-        rospy.loginfo('Received query: %s' % goal.obj)
+        rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+        rk_logger.info(f"Received query: {goal.obj}")
         self.query = goal.obj
 
         blackboard = py_trees.Blackboard()

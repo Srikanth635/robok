@@ -47,9 +47,13 @@ class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
             t = robokudo.utils.transform.get_transform_matrix(eigenvectors, centroid)
             cluster_frame.transform(t)
 
-            # TODO Create Pose Annotation
-            # position = robokudo.types.annotation.PositionAnnotation()
-            # object_hypothesis.annotations.append(position)
+            # TODO Create Pose Annotation camera/world?
+            pose_annotation = robokudo.types.annotation.PoseAnnotation()
+            pose_annotation.translation = list(centroid)
+            pose_annotation.rotation = list(
+                robokudo.utils.transform.get_quaternion_from_rotation_matrix(eigenvectors))
+            pose_annotation.source = type(self).__name__
+            object_hypothesis.annotations.append(pose_annotation)
 
             poses_to_visualize.append(cluster_frame)
 
