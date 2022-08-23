@@ -15,6 +15,7 @@ class RobokudoModuleType(Enum):
     TreeComponents = Path("tree_components")
     Types = Path("types")
     Utils = Path("utils")
+    Data = Path("data")
 
 
 class ModuleLoader:
@@ -250,4 +251,9 @@ class ModuleLoader:
         loaded_module = self._load_module(ros_pkg_name=ros_pkg_name, module_type=module_type,
                                           module_name=module_name)
         # todo: write loader for annotator
+        return None
+
+    def load_files(self, ros_pkg_name: str, dir_name: str):
+        module_type = RobokudoModuleType.Utils
+        # todo: write loader for files from a given ros_pkg
         return None
