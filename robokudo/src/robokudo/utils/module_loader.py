@@ -2,6 +2,7 @@ import logging
 import sys
 from enum import Enum
 from pathlib import Path
+from typing import List
 
 import rospkg
 
@@ -15,6 +16,7 @@ class RobokudoModuleType(Enum):
     TreeComponents = Path("tree_components")
     Types = Path("types")
     Utils = Path("utils")
+    Data = Path("data")
 
 
 class ModuleLoader:
@@ -48,13 +50,13 @@ class ModuleLoader:
             src_path = package_path.joinpath("src").joinpath(ros_pkg_name)
             if not src_path.exists():
                 self.logger.error(
-                    f"there is no source directory in the robokudo package '{package_path}', expected: {src_path}")
+                    f"there is no source directory in the robokudo package '{package_path}', "
+                    f"expected: {src_path}")
             return src_path
 
-    def _get_module_path(self, package_src_path: Path, module_type: RobokudoModuleType,
-                         module_name: str) -> Path:
+    def _get_module_dir_path(self, package_src_path: Path, module_type: RobokudoModuleType):
         """
-        Get the path of a robokudo module given the ros package src path, the type of module and the module name.
+        Get the path of a directory in a robokudo module of a given ros package.
 
         Parameters
         ----------
@@ -62,7 +64,32 @@ class ModuleLoader:
             path to the src of a robokudo ros package
         module_type: RobokudoModuleType
             type of the robokudo module to load
-            existing types: Annotator, AnalysisEngine, CameraConfig, IO, TreeComponents, Types, Utils
+
+        Returns
+        -------
+        module_dir_path : Path
+            path object with the directory path
+        """
+        module_dir_path = package_src_path.joinpath(module_type.value)
+
+        if not module_dir_path.exists():
+            self.logger.error(
+                f"The path for module directory of type '{module_type.name}' does not exist in the "
+                f"robokudo package source directory, expected: {module_dir_path}")
+            sys.exit(1)
+        return module_dir_path
+
+    def _get_module_path(self, package_src_path: Path, module_type: RobokudoModuleType,
+                         module_name: str) -> Path:
+        """
+        Get the path of a robokudo module given the ros package src path.
+
+        Parameters
+        ----------
+        package_src_path : Path
+            path to the src of a robokudo ros package
+        module_type: RobokudoModuleType
+            type of the robokudo module to load
         module_name: str
             name of the module to load, e.g. the name of an analysis engine or annotator
 
@@ -71,19 +98,14 @@ class ModuleLoader:
         module_path : Path
             path object with the module path
         """
-        module_dir_path = package_src_path.joinpath(module_type.value)
-
-        if not module_dir_path.exists():
-            self.logger.error(
-                f"The path for module directory of type '{module_type.name}' does not exist in the robokudo package"
-                f" source directory, expected: {module_dir_path}")
-            sys.exit(1)
+        module_dir_path = self._get_module_dir_path(package_src_path=package_src_path,
+                                                    module_type=module_type)
 
         module_path = module_dir_path.joinpath(module_name)
         if not module_path.exists():
             self.logger.error(
-                f"there is no module called '{module_name}' in the robokudo module directory '{module_dir_path}', "
-                f"expected: {module_path}")
+                f"there is no module called '{module_name}' in the robokudo module directory "
+                f"'{module_dir_path}', expected: {module_path}")
             sys.exit(1)
 
         self.logger.debug(
@@ -92,15 +114,14 @@ class ModuleLoader:
 
     def _load_module(self, ros_pkg_name: str, module_type: RobokudoModuleType, module_name: str):
         """
-        Load a robokudo module given the ros package it's located in, the robokudo module type and the module name.
+        Load a robokudo module from given the ros package.
 
         Parameters
         ----------
         ros_pkg_name : str
-            name of the ros package where the AE is located
+            name of the ros package
         module_type: RobokudoModuleType
             type of the robokudo module to load
-            existing types: Annotator, AnalysisEngine, CameraConfig, IO, TreeComponents, Types, Utils
         module_name: str
             name of the module to load, e.g. the name of an analysis engine or annotator
 
@@ -114,7 +135,8 @@ class ModuleLoader:
                                             module_type=module_type,
                                             module_name=module_name)
         self.logger.info(
-            f"loading module called '{module_name}' of type '{module_type}' from package '{ros_pkg_name}'...")
+            f"loading module '{module_name}' of type '{module_type}' from package "
+            f"'{ros_pkg_name}'...")
 
         from importlib.util import spec_from_loader, module_from_spec
         from importlib.machinery import SourceFileLoader
@@ -126,12 +148,12 @@ class ModuleLoader:
         loaded_module = module_from_spec(spec)
         spec.loader.exec_module(loaded_module)
         self.logger.info(
-            f"loaded module called '{module_name}' of type '{module_type}' from package '{ros_pkg_name}'")
+            f"loaded module '{module_name}' of type '{module_type}' from package '{ros_pkg_name}'")
         return loaded_module
 
     def load_ae(self, ros_pkg_name: str, module_name: str):
         """
-        Load an Analysis Engine (AE) given the AE module name and the ros package name where the AE is located.
+        Load an Analysis Engine (AE) given the AE module name and the ros package name.
 
         The ros package has to be in located in the same workspace.
         The path to the AE within the package is meant to be:
@@ -168,7 +190,7 @@ class ModuleLoader:
 
     def load_camera_config(self, ros_pkg_name: str, module_name: str):
         """
-        Load a camera config module given the ros package name where the module is located the module name.
+        Load a camera config module given the ros package and module name.
 
         Parameters
         ----------
@@ -251,3 +273,46 @@ class ModuleLoader:
                                           module_name=module_name)
         # todo: write loader for annotator
         return None
+
+    def get_file_paths(self, ros_pkg_name: str, module_type: RobokudoModuleType,
+                       dir_name: str, file_extension: str = None) -> List[Path]:
+        """
+        Get the path of a robokudo module given the ros package src path.
+
+        Parameters
+        ----------
+        ros_pkg_name : str
+            name of the ros package where the AE is located
+        module_type: RobokudoModuleType
+            type of the robokudo module to load
+        dir_name: str
+            name of the directory where the files are located relative to the module
+        file_extension: str
+            extension of files to load, e.g. '.txt', '.png', '.yaml' etc.
+
+        Returns
+        -------
+        file_paths : List[Path]
+            list of file path objects
+        """
+        package_src_path = self._get_ros_pkg_src_path(ros_pkg_name=ros_pkg_name)
+        module_dir_path = self._get_module_dir_path(package_src_path=package_src_path,
+                                                    module_type=module_type)
+
+        dir_path = module_dir_path.joinpath(dir_name)
+        if not dir_path.exists():
+            self.logger.error(
+                f"there is no directory called '{dir_name}' in the robokudo module directory "
+                f"'{module_dir_path}', expected: {dir_path}")
+            sys.exit(1)
+        self.logger.debug(
+            f"found path to directory called '{dir_name}' of type '{module_type}': {dir_path}")
+
+        if file_extension is not None:
+            file_paths = [file for file in dir_path.glob(f'*{file_extension}')]
+        else:
+            file_paths = [file for file in dir_path.iterdir() if file.is_file()]
+
+        self.logger.debug(
+            f"found {file_extension} files in directory '{dir_path}': {file_paths}")
+        return file_paths
