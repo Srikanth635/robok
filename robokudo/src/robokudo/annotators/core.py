@@ -215,7 +215,6 @@ class ActionClientAnnotator(BaseAnnotator):
                     self.server_ros_pkg = None
                     self.start_server = False
                     self.action = None
-                    self.wait_for_results = True
                     self.receive_timeout = 3
 
             self.parameters = Parameters()
@@ -225,11 +224,11 @@ class ActionClientAnnotator(BaseAnnotator):
                                                     ros_pkg_name=self.ros_pkg_name,
                                                     descriptor=descriptor)
         self._action_client = None
-        self._start_timer = None
         self._last_goal = None
         self._last_result = None
         self._last_feedback = None
         self._result_is_novel = False
+        self._waiting_for_result = False
 
     def setup(self, timeout):
         """
@@ -243,32 +242,36 @@ class ActionClientAnnotator(BaseAnnotator):
 
     def update(self):
         """
-        Receive data from action server.
+        Receive data from action server and send new goal.
         Called every time the behavior is ticked.
         """
-        if self._start_timer is None:
-            self._start_timer = timer()
-
-        goal_msg = self._create_goal_msg()
-        self._last_goal = goal_msg
-        self._action_client.send_goal(
-            goal_msg,
-            feedback_cb=self._feedback_callback,
-            done_cb=self._get_result_callback)
-
-        if self.descriptor.parameters.wait_for_results:
-            timeout = self.descriptor.parameters.receive_timeout
-            received_results = self._action_client.wait_for_result(timeout=rospy.Duration(
-                secs=timeout))
-            # assert received_results, f"could not receive results within {timeout} seconds"
-
         if self._result_is_novel:
-            self.feedback_message = "received novel data from action server"
+            message = "received new data from action server"
             self._result_is_novel = False
+            self._waiting_for_result = False
+            self.feedback_message = message
+            self.rk_logger.info(message)
+            self.rk_logger.debug(f"received data: {type(self._last_result)}")
             return py_trees.Status.SUCCESS
         else:
-            self.feedback_message = "receiving data from action server..."
-            return py_trees.Status.RUNNING
+            if self._waiting_for_result:
+                message = "waiting for new data from action server..."
+                self.feedback_message = message
+                self.rk_logger.info(message)
+                return py_trees.Status.RUNNING
+            else:
+                message = "sent new goal, waiting for new data from action server..."
+                goal_msg = self._create_goal_msg()
+                self._action_client.send_goal(
+                    goal_msg,
+                    feedback_cb=self._feedback_callback,
+                    done_cb=self._get_result_callback)
+                self._last_goal = goal_msg
+                self._waiting_for_result = True
+                self.feedback_message = message
+                self.rk_logger.info(message)
+                self.rk_logger.debug(f"sent goal: {type(self._last_goal)}")
+                return py_trees.Status.RUNNING
 
     @abstractmethod
     def _create_goal_msg(self) -> Any:

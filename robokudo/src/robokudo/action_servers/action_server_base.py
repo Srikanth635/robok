@@ -2,6 +2,8 @@
 Base module for implementing a ros action server.
 """
 import logging
+import time
+import timeit
 from abc import abstractmethod
 
 import actionlib
@@ -47,6 +49,7 @@ class ActionServerBase:
         """
         Start the ros action server.
         """
+        self.logger.info("starting...")
         self._feedback_msg = self._feedback()
         self._result_msg = self._result()
         self._action_server.start()
@@ -61,12 +64,16 @@ class ActionServerBase:
         goal:
             goal received from a client
         """
+        self.logger.info(f"received goal: {type(goal)}")
+        start = time.time()
         success = self._compute_result(goal=goal)
         if success:
             self._action_server.set_succeeded(self._result_msg)
-            self.logger.info(f"successfully processed goal: {type(goal)}")
+            end = time.time()
+            self.logger.info(f"successfully computed result: {type(self._result_msg)}")
+            self.logger.debug(f"computation took {end - start} seconds")
         else:
-            self.logger.warning(f"failed to process goal: {type(goal)}")
+            self.logger.error(f"failed to compute result for goal: {type(goal)}")
         self._feedback_msg = self._feedback()
         self._result_msg = self._result()
 
