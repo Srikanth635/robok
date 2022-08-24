@@ -7,6 +7,7 @@ import rospkg
 
 
 class RobokudoModuleType(Enum):
+    ActionServer = Path("action_servers")
     Annotator = Path("annotators")
     AnalysisEngine = Path("descriptors").joinpath("analysis_engines")
     CameraConfig = Path("descriptors").joinpath("camera_configs")
@@ -189,6 +190,31 @@ class ModuleLoader:
                                           module_name=module_name)
         loaded_config = loaded_module.CameraConfig()
         return loaded_config
+
+    def load_action_server(self, ros_pkg_name: str, module_name: str):
+        """
+        Load an action server module given the ros package name where the module is located the
+        module name.
+
+        Parameters
+        ----------
+        ros_pkg_name : str
+            name of the ros package where the action server is located
+        module_name: str
+            name of action server module to load
+
+        Returns
+        -------
+        loaded_action_server
+            loaded action server class
+        """
+        module_name = f"{module_name}.py"
+        module_type = RobokudoModuleType.ActionServer
+
+        loaded_module = self._load_module(ros_pkg_name=ros_pkg_name, module_type=module_type,
+                                          module_name=module_name)
+        loaded_action_server = loaded_module.ActionServer()
+        return loaded_action_server
 
     def load_io(self, ros_pkg_name: str, module_name: str):
         module_name = f"{module_name}.py"
