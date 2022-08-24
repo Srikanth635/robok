@@ -42,12 +42,13 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
             self.parameters = self.Parameters()
             self.capabilities = self.Capabilities()
 
-    def __init__(self, name="Annotator", descriptor=Descriptor()):
+    def __init__(self, name="Annotator", ros_pkg_name: str = robokudo.defs.PACKAGE_NAME,
+                 descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
         super(BaseAnnotator, self).__init__(name)
-        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+        self.rk_logger = logging.getLogger(ros_pkg_name)
 
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         # self.rk_logger.debug("%s" % (get_line_context(self)))
@@ -202,6 +203,8 @@ class ActionClientAnnotator(BaseAnnotator):
     """
     An annotator base that can be used to work with a ros action server.
     """
+    ros_pkg_name = robokudo.defs.PACKAGE_NAME
+    name = "action_client_annotator"
 
     class Descriptor(BaseAnnotator.Descriptor):
 
@@ -217,8 +220,10 @@ class ActionClientAnnotator(BaseAnnotator):
 
             self.parameters = Parameters()
 
-    def __init__(self, descriptor: Descriptor, name="ActionClientAnnotator"):
-        super(ActionClientAnnotator, self).__init__(name=name, descriptor=descriptor)
+    def __init__(self, descriptor: Descriptor):
+        super(ActionClientAnnotator, self).__init__(name=self.name,
+                                                    ros_pkg_name=self.ros_pkg_name,
+                                                    descriptor=descriptor)
         self._action_client = None
         self._start_timer = None
         self._last_goal = None

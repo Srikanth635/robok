@@ -6,12 +6,15 @@ from abc import abstractmethod
 
 import actionlib
 
+from robokudo import defs
+
 
 class ActionServerBase:
     """
     A base class for ros action servers.
     """
-    name = f"action_server"
+    ros_pkg_name = defs.PACKAGE_NAME
+    name = "action_server"
 
     def __init__(self, action, feedback, result, auto_start: bool = True):
         """
@@ -26,7 +29,7 @@ class ActionServerBase:
         result:
             a ros action result
         """
-        self.logger = logging.getLogger(self.name)
+        self.logger = logging.getLogger(self.ros_pkg_name)
         self._feedback = feedback
         self._result = result
         self._action_server = actionlib.SimpleActionServer(
@@ -61,9 +64,9 @@ class ActionServerBase:
         success = self._compute_result(goal=goal)
         if success:
             self._action_server.set_succeeded(self._result_msg)
-            self.logger.info(f"successfully processed goal: {goal}")
+            self.logger.info(f"successfully processed goal: {type(goal)}")
         else:
-            self.logger.warning(f"failed to process goal: {goal}")
+            self.logger.warning(f"failed to process goal: {type(goal)}")
         self._feedback_msg = self._feedback()
         self._result_msg = self._result()
 
