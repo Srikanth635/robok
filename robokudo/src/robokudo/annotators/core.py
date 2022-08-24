@@ -42,8 +42,8 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
             self.parameters = self.Parameters()
             self.capabilities = self.Capabilities()
 
-    def __init__(self, name="Annotator", ros_pkg_name: str = robokudo.defs.PACKAGE_NAME,
-                 descriptor=Descriptor()):
+    def __init__(self, name="Annotator", descriptor=Descriptor(),
+                 ros_pkg_name: str = robokudo.defs.PACKAGE_NAME):
         """
         Default construction. Minimal one-time init!
         """
