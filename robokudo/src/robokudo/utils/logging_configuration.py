@@ -1,4 +1,5 @@
 import logging
+import sys
 
 import yaml
 
@@ -22,10 +23,10 @@ def configure_logging(logging_config_file_name: str):
     logging_config_file_name: str
         name of a yaml file with a logging level set for each logger
     """
-    console = logging.StreamHandler()
+    console = logging.StreamHandler(stream=sys.stdout)
     formatter = logging.Formatter(
-        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)-28s in %(lineno)-8s %('
-        'funcName)-36s %(message)s')
+        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)-36s in %(lineno)-8s %('
+        'funcName)-42s %(message)s')
     console.setFormatter(formatter)
     logging.getLogger().addHandler(console)
     with open(logging_config_file_name, 'r') as yaml_file:

@@ -14,8 +14,8 @@
 # CRITICAL=50
 
 # robokudo
-robokudo: 10
-robokudo_example_package: 10
+robokudo: 20
+robokudo_example_package: 20
 
 # rospy
 rospy: 20
