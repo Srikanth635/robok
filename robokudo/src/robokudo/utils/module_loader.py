@@ -275,7 +275,7 @@ class ModuleLoader:
         return None
 
     def get_file_paths(self, ros_pkg_name: str, module_type: RobokudoModuleType,
-                       dir_name: str, file_type: str = None) -> List[Path]:
+                       dir_name: str, file_extension: str = None) -> List[Path]:
         """
         Get the path of a robokudo module given the ros package src path.
 
@@ -287,8 +287,8 @@ class ModuleLoader:
             type of the robokudo module to load
         dir_name: str
             name of the directory where the files are located relative to the module
-        file_type: str
-            type of files to load, e.g. 'txt', 'png', 'yaml' etc.
+        file_extension: str
+            extension of files to load, e.g. '.txt', '.png', '.yaml' etc.
 
         Returns
         -------
@@ -308,11 +308,11 @@ class ModuleLoader:
         self.logger.debug(
             f"found path to directory called '{dir_name}' of type '{module_type}': {dir_path}")
 
-        if file_type is not None:
-            file_paths = [file for file in dir_path.glob(f'*.{file_type}')]
+        if file_extension is not None:
+            file_paths = [file for file in dir_path.glob(f'*{file_extension}')]
         else:
             file_paths = [file for file in dir_path.iterdir() if file.is_file()]
 
         self.logger.debug(
-            f"found {file_type} files in directory '{dir_path}': {file_paths}")
+            f"found {file_extension} files in directory '{dir_path}': {file_paths}")
         return file_paths
