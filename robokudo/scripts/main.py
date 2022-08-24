@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+import os
+
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
+
 import argparse
 import logging
 from pathlib import Path
@@ -90,9 +94,9 @@ def main(ae: str, ros_pkg: str):
 
 if __name__ == '__main__':
     rospy.init_node(robokudo.defs.PACKAGE_NAME)
-    configure_logging(logging_config_file_name="logging_levels.yaml")
     logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
     logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
+    configure_logging(logging_config_file_name="logging_levels.yaml")
     ros_nodes = rosnode.get_node_names()
     logger.info(f"visible ros nodes: {ros_nodes}")
 

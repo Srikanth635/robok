@@ -13,6 +13,9 @@
 # ERROR=40
 # CRITICAL=50
 
+# robokudo
+robokudo: 10
+robokudo_example_package: 10
 
 # rospy
 rospy: 20
