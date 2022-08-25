@@ -19,7 +19,7 @@ from robokudo.annotators.query import QueryReply, GenerateQueryResult
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
-        return "demo"
+        return "tiago_demo_from_storage"
 
     def implementation(self):
         """
