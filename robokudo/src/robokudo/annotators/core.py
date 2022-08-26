@@ -1,11 +1,17 @@
 import logging
 import threading
 import time
-from typing import Optional
+from abc import abstractmethod
+from typing import Optional, Any
 
+import actionlib
 import cv2
 import numpy as np
 import py_trees
+import rospy
+from timeit import default_timer as timer
+
+from robokudo.utils.module_loader import ModuleLoader
 import robokudo.pipeline
 import robokudo.cas
 import robokudo.annotators.outputs
@@ -36,12 +42,13 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
             self.parameters = self.Parameters()
             self.capabilities = self.Capabilities()
 
-    def __init__(self, name="Annotator", descriptor=Descriptor()):
+    def __init__(self, name="Annotator", descriptor=Descriptor(),
+                 ros_pkg_name: str = robokudo.defs.PACKAGE_NAME):
         """
         Default construction. Minimal one-time init!
         """
         super(BaseAnnotator, self).__init__(name)
-        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+        self.rk_logger = logging.getLogger(ros_pkg_name)
 
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         # self.rk_logger.debug("%s" % (get_line_context(self)))
@@ -71,7 +78,8 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug(
+            "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
     def key_callback(self, key):
         self.rk_logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
@@ -90,7 +98,8 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
 
     def get_annotator_outputs(self) -> 'robokudo.annotators.outputs.AnnotatorOutputs':
         blackboard = py_trees.blackboard.Blackboard()
-        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        annotator_output_pipeline_map_buffer = blackboard.get(
+            "annotator_output_pipeline_map_buffer")
         assert (isinstance(annotator_output_pipeline_map_buffer,
                            robokudo.annotators.outputs.AnnotatorOutputPerPipelineMap))
 
@@ -123,7 +132,8 @@ class ThreadedAnnotator(BaseAnnotator):
         self.success_queue = Queue()
         self.feedback_message_queue = Queue()
         self.compute_thread = threading.Thread(target=self.compute,
-                                               args=(self.success_queue, self.feedback_message_queue))
+                                               args=(
+                                                   self.success_queue, self.feedback_message_queue))
         self.compute_thread_started = False
         self.feedback_message = ""
 
@@ -185,4 +195,137 @@ class ThreadedAnnotator(BaseAnnotator):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+        self.rk_logger.debug(
+            "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+
+class ActionClientAnnotator(BaseAnnotator):
+    """
+    An annotator base that can be used to work with a ros action server.
+    """
+    ros_pkg_name = robokudo.defs.PACKAGE_NAME
+    name = "action_client_annotator"
+
+    class Descriptor(BaseAnnotator.Descriptor):
+
+        def __init__(self):
+            class Parameters:
+                def __init__(self):
+                    self.server_name = None
+                    self.server_ros_pkg = None
+                    self.start_server = False
+                    self.action = None
+                    self.receive_timeout = 3
+
+            self.parameters = Parameters()
+
+    def __init__(self, descriptor: Descriptor):
+        super(ActionClientAnnotator, self).__init__(name=self.name,
+                                                    ros_pkg_name=self.ros_pkg_name,
+                                                    descriptor=descriptor)
+        self._action_client = None
+        self._last_goal = None
+        self._last_result = None
+        self._last_feedback = None
+        self._result_is_novel = False # TODO should this be a mutex or otherwise thread-safe var?
+        self._waiting_for_result = False
+
+    def setup(self, timeout):
+        """
+        Setup annotator to receive data from an action server.
+        Delayed initialisation. For example ROS pub/sub, drivers, etc.
+        """
+        if self.descriptor.parameters.start_server:
+            self._start_server()
+        success = self._connect_to_server(timeout=timeout)
+        return success
+
+    def update(self):
+        """
+        Receive data from action server and send new goal.
+        Called every time the behavior is ticked.
+        """
+        if self._result_is_novel:
+            message = "received new data from action server"
+            self._result_is_novel = False
+            self._waiting_for_result = False
+            self.feedback_message = message
+            self.rk_logger.info(message)
+            self.rk_logger.debug(f"received data: {type(self._last_result)}")
+            return py_trees.Status.SUCCESS
+        else:
+            if self._waiting_for_result:
+                message = "waiting for new data from action server..."
+                self.feedback_message = message
+                self.rk_logger.info(message)
+                return py_trees.Status.RUNNING
+            else:
+                message = "sent new goal, waiting for new data from action server..."
+                goal_msg = self._create_goal_msg()
+                self._action_client.send_goal(
+                    goal_msg,
+                    feedback_cb=self._feedback_callback,
+                    done_cb=self._get_result_callback)
+                self._last_goal = goal_msg
+                self._waiting_for_result = True
+                self.feedback_message = message
+                self.rk_logger.info(message)
+                self.rk_logger.debug(f"sent goal: {type(self._last_goal)}")
+                return py_trees.Status.RUNNING
+
+    @abstractmethod
+    def _create_goal_msg(self) -> Any:
+        """
+        Create a goal to send to the action server.
+        Called in every update method call.
+        """
+        pass
+
+    def _feedback_callback(self, feedback_msg):
+        """
+        Receive feedback from the action server.
+        Called when feedback from the action server is received.
+        """
+        self._last_feedback = feedback_msg
+        self.rk_logger.debug(f"received feedback: {self._last_feedback}")
+
+    @abstractmethod
+    def _process_result(self, goal, result):
+        """
+        Process the result received from the action server.
+        Called when a result was received.
+        """
+        pass
+
+    def _get_result_callback(self, status, result):
+        """
+        Get result from action server.
+        Callback for receiving results.
+        """
+        self._last_result = result
+        self._result_is_novel = True
+        self.rk_logger.info(f"received result (status: {status}) of type {type(self._last_result)}")
+        self._process_result(goal=self._last_goal, result=result)
+
+    def _connect_to_server(self, timeout: int = 3):
+        """
+        Connect to the action server.
+        Called in setup method call.
+        """
+        server_name = self.descriptor.parameters.server_name
+        self._action_client = actionlib.SimpleActionClient(
+            ns=server_name,
+            ActionSpec=self.descriptor.parameters.action)
+        success = self._action_client.wait_for_server(timeout=rospy.Duration(secs=timeout))
+        assert success, f"connection timeout for action server '{server_name}'"
+        self.rk_logger.info(f"connected to action server '{server_name}'")
+        return success
+
+    def _start_server(self):
+        action_server_name = self.descriptor.parameters.server_name
+        self.rk_logger.info(f"starting ros action server '{action_server_name}'...")
+        module_loader = ModuleLoader()
+        action_server = module_loader.load_action_server(
+            ros_pkg_name=self.descriptor.parameters.server_ros_pkg,
+            module_name=action_server_name)
+        self.rk_logger.info(f"started ros action server '{action_server_name}'")
