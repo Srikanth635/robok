@@ -227,7 +227,7 @@ class ActionClientAnnotator(BaseAnnotator):
         self._last_goal = None
         self._last_result = None
         self._last_feedback = None
-        self._result_is_novel = False
+        self._result_is_novel = False # TODO should this be a mutex or otherwise thread-safe var?
         self._waiting_for_result = False
 
     def setup(self, timeout):
