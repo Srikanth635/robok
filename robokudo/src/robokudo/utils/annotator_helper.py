@@ -1,9 +1,13 @@
 from copy import deepcopy
 
+import cv2
 import numpy
+import numpy.typing as npt
 
 import robokudo.cas
 import open3d as o3d
+
+from typing import Callable
 
 
 def transform_cloud_from_cam_to_world(cas: robokudo.cas.CAS, cloud: o3d.geometry.PointCloud,
@@ -55,3 +59,28 @@ def transform_cloud_from_world_to_cam(cas: robokudo.cas.CAS, cloud: o3d.geometry
         return cloud.transform(t)
 
     return deepcopy(cloud).transform(t)
+
+
+def draw_bounding_boxes_from_object_hypotheses(img: npt.NDArray, object_hypotheses: list, text_function: Callable):
+    """
+    Draw BoundingBoxes to an input image based on existing Object Hypotheses.
+
+    :param img: A cv2 image represented as a numpy array
+    :param object_hypotheses: A list with robokudo Object Hypotheses
+    :param text_function:  Use this parameter to create the label for each bounding box.
+    It will get each ObjectHypothesis passed. Must return a string.
+    """
+
+    for oh in object_hypotheses:
+        assert (isinstance(oh, robokudo.types.scene.ObjectHypothesis))
+        oh_roi = oh.roi.roi
+        upper_left = (oh_roi.pos.x, oh_roi.pos.y)
+        upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
+
+        font = cv2.FONT_HERSHEY_COMPLEX
+        img = cv2.putText(img, text_function(oh),
+                          upper_left_text, font, 0.5, (0, 0, 255), 1, 2)
+        img = cv2.rectangle(img,
+                            upper_left,
+                            (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height),
+                            (0, 0, 255), 2)
