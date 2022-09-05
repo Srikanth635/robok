@@ -204,7 +204,7 @@ class ActionClientAnnotator(BaseAnnotator):
     An annotator base that can be used to work with a ros action server.
     """
     ros_pkg_name = robokudo.defs.PACKAGE_NAME
-    name = "action_client_annotator"
+    # name = "action_client_annotator"
 
     class Descriptor(BaseAnnotator.Descriptor):
 
@@ -219,8 +219,8 @@ class ActionClientAnnotator(BaseAnnotator):
 
             self.parameters = Parameters()
 
-    def __init__(self, descriptor: Descriptor):
-        super(ActionClientAnnotator, self).__init__(name=self.name,
+    def __init__(self, name : str= 'ActionClientAnnotator', descriptor=Descriptor()):
+        super(ActionClientAnnotator, self).__init__(name=name,
                                                     ros_pkg_name=self.ros_pkg_name,
                                                     descriptor=descriptor)
         self._action_client = None
