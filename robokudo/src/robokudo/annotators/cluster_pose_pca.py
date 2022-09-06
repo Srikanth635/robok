@@ -1,8 +1,10 @@
 import copy
 from timeit import default_timer
 
+import numpy as np
 import numpy.linalg
 import py_trees
+import scipy
 
 import robokudo.annotators
 import robokudo.annotators.core
@@ -28,7 +30,7 @@ class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         cloud = self.get_cas().get(CASViews.CLOUD)
         annotations = self.get_cas().annotations
-        poses_to_visualize = []
+        geometries_to_visualize = []
 
         # Iterate over everything that is a Object hypothesis and calculate the centroid
         for annotation in annotations:
@@ -43,25 +45,52 @@ class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
             centroid, covariance = cluster_cloud.compute_mean_and_covariance()
             eigenvalues, eigenvectors = numpy.linalg.eig(covariance)
 
+            # from scipy.linalg import eig
+            # w,vl,vr = scipy.linalg.eig(covariance)
+
+            eigenvalues_copy = copy.deepcopy(eigenvalues)
+            first_eigen_vec_idx = eigenvalues_copy.argmax() # z
+            z = eigenvectors[:,first_eigen_vec_idx]
+            eigenvalues_copy[first_eigen_vec_idx] = -1
+
+            second_eigen_vec_idx = eigenvalues_copy.argmax() # x
+            x = eigenvectors[:,second_eigen_vec_idx]
+            eigenvalues_copy[second_eigen_vec_idx] = -1
+
+            # third_eigen_vec_idx = eigenvalues_copy.argmax()  # y
+            y = -np.cross(x,z)
+            # y = eigenvectors[:,third_eigen_vec_idx]
+            # eigenvalues_copy[third_eigen_vec_idx] = -1
+
+            new_rotation = numpy.zeros_like(eigenvectors)
+            new_rotation[:, 0] = x
+            new_rotation[:, 1] = y
+            new_rotation[:, 2] = z
+
             cluster_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
-            t = robokudo.utils.transform.get_transform_matrix(eigenvectors, centroid)
+
+            t = robokudo.utils.transform.get_transform_matrix(new_rotation, centroid)
             cluster_frame.transform(t)
 
             # TODO Create Pose Annotation camera/world?
             pose_annotation = robokudo.types.annotation.PoseAnnotation()
             pose_annotation.translation = list(centroid)
             pose_annotation.rotation = list(
-                robokudo.utils.transform.get_quaternion_from_rotation_matrix(eigenvectors))
+                robokudo.utils.transform.get_quaternion_from_rotation_matrix(new_rotation))
             pose_annotation.source = type(self).__name__
             object_hypothesis.annotations.append(pose_annotation)
 
-            poses_to_visualize.append(cluster_frame)
+            # TODO Remove the following two lines when the new ClusterBB Annotator is ready
+            cluster_obb = cluster_cloud.get_oriented_bounding_box()
+            geometries_to_visualize.append(cluster_obb)
+
+            geometries_to_visualize.append(cluster_frame)
 
         # Visualization
         vis_geometries = [
             {"name": "Cloud", "geometry": cloud},
         ]
-        vis_geometries.extend(poses_to_visualize)
+        vis_geometries.extend(geometries_to_visualize)
 
         self.get_annotator_output_struct().set_geometries(vis_geometries)
 
