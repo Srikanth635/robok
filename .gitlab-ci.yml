@@ -38,6 +38,7 @@ before_script:
   - source ~/robokudo_ws/devel/setup.bash
   - cd ~/robokudo_ws/src/
   - ln -s /builds/robokudo/robokudo
+  - rosdep update
   - rosdep install -y --from-path . --ignore-src
   - cd ~/robokudo_ws/src/robokudo
   - python3 -m pip install --upgrade pip
