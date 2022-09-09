@@ -29,10 +29,20 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):
-                self.hsv_min = (135, 130, 0)
-                self.hsv_max = (190, 255, 255)
+                self.hsv_min = (150, 130, 85)
+                self.hsv_max = (200, 255, 255)
                 self.erosion_iterations = 2
-                self.contour_min_size = 3000
+                self.contour_min_size = 1000
+
+                self.color_name_to_hsv_range = dict()
+                self.color_name_to_hsv_range['blue'] = {
+                    'hsv_min': (150, 130, 85),
+                    'hsv_max': (200, 255, 255)
+                }
+                self.color_name_to_hsv_range['red'] = {
+                    'hsv_min': (0, 130, 85),
+                    'hsv_max': (50, 255, 255)
+                }
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -65,29 +75,58 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.ddynrec.add_variable("v_max", "Val Max", self.descriptor.parameters.hsv_max[2], 0, 255)
         self.ddynrec.add_variable("erosion_iterations", "Erosion iterations",
                                   self.descriptor.parameters.erosion_iterations, 0, 20)
-        self.ddynrec.add_variable("contour_min_size", "Threshold for contour region",  # Contours with a lower region are not considered
+        self.ddynrec.add_variable("contour_min_size", "Threshold for contour region",
+                                  # Contours with a lower region are not considered
                                   self.descriptor.parameters.contour_min_size, 0, 20000)
         self.ddynrec.start(self.dyn_rec_callback)
 
         self.display_mode = self.ViewMode.masked_object
 
-        # cv2.namedWindow("trackbar")
-        # cv2.createTrackbar("X", "trackbar", 0, 255, on_trackbar) # Unfortunately this makes the
-        # waitKey call in GUIManager crash...
+    def adjust_hsv_threshold_to_query(self) -> None:
+        """
+        This method checks if there is a valid query in the CAS of this annotator.
+        It checks if a specific color is requested and looks up the corresponding color thresholding parameters for it.
+
+        Will do nothing if no Query exists, or no color information is passed, or the color is not in the mapping.
+        :return: None
+        """
+        try:
+            self.query = self.get_cas().get(CASViews.QUERY)
+        except KeyError:
+            return
+
+        if not self.query:
+            return
+
+        if len(self.query.color) == 0:
+            return
+
+        color = self.query.color[0]
+        if color not in self.descriptor.parameters.color_name_to_hsv_range:
+            return
+
+        self.descriptor.parameters.hsv_min = self.descriptor.parameters.color_name_to_hsv_range[color]['hsv_min']
+        self.descriptor.parameters.hsv_max = self.descriptor.parameters.color_name_to_hsv_range[color]['hsv_max']
 
     def update(self):
         start_timer = default_timer()
 
-        # cloud = self.get_cas().get(CASViews.CLOUD)
-        # cloud_organized = self.get_cas().get(CASViews.CLOUD_ORGANIZED)
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
         self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
         self.cam_intrinsics = copy.deepcopy(self.get_cas().get(CASViews.CAM_INTRINSIC))
 
-        pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
-        color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
+        # Scale the image down so that it matches the depth image size
+        resized_color = None
+        try:
+            resized_color = robokudo.utils.cv_helper.get_scaled_color_image_for_depth_image(self.get_cas(), self.color)
+            robokudo.utils.annotator_helper.scale_cam_intrinsics(self)
+        except RuntimeError as e:
+            self.rk_logger.error(
+                "No color to depth ratio set by your camera driver! Can't scale image for Point Cloud creation.")
 
-        self.hsv = cv2.cvtColor(self.color, cv2.COLOR_BGR2HSV_FULL)
+        self.hsv = cv2.cvtColor(resized_color, cv2.COLOR_BGR2HSV_FULL)
+
+        self.adjust_hsv_threshold_to_query()
 
         # TODO Be aware that the height is mis-set in the cam info!
 
@@ -104,7 +143,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
         # Visualization purposes
-        result = copy.deepcopy(self.color)
+        result = copy.deepcopy(resized_color)
         result = cv2.bitwise_and(result, result, mask=hsv_mask)
 
         # Calculate the areas spanned by the Contours in order to find the largest ones
@@ -145,9 +184,11 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         # Cluster creation
         # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
         # https://github.com/isl-org/Open3D/issues/1662
-        color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
+        # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
+        color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
         depth_masked = copy.deepcopy(self.depth)
         depth_masked = numpy.where(biggest_contour_mask == 255, depth_masked, 0)  # mask all depth values
+
         o3d_color = o3d.geometry.Image(color_rgb)
         o3d_depth = o3d.geometry.Image(depth_masked)  # Please note that depth values should be in mm
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
@@ -171,7 +212,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         object_hypothesis.point_indices = None  # TODO?
 
         x, y, w, h = cv2.boundingRect(contours[contour_idx_with_largest_area])
-        object_hypothesis.roi.roi.pos.x = x  # TODO Respect C2D ratio
+        object_hypothesis.roi.roi.pos.x = x
         object_hypothesis.roi.roi.pos.y = y
         object_hypothesis.roi.roi.width = w
         object_hypothesis.roi.roi.height = h
