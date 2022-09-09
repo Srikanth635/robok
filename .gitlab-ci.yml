@@ -41,7 +41,7 @@ before_script:
   # - sudo apt update && rosdep update && rosdep install -y --from-path . --ignore-src # rosdep can't install ddynamic-reconfigure unfortunately
   - cd ~/robokudo_ws/src/robokudo
   - python3 -m pip install --upgrade pip
-  - python3 -m pip install --no-cache-dir --upgrade numba numpy pytest pymongo matplotlib open3d
+  - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
   
 run:
   script:
