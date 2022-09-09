@@ -82,7 +82,19 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.rk_logger.debug("Waited for %f seconds \n" % (end_timer - self.start_timer))
             self.start_timer = None
             pipeline = self.get_parent_pipeline()
+
+            # Special case: If there is already a query present in this CAS, we need to temporarily save it and set
+            # it in the new CAS
+            query = None
+            if robokudo.cas.CASViews.QUERY in pipeline.cas.views:
+                query = pipeline.cas.get(robokudo.cas.CASViews.QUERY)
+
+            # Create a fresh CAS for the pipeline
             pipeline.create_new_cas()
+
+            # Restore any existing queries
+            if query:
+                pipeline.cas.set(robokudo.cas.CASViews.QUERY, query)
 
             for collection_reader in self.collection_readers:
                 collection_reader.parameters.camera_interface.set_data(self.get_cas())
