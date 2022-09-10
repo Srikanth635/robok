@@ -42,10 +42,11 @@ before_script:
   - cd ~/robokudo_ws/src/robokudo
   - python3 -m pip install --upgrade pip
   - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
+  - echo "source ~/robokudo_ws/devel/setup.bash" >> ~/.bashrc
   
 run:
   script:
-    - source ~/robokudo_ws/devel/setup.bash
+#    - source ~/robokudo_ws/devel/setup.bash
     - echo $ROS_PACKAGE_PATH
 #    - echo "source ~/rk_venv/bin/activate"
 #    - rosrun robokudo main.py
