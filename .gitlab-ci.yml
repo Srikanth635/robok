@@ -50,6 +50,7 @@ run:
     - echo $SHELL
     - env
     - cat ~/.bashrc
+    - export RK_CI_RUN=true && env
     - echo $ROS_PACKAGE_PATH
 #    - echo "source ~/rk_venv/bin/activate"
 #    - rosrun robokudo main.py
