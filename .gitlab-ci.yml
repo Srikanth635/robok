@@ -51,7 +51,6 @@ run:
     - cd ~
     - ls -hal 
     - cat .profile
-    - echo $SHELL
     - env
     - cat ~/.bashrc
     - export RK_CI_RUN=true && env
