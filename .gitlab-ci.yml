@@ -46,6 +46,7 @@ before_script:
   
 run:
   script:
+    - cat ~/.bashrc
 #    - source ~/robokudo_ws/devel/setup.bash
     - echo $ROS_PACKAGE_PATH
 #    - echo "source ~/rk_venv/bin/activate"
