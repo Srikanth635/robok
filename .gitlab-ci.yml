@@ -47,6 +47,9 @@ before_script:
   
 run:
   script:
+    - cd ~
+    - ls -hal 
+    - cat .profile
     - echo $SHELL
     - env
     - cat ~/.bashrc
