@@ -30,7 +30,7 @@ before_script:
   - pwd
   - find .
   - sudo apt update && sudo apt upgrade -y
-  - sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip ros-noetic-ddynamic-reconfigure-python
+  - sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip ros-noetic-ddynamic-reconfigure-python ros-noetic-cv-bridge 
   - source /opt/ros/noetic/setup.bash
   - mkdir -p ~/robokudo_ws/src
   - cd ~/robokudo_ws/
@@ -40,12 +40,14 @@ before_script:
   - ln -s /builds/robokudo/robokudo
   # - sudo apt update && rosdep update && rosdep install -y --from-path . --ignore-src # rosdep can't install ddynamic-reconfigure unfortunately
   - cd ~/robokudo_ws/src/robokudo
+  - ls -hal
   - python3 -m pip install --upgrade pip
   - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
-  - echo "source ~/robokudo_ws/devel/setup.bash" >> ~/.bashrc
-  - echo "export RK_CI_RUN=true" >> ~/.bashrc
+  - source ~/robokudo_ws/devel/setup.bash; catkin build
+#  - echo "source ~/robokudo_ws/devel/setup.bash" >> ~/.bashrc
+#  - echo "export RK_CI_RUN=true" >> ~/.bashrc
 #  - sed -i '1s/^/echo bashrc\n/' ~/.bashrc # Add text in first line 
-  - sed -i '1,3d' ~/.bashrc  # Delete first three lines
+#  - sed -i '1,3d' ~/.bashrc  # Delete first three lines
   
 run:
   script:
