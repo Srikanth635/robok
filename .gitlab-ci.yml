@@ -45,7 +45,7 @@ before_script:
   - echo "source ~/robokudo_ws/devel/setup.bash" >> ~/.bashrc
   - echo "export RK_CI_RUN=true" >> ~/.bashrc
 #  - sed -i '1s/^/echo bashrc\n/' ~/.bashrc # Add text in first line 
-  - sed -i '1,3d' # Delete first three lines
+  - sed -i '1,3d' ~/.bashrc  # Delete first three lines
   
 run:
   script:
@@ -58,6 +58,6 @@ run:
     - echo $ROS_PACKAGE_PATH
 #    - echo "source ~/rk_venv/bin/activate"
 #    - rosrun robokudo main.py
-    - roscd robokudo/test
-    - python -m pytest
+    - source ~/robokudo_ws/devel/setup.bash; roscd robokudo/test
+    - source ~/robokudo_ws/devel/setup.bash; python -m pytest
     - date
