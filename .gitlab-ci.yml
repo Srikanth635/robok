@@ -63,5 +63,5 @@ run:
 #    - echo "source ~/rk_venv/bin/activate"
 #    - rosrun robokudo main.py
     - source ~/robokudo_ws/devel/setup.bash; roscd robokudo/test
-    - source ~/robokudo_ws/devel/setup.bash; python -m pytest
+    - source ~/robokudo_ws/devel/setup.bash; python3 -m pytest
     - date
