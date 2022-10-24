@@ -40,8 +40,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                     'hsv_max': (200, 255, 255)
                 }
                 self.color_name_to_hsv_range['red'] = {
-                    'hsv_min': (0, 130, 85),
-                    'hsv_max': (50, 255, 255)
+                    'hsv_min': (215, 150, 95),
+                    'hsv_max': (280, 255, 255)
                 }
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
