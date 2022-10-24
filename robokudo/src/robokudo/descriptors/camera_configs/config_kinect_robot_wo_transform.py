@@ -13,8 +13,8 @@ class CameraConfig:
     hi_res_mode = True # Setting this to true will apply some workarounds to match the depth data to RGB on the Kinect
 
     # camera topics
-    topic_depth = "/kinect_head/depth_registered/image_raw"
-    topic_color = "/kinect_head/rgb/image_color"
+    topic_depth = "/kinect_head/depth_registered/image_raw/compressedDepth"
+    topic_color = "/kinect_head/rgb/image_color/compressed"
     topic_cam_info = "/kinect_head/rgb/camera_info"
     depthHints = "compressedDepth"
     colorHints = "compressed"
