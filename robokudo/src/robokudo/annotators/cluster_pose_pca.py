@@ -36,7 +36,12 @@ class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
         for annotation in annotations:
             if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
                 continue
+            # Each hypothesis must have valid points before we can proceed
             if annotation.points is None:
+                continue
+            if not isinstance(annotation.points, o3d.geometry.PointCloud):
+                continue
+            if len(annotation.points.points) == 0:
                 continue
 
             object_hypothesis = annotation
