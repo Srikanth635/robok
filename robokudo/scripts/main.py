@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import os
 
+import rospkg
+
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 import argparse
@@ -82,13 +84,30 @@ def main(ae: str, ros_pkg: str):
     run_ae(ae_name=ae, ae_root=ae_root)
 
 
+def get_logging_levels_path():
+    rospack = rospkg.RosPack()
+    try:
+        package_path = Path(rospack.get_path(robokudo.defs.PACKAGE_NAME))
+    except:
+        raise Exception(f"ROS package with name '{robokudo.defs.PACKAGE_NAME}' does not exist")
+    else:
+        ll_path = package_path.joinpath("scripts").joinpath("logging_levels.yaml")
+        if not ll_path.exists():
+            logger.error(
+                f"there is no logging_levels.yaml at '{ll_path}'")
+        return ll_path
+
+
 if __name__ == '__main__':
     rospy.init_node(robokudo.defs.PACKAGE_NAME)
     logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
     logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
-    configure_logging(logging_config_file_name="logging_levels.yaml")
+
+    ll_path = get_logging_levels_path()
+    configure_logging(logging_config_file_name=ll_path)
+
     ros_nodes = rosnode.get_node_names()
-    logger.info(f"visible ros nodes: {ros_nodes}")
+    logger.debug(f"visible ros nodes: {ros_nodes}")
 
     parser = argparse.ArgumentParser(prefix_chars='_')
     parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo",
