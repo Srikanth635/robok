@@ -1,3 +1,5 @@
+# Not ready for production yet
+
 FROM ros:noetic
 RUN apt update && apt upgrade -y
 RUN apt install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip
