@@ -1,6 +1,7 @@
 import logging
 
 import cv2
+import numpy
 import numpy.typing as npt
 
 from cv_bridge import CvBridge, CvBridgeError
@@ -71,3 +72,11 @@ def get_scaled_color_image_for_depth_image(cas: robokudo.cas.CAS, color_image: n
                                    fy=c2d_ratio_y, interpolation=cv2.INTER_NEAREST)
 
     return resized_color
+
+
+def get_hsv_for_rgb_color(rgb: tuple) -> npt.NDArray:
+    return cv2.cvtColor(numpy.uint8([[list(rgb)]]), cv2.COLOR_RGB2HSV_FULL)
+
+
+def get_hsv_for_bgr_color(bgr: tuple) -> npt.NDArray:
+    return cv2.cvtColor(numpy.uint8([[list(bgr)]]), cv2.COLOR_BGR2HSV_FULL)
