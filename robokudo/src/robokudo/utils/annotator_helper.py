@@ -84,3 +84,22 @@ def draw_bounding_boxes_from_object_hypotheses(img: npt.NDArray, object_hypothes
                             upper_left,
                             (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height),
                             (0, 0, 255), 2)
+
+
+def scale_cam_intrinsics(annotator: robokudo.annotators.core.BaseAnnotator):
+    """
+    If the color2depth ratio is not 1,1, we will usually scale the color image to the same size
+    the depth image has. This also requires an adjustment of the cam intrinsics.
+
+    If color2depth ratio is not 1,1, we'll scale the cam intrinsics in annotator.
+    You need to have a self.cam_intrinsics variable!
+
+    :param annotator:
+    :param cas:
+    """
+    color2depth_ratio = annotator.get_cas().get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
+    c2d_ratio_x = color2depth_ratio[0]
+    c2d_ratio_y = color2depth_ratio[1]
+    if color2depth_ratio != (1, 1):
+        annotator.cam_intrinsics = \
+            robokudo.utils.o3d_helper.scale_o3d_cam_intrinsics(annotator.cam_intrinsics, c2d_ratio_x, c2d_ratio_y)
