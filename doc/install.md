@@ -41,7 +41,7 @@ IDE Setup
 cd ~
 ln -s ~/pycharm-professional-2021.2.3/pycharm-2021.2.3/bin/pycharm.sh
 ```
-- Start Pycharm from a terminal with `~/pycharm.sh` where you have sourced your ROS workpace. This ensures that all the ROS paths are loaded properly.
+- Start Pycharm from a terminal with `~/pycharm.sh` where you have sourced your ROS workspace. This ensures that all the ROS paths are loaded properly.
 ```
 source ~/robokudo_ws/devel/setup.bash
 ~/pycharm.sh
@@ -94,7 +94,7 @@ rosbag play ~/Downloads/test.bag --loop
 rosrun rqt_py_trees rqt_py_trees
 ```
 - In PyCharm, go to robokudo/robokudo/scripts/ and either 'run' or 'debug' main.py.
-If you would like to specifiy a specific Analysis Engine you want to run, supply the _ae parameter to the run configuration. Example: `_ae=mydemo`
+If you would like to specify a specific Analysis Engine you want to run, supply the _ae parameter to the run configuration. Example: `_ae=mydemo`
 
 PyCharm Plugins
 ===
@@ -102,3 +102,8 @@ Just a list of PyCharm plugins that might be useful for development:
 - Grep Console
 - IdeaVim (for all the vim lovers)
 - Line Profiler
+
+
+Troubleshooting
+===
+- If you get an error like 'Import Error: No module named rospy' when you try to verify your installation, using the `import rospy` command in PyCharm's Python console, make sure that you have installed a supported PyCharm version, as version 2022.2.3 might not work properly. Download and use version 2021.1.4 from the [JetBrains website](https://www.jetbrains.com/pycharm/download/other.html) instead.
