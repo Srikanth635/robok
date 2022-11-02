@@ -1,22 +1,17 @@
-# Not ready for production yet
-
 FROM ros:noetic
-RUN apt update && apt upgrade -y
-RUN apt install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip
-CMD source /opt/ros/noetic/setup.bash
-RUN mkdir -p /home/catkin_ws/python_src
-WORKDIR /robokudo_ws/
-CMD catkin build
-CMD source ~/robokudo_ws/devel/setup.bash
-WORKDIR /robokudo_ws/src/
-RUN ln -s /builds/robokudo/robokudo
-RUN rosdep install -y --from-path . --ignore-src
-WORKDIR /robokudo_ws/src/robokudo
-COPY requirements.txt /tmp/requirements.txt
-RUN python3 -m pip install --upgrade pip -r /tmp/requirements.txt  #issue: open3d=0.15.2 makes error; works with 0.13.0
-CMD source ~/robokudo_ws/devel/setup.bash
-RUN echo "source ~/rk_venv/bin/activate"
-CMD rosrun robokudo main.py
-CMD roscd robokudo/test
-CMD python -m pytest
-CMD ["echo", "ros-image running perfectly"]
+SHELL ["/bin/bash", "-c"]
+RUN apt-get update && apt-get -y upgrade
+RUN apt-get install -y python3-pip python3-catkin-tools python3-catkin-pkg \
+    python3-rosdep python3-wstool ros-noetic-rqt-py-trees  \
+    ros-noetic-ddynamic-reconfigure-python ros-noetic-py-trees-ros  \
+    git ros-noetic-cv-bridge
+# RUN source /opt/ros/noetic/setup.bash #update environment variable regarding ROS where my ROS commands located
+RUN mkdir -p /robokudo_ws/src
+WORKDIR /robokudo_ws/src
+RUN git clone --recurse-submodules https://gitlab.informatik.uni-bremen.de/robokudo/robokudo.git
+WORKDIR /robokudo_ws
+RUN catkin config --extend /opt/ros/noetic #extended for catkin WS
+RUN catkin build
+RUN python3 -m pip install --upgrade pip
+RUN pip install --requirement /robokudo_ws/src/robokudo/requirements.txt --user
+RUN echo "source /robokudo_ws/devel/setup.bash" >> ~/.bashrc
