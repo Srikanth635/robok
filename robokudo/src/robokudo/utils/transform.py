@@ -1,3 +1,4 @@
+import numpy
 import numpy as np
 import numpy.typing as npt
 import tf.transformations as transformations
@@ -14,6 +15,11 @@ def get_transform_matrix(rotation: npt.NDArray, translation: npt.NDArray) -> npt
     T[:3, :3] = rotation
     T[:3, 3] = translation
     return T
+
+
+def get_transform_matrix_for_rotation_around_axis(angle : float, axis : tuple) -> npt.NDArray:
+    return get_transform_matrix_from_q(transformations.quaternion_about_axis(angle, axis),
+                                       numpy.asarray([0, 0, 0]))
 
 
 def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArray) -> npt.NDArray:
@@ -50,3 +56,13 @@ def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.N
     """
 
     return transformations.quaternion_from_matrix(transform_matrix)
+
+
+def get_translation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
+    """
+    transform_matrix: 4x4 transformation matrix
+
+    returns translation(x,y,z) in an array
+    """
+
+    return transform_matrix[:3, 3]

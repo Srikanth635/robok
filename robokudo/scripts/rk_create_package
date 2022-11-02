@@ -1,0 +1,48 @@
+#!/bin/bash
+
+# RoboKudo Package creation script
+# Parts of it are based on the RoboSherlock package creation script
+
+if [ "$#" -ne 1 ];
+    then echo "No package name given. Terminating. Syntax is 'rosrun robokudo rk_create_package <package_name>'"
+    exit;
+fi
+DIR=$1
+
+if [[ $DIR = */* ]]
+    then echo "Package name must NOT end with /"
+    exit;
+fi
+
+if  [ -d "$DIR" ] && [ "$(ls -A "$DIR")" ]; then
+     echo "$DIR already exists in this workspace. $DIR is not Empty"
+     exit;
+fi
+
+echo 'Creating RoboKudo package in:' + "`pwd`"
+
+catkin_create_pkg "$DIR" robokudo rospy
+cd "$DIR" || exit
+mkdir -p src/"$DIR"/annotators
+mkdir -p src/"$DIR"/descriptors/analysis_engines
+
+# Python module creation
+touch src/"$DIR"/__init__.py
+touch src/"$DIR"/annotators/__init__.py
+touch src/"$DIR"/descriptors/__init__.py
+touch src/"$DIR"/descriptors/analysis_engines/__init__.py
+
+# Adjust CMakeLists.txt for Python setup and create the setup.py
+sed -i '/catkin_python_setup/s/^#[[:space:]]*//g' CMakeLists.txt
+
+setuppyfilename="setup.py"
+
+echo "from setuptools import setup" >> $setuppyfilename
+echo "from catkin_pkg.python_setup import generate_distutils_setup" >> $setuppyfilename
+echo "" >> $setuppyfilename
+echo "d = generate_distutils_setup(" >> $setuppyfilename
+echo "   packages=['$DIR']," >> $setuppyfilename
+echo "   package_dir={'': 'src'}" >> $setuppyfilename
+echo ")" >> $setuppyfilename
+echo "" >> $setuppyfilename
+echo "setup(**d)" >> $setuppyfilename

@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
+import os
+
+import rospkg
+
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
+
 import argparse
 import logging
-import yaml
+from pathlib import Path
+
+import rosnode
 import re
 import sys
 
@@ -11,6 +19,8 @@ import py_trees_ros.trees
 from timeit import default_timer as timer
 
 import robokudo.defs
+import robokudo.garden
+from robokudo.utils.logging_configuration import configure_logging
 from robokudo.utils.module_loader import ModuleLoader
 
 
@@ -18,29 +28,6 @@ from robokudo.utils.module_loader import ModuleLoader
 # Main
 ##############################################################################
 
-def configure_logging():
-    """
-    Configures the python default logger.
-
-    The logging level for each logger of each module can be set in logging_levels.py.
-    If you add a new library you may add its loggers to that file.
-    All loggers are forwarded to the standard python logging module (incl. rospy).
-    This forwarding is necessary because rospy has its own logging system and disables pythons
-    default logging system.
-
-    Fix logging since rospy disables standard python logging.
-    discussion: https://github.com/ros/ros_comm/issues/1384
-    might get fixed soon: https://github.com/ros/ros_comm/pull/2243
-    """
-    console = logging.StreamHandler()
-    formatter = logging.Formatter(
-        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)s:%(lineno)-20s %(funcName)-28s %(message)s')
-    console.setFormatter(formatter)
-    logging.getLogger().addHandler(console)
-    with open('logging_levels.yaml', 'r') as yaml_file:
-        logging_config = yaml.safe_load(yaml_file)
-        for logger_name, level in logging_config.items():
-            logging.getLogger(logger_name).setLevel(level)
 
 
 def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
@@ -87,15 +74,41 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
 
 def main(ae: str, ros_pkg: str, include_gui: bool = True):
     module_loader = ModuleLoader()
-    ae_root = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae, include_gui=include_gui)
+
+    loaded_ae = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
+    ae_root = robokudo.garden.grow_tree(loaded_ae.implementation(), include_gui=include_gui)
+    # mimic the setup_with_descendants available in newer versions
+    for child in ae_root.root.children:
+        for node in child.iterate():
+            node.setup(0)
+        ae_root.root.setup(0)
     run_ae(ae_name=ae, ae_root=ae_root)
+
+
+def get_logging_levels_path():
+    rospack = rospkg.RosPack()
+    try:
+        package_path = Path(rospack.get_path(robokudo.defs.PACKAGE_NAME))
+    except:
+        raise Exception(f"ROS package with name '{robokudo.defs.PACKAGE_NAME}' does not exist")
+    else:
+        ll_path = package_path.joinpath("scripts").joinpath("logging_levels.yaml")
+        if not ll_path.exists():
+            logger.error(
+                f"there is no logging_levels.yaml at '{ll_path}'")
+        return ll_path
 
 
 if __name__ == '__main__':
     rospy.init_node(robokudo.defs.PACKAGE_NAME)
-    configure_logging()
     logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
     logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
+
+    ll_path = get_logging_levels_path()
+    configure_logging(logging_config_file_name=ll_path)
+
+    ros_nodes = rosnode.get_node_names()
+    logger.debug(f"visible ros nodes: {ros_nodes}")
 
     parser = argparse.ArgumentParser(prefix_chars='_')
     parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo",

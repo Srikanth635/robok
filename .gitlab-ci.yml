@@ -30,7 +30,7 @@ before_script:
   - pwd
   - find .
   - sudo apt update && sudo apt upgrade -y
-  - sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip
+  - sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip ros-noetic-ddynamic-reconfigure-python ros-noetic-cv-bridge ros-noetic-py-trees-ros git
   - source /opt/ros/noetic/setup.bash
   - mkdir -p ~/robokudo_ws/src
   - cd ~/robokudo_ws/
@@ -38,17 +38,30 @@ before_script:
   - source ~/robokudo_ws/devel/setup.bash
   - cd ~/robokudo_ws/src/
   - ln -s /builds/robokudo/robokudo
-  - rosdep install -y --from-path . --ignore-src
+  # - sudo apt update && rosdep update && rosdep install -y --from-path . --ignore-src # rosdep can't install ddynamic-reconfigure unfortunately
   - cd ~/robokudo_ws/src/robokudo
-  - python3 -m pip install --user open3d #-r requirements.txt
-  - sudo pip install numba numpy pytest pymongo matplotlib pycryptodomex termcolor opencv-python pydot python-gnupg
+  - git submodule init
+  - git submodule update
+  - ls -hal
+  - python3 -m pip install --upgrade pip
+  - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
+  - source ~/robokudo_ws/devel/setup.bash; catkin build
+#  - echo "source ~/robokudo_ws/devel/setup.bash" >> ~/.bashrc
+#  - echo "export RK_CI_RUN=true" >> ~/.bashrc
+#  - sed -i '1s/^/echo bashrc\n/' ~/.bashrc # Add text in first line 
+#  - sed -i '1,3d' ~/.bashrc  # Delete first three lines
   
 run:
   script:
-    - source ~/robokudo_ws/devel/setup.bash
+    - cd ~
+    - ls -hal 
+    - cat .profile
+    - env
+    - cat ~/.bashrc
+    - export RK_CI_RUN=true && env
     - echo $ROS_PACKAGE_PATH
 #    - echo "source ~/rk_venv/bin/activate"
 #    - rosrun robokudo main.py
-    - roscd robokudo/test
-    - python -m pytest
+    - source ~/robokudo_ws/devel/setup.bash; roscd robokudo/test
+    - source ~/robokudo_ws/devel/setup.bash; python3 -m pytest
     - date
