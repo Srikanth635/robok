@@ -128,7 +128,7 @@ class ModuleLoader:
             f"loaded module called '{module_name}' of type '{module_type}' from package '{ros_pkg_name}'")
         return loaded_module
 
-    def load_ae(self, ros_pkg_name: str, module_name: str):
+    def load_ae(self, ros_pkg_name: str, module_name: str, include_gui: bool = True):
         """
         Load an Analysis Engine (AE) given the AE module name and the ros package name where the AE is located.
 
@@ -142,6 +142,9 @@ class ModuleLoader:
             name of the ros package where the AE is located
         module_name: str
             name of the module to load, e.g. the name of an analysis engine or annotator
+        include_gui: bool
+            True, if the method should call the underlying mechanisms to include the GUI handling.
+            False, if RoboKudo should be run headless.
 
         Returns
         -------
@@ -154,7 +157,8 @@ class ModuleLoader:
         loaded_module = self._load_module(ros_pkg_name=ros_pkg_name, module_type=module_type, module_name=module_name)
 
         loaded_ae = loaded_module.AnalysisEngine()
-        ae_root = robokudo.garden.grow_tree(loaded_ae.implementation())
+        ae_root = robokudo.garden.grow_tree(loaded_ae.implementation(),
+                                            include_gui=include_gui)
 
         # mimic the setup_with_descendants available in newer versions
         for child in ae_root.root.children:

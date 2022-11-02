@@ -14,7 +14,6 @@ import robokudo.defs
 from robokudo.utils.module_loader import ModuleLoader
 
 
-
 ##############################################################################
 # Main
 ##############################################################################
@@ -42,6 +41,7 @@ def configure_logging():
         logging_config = yaml.safe_load(yaml_file)
         for logger_name, level in logging_config.items():
             logging.getLogger(logger_name).setLevel(level)
+
 
 def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
     """
@@ -85,9 +85,9 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
             pass
 
 
-def main(ae: str, ros_pkg: str):
+def main(ae: str, ros_pkg: str, include_gui: bool = True):
     module_loader = ModuleLoader()
-    ae_root = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
+    ae_root = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae, include_gui=include_gui)
     run_ae(ae_name=ae, ae_root=ae_root)
 
 
@@ -103,6 +103,11 @@ if __name__ == '__main__':
     parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1,
                         default=robokudo.defs.PACKAGE_NAME,
                         help='ROS package containing the Analysis Engine to run')
+    parser.add_argument('_headless', action='store_true',
+                        help='Boolean parameter to define, if RoboKudo should run with a GUI (true) or headless ('
+                             'false).')
+    parser.set_defaults(headless=False)
+
     args = parser.parse_args()
 
     if not re.match("^[A-Za-z0-9_-]*$", args.ae):
@@ -110,4 +115,4 @@ if __name__ == '__main__':
             f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
         sys.exit(1)
 
-    main(ae=args.ae, ros_pkg=args.ros_pkg)
+    main(ae=args.ae, ros_pkg=args.ros_pkg, include_gui=not args.headless)
