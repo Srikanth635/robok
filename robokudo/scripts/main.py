@@ -20,6 +20,7 @@ from timeit import default_timer as timer
 
 import robokudo.defs
 import robokudo.garden
+from robokudo.utils.tree import setup_with_descendants_rk
 from robokudo.utils.logging_configuration import configure_logging
 from robokudo.utils.module_loader import ModuleLoader
 
@@ -27,7 +28,6 @@ from robokudo.utils.module_loader import ModuleLoader
 ##############################################################################
 # Main
 ##############################################################################
-
 
 
 def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
@@ -77,11 +77,8 @@ def main(ae: str, ros_pkg: str, include_gui: bool = True):
 
     loaded_ae = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
     ae_root = robokudo.garden.grow_tree(loaded_ae.implementation(), include_gui=include_gui)
-    # mimic the setup_with_descendants available in newer versions
-    for child in ae_root.root.children:
-        for node in child.iterate():
-            node.setup(0)
-        ae_root.root.setup(0)
+    # mimic the setup_with_descendants available in newer versions of py_trees
+    robokudo.utils.tree.setup_with_descendants_rk(ae_root)
     run_ae(ae_name=ae, ae_root=ae_root)
 
 

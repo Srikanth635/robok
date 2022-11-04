@@ -74,3 +74,10 @@ def get_scoped_list_of_names(behaviour: py_trees.Behaviour, scoping_behaviour_ty
 
 def get_scoped_name(behaviour: py_trees.Behaviour, scoping_behaviour_type, delimiter="/") -> str:
     return delimiter.join(get_scoped_list_of_names(behaviour, scoping_behaviour_type))
+
+
+def setup_with_descendants_rk(tree: py_trees.Behaviour):
+    for child in tree.root.children:
+        for node in child.iterate():
+            node.setup(0)
+        tree.root.setup(0)
