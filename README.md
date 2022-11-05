@@ -13,7 +13,7 @@ The key idea is, that perception tasks can be formulated as a query for certain 
 RoboKudo is built upon the [py_trees](https://py-trees.readthedocs.io/en/devel/) library, which features direct integration with ROS and also offers visualization methods to inspect the current state of the behavior tree.
 This allows for easy introspection of the process execution during runtime and also analysis of how the tree changed at a given point in time.
 Support to easily integrate new computer vision methods is one of our main goals, as there is typically not a single computer vision algorithm that can handle all perception tasks well.
-For 2D image processing, we directly support OpenCV while for 3D data processing most of the algorithms are working on the data structures of the Open3D(http://www.open3d.org/) library.
+For 2D image processing, we directly support OpenCV while for 3D data processing most of the algorithms are working on the data structures of the [Open3D](http://www.open3d.org/) library.
 It is also possible to integrate computer vision approaches from external processes, like for example Docker Containers or ROS nodes. To support this work, Annotators in RoboKudo can communicate with ROS nodes via ROS actions.
 
 
