@@ -15,4 +15,4 @@ class CameraConfig:
     target_ros_package = None
     # If target_ros_package is None, try to load target_dir directly.
     # Otherwise, append target_dir to target_ros_package and load the files from there.
-    target_dir = None
+    target_dir = "/tmp"

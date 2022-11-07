@@ -1,10 +1,11 @@
 import copy
-import os
+import json
 from timeit import default_timer
 
 import cv2
 import py_trees
 import robokudo.io.storage
+import robokudo.utils.type_conversion
 from robokudo.cas import CASViews
 from pathlib import Path
 
@@ -20,6 +21,7 @@ class FileWriter(robokudo.annotators.core.BaseAnnotator):
         class Parameters:
             def __init__(self):
                 self.target_dir = "/tmp/"
+                self.filename_prefix = "rk_"  # make sure that this matches the FileReader filename_prefix
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -42,17 +44,23 @@ class FileWriter(robokudo.annotators.core.BaseAnnotator):
     def update(self):
         start_timer = default_timer()
 
+        if not self.initialized:
+            print(f'FileWriter has not been properly instantiated. Check error log for __init__ errors.')
+            return py_trees.Status.FAILURE
+
         timestamp = self.get_cas().timestamp
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
         depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
         cam_info = self.get_cas().get(CASViews.CAM_INFO)
 
-        cv2.imwrite(str(self.target_dir_path.joinpath(f"{str(timestamp)}_color.jpg")), color)
-        cv2.imwrite(str(self.target_dir_path.joinpath(f"{str(timestamp)}_depth.png")), depth)
+        fn_prefix = self.descriptor.parameters.filename_prefix
 
-        if not self.initialized:
-            print(f'FileWriter has not been properly instantiated. Check error log for __init__ errors.')
-            return py_trees.Status.FAILURE
+        cv2.imwrite(str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_color.jpg")), color)
+        cv2.imwrite(str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_depth.png")), depth)
+
+        cam_info_dict = robokudo.utils.type_conversion.ros_cam_info_to_dict(cam_info)
+        with open(str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_cam_info.json")), "w") as fp:
+            json.dump(cam_info_dict, fp)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'

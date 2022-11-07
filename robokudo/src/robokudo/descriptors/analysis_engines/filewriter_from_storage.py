@@ -4,9 +4,6 @@ from robokudo.annotators.camera_viewpoint_visualizer import CameraViewpointVisua
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.file_writer import FileWriter
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
-from robokudo.annotators.plane import PlaneAnnotator
-from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
-from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 
 import robokudo.descriptors.camera_configs.config_mongodb_playback
 
@@ -34,9 +31,5 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 CollectionReaderAnnotator(descriptor=cr_storage_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 FileWriter(),
-                # PointcloudCropAnnotator(),
-                # PlaneAnnotator(),
-                # PointCloudClusterExtractor(),
-                # SlowAnnotator("SlowAnnotator",sleep_in_s=0),
             ])
         return seq
