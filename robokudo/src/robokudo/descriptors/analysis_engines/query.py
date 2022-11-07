@@ -3,6 +3,7 @@ import robokudo.analysis_engine
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.testing import SlowAnnotator
+import robokudo.annotators.query
 
 import robokudo.descriptors.camera_configs.config_kinect_robot
 
@@ -24,14 +25,13 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
         seq = robokudo.pipeline.Pipeline("RWPipeline")
 
-        for annotator in [
-            robokudo.annotators.outputs.ClearAnnotatorOutputs(),
-            robokudo.annotators.query.QueryAnnotator(),
-            CollectionReaderAnnotator(descriptor=kinect_config),
-            ImagePreprocessorAnnotator("ImagePreprocessor"),
-            SlowAnnotator("SlowAnnotator"),
-            robokudo.annotators.query.QueryReply(),
-        ]:
-            seq.add_child(annotator)
+        seq.add_children(
+            [
+                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.annotators.query.QueryAnnotator(),
+                CollectionReaderAnnotator(descriptor=kinect_config),
+                ImagePreprocessorAnnotator("ImagePreprocessor"),
+                robokudo.annotators.query.QueryReply(),
+            ])
 
         return seq
