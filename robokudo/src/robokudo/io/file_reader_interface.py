@@ -90,10 +90,26 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
                         robokudo.utils.type_conversion.ros_cam_info_from_dict(cam_info_json)
 
         self.initialized = True
+        self.data_iterator = iter(self.loaded_data)
 
     def has_new_data(self):
         if not self.initialized:
             return False
+
+        loop = True
+
+        # TODO add looping functionality
+        try:
+            data = next(self.data_iterator)
+        except StopIteration:
+            if loop and len(self.loaded_data) > 0:
+                # re-initialize iterator to yield data next time
+                self.data_iterator = iter(self.loaded_data)
+
+            return False
+
+        print(data)
+        # print True
 
         return False  # TODO change
 
