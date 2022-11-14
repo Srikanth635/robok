@@ -33,7 +33,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 CollectionReaderAnnotator(descriptor=cr_fr_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 PointcloudCropAnnotator(),
-                PlaneAnnotator(),
-                PointCloudClusterExtractor(),
+                #PlaneAnnotator(),
+                #PointCloudClusterExtractor(),
             ])
         return seq
