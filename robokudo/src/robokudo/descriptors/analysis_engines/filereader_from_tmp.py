@@ -21,7 +21,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         Basic demo to read from the local filesystem into RK
         """
         cr_fr_camera_config = robokudo.descriptors.camera_configs.config_filereader_playback.CameraConfig()
-        cr_fr_camera_config.loop = False
+        cr_fr_camera_config.loop = True
         cr_fr_config = CollectionReaderAnnotator.Descriptor(
             camera_config=cr_fr_camera_config,
             camera_interface=robokudo.io.file_reader_interface.FileReaderInterface(cr_fr_camera_config))

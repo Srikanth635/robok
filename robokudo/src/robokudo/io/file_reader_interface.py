@@ -3,10 +3,12 @@ import json
 
 import cv2
 import rospkg
+from typing import Optional
 
 import robokudo.io.camera_interface
 import robokudo.io.storage
 import robokudo.utils.type_conversion
+import robokudo.utils.o3d_helper
 from pathlib import Path
 
 from robokudo.cas import CASViews
@@ -16,16 +18,45 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
     """
     CameraInterface that can read stored data from your local filesystem.
     Data must be read from a directory that shall have the following files:
-      - rk_TIMESTAMP_color.jpg
-      - rk_TIMESTAMP_depth.png
+      - rk_TIMESTAMP_color_image.jpg
+      - rk_TIMESTAMP_depth_image.png
       - rk_TIMESTAMP_cam_info.json
     Please note that rk_ is the default prefix, but could be changed.
+    The data type (the part before the file extension) is derived from the CASViews.x that have been recorded.
 
     Data from the filesystem is read once during initialization.
 
     Please consider using the StorageReaderInterface, as we rather focus on developing that interface.
     This interface is mostly used for simple use cases in unit tests, small demos, etc.
     """
+
+    class DictIteratorReader:
+        def __init__(self, data=dict(), data_sequence=[]):
+            self.index = None
+            self.data = data
+            self.data_sequence = data_sequence
+
+            assert (len(data_sequence) == len(data))
+
+            self.reset_cursor()
+
+        def reset_cursor(self):
+            if len(self.data_sequence) > 0:
+                self.index = 0
+            else:
+                self.index = None
+
+        def cursor_has_data(self):
+            return self.index < len(self.data_sequence)
+
+        def get_next_data(self) -> Optional[dict]:
+            if not self.cursor_has_data():
+                return None
+
+            data = self.data[self.data_sequence[self.index]]
+            self.index += 1
+
+            return data
 
     def __init__(self, camera_config):
         super().__init__(camera_config)
@@ -81,43 +112,52 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
             self.loaded_paths[matched_timestamp][matched_data_type] = file_path
 
             # Load the actual content
-            if matched_data_type == "color" or matched_data_type == "depth":
+            # data is named by the CASViews during recording time. So mathc against these
+            if matched_data_type == CASViews.COLOR_IMAGE or matched_data_type == CASViews.DEPTH_IMAGE:
                 self.loaded_data[matched_timestamp][matched_data_type] = cv2.imread(str(file_path))
-            elif matched_data_type == "cam_info":
+            elif matched_data_type == CASViews.CAM_INFO:
                 with open(str(file_path)) as fp:
                     cam_info_json = json.load(fp)
                     self.loaded_data[matched_timestamp][matched_data_type] = \
                         robokudo.utils.type_conversion.ros_cam_info_from_dict(cam_info_json)
 
+        # Bring the loaded data into the sequence we'd like to iterate it over
+        # => We sort by the timestamp (smallest value first)
+        # This list will contain the keys in the order we want to process them
+        # self.loaded_data_sequence = list(iter(self.loaded_data))
+        # self.loaded_data_index = None
+        # if len(self.loaded_data_sequence) > 0:
+        #    self.loaded_data_index = 0
+
+        # self.data_iterator = iter(self.loaded_data)
+
+        # Initialize the main datastructure that we use to access the data
+        # iteratively and to be able to peek into it for checking if data is available
+        self.data_reader = FileReaderInterface.DictIteratorReader(data=self.loaded_data,
+                                                                  data_sequence=list(iter(self.loaded_data)))
+
         self.initialized = True
-        self.data_iterator = iter(self.loaded_data)
 
     def has_new_data(self):
         if not self.initialized:
             return False
 
-        loop = True
+        # Check if we have to reinitialize the cursor after we hit the end of the recorded data
+        if self.camera_config.loop and not self.data_reader.cursor_has_data():
+            self.data_reader.reset_cursor()
 
-        # TODO add looping functionality
-        try:
-            data = next(self.data_iterator)
-        except StopIteration:
-            if loop and len(self.loaded_data) > 0:
-                # re-initialize iterator to yield data next time
-                self.data_iterator = iter(self.loaded_data)
-
-            return False
-
-        print(data)
-        # print True
-
-        return False  # TODO change
-
-        ## Check if we have to reinitialize the cursor after we hit the end of the recorded data
-        # if self.camera_config.loop and not self.reader.cursor_has_frames():
-        #    self.reader.reset_cursor()
-
-        # return self.reader.cursor_has_frames()
+        return self.data_reader.cursor_has_data()
 
     def set_data(self, cas: robokudo.cas.CAS):
-        pass
+        data = self.data_reader.get_next_data()
+
+        cas.set(CASViews.COLOR_IMAGE, data[CASViews.COLOR_IMAGE])
+        cas.set(CASViews.DEPTH_IMAGE, data[CASViews.DEPTH_IMAGE])
+
+        cam_info = data[CASViews.CAM_INFO]
+        cam_info.height = 960  # Kinect hack ...
+        cas.set(CASViews.CAM_INFO, cam_info)
+
+        cas.set(CASViews.CAM_INTRINSIC,
+                robokudo.utils.o3d_helper.o3d_cam_intrinsics_from_ros_cam_info(data[CASViews.CAM_INFO]))
+        cas.set(CASViews.COLOR2DEPTH_RATIO, (0.5, 0.5))

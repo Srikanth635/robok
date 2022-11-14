@@ -59,6 +59,7 @@ class ROSCameraInterface(CameraInterface):
         return True
 
     def set_o3d_cam_intrinsics_from_ros_cam_info(self):
+        # TODO Use o3d_helper.o3d_cam_intrinsics_from_ros_cam_info(cam_info):
         # Construct o3d camera intrinsics from cam info in CAS
         self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
         width = self.cam_info.width

@@ -41,6 +41,18 @@ class FileWriter(robokudo.annotators.core.BaseAnnotator):
         else:
             self.rk_logger.error(f"{self.descriptor.parameters.target_dir} is not existing or not a directory")
 
+    def generate_full_file_path_(self, cas_view: str, file_extension: str):
+        """
+        Generate the full filename and path where data should be stored.
+
+        :param cas_view: One of the definitions from CASView.X
+        :param file_extension: .jpg, .png, etc.
+        :return: A string with the full path according to our naming scheme.
+        """
+        fn_prefix = self.descriptor.parameters.filename_prefix
+        timestamp = self.get_cas().timestamp
+        return str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_{cas_view}.{file_extension}"))
+
     def update(self):
         start_timer = default_timer()
 
@@ -48,18 +60,15 @@ class FileWriter(robokudo.annotators.core.BaseAnnotator):
             print(f'FileWriter has not been properly instantiated. Check error log for __init__ errors.')
             return py_trees.Status.FAILURE
 
-        timestamp = self.get_cas().timestamp
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
         depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
         cam_info = self.get_cas().get(CASViews.CAM_INFO)
 
-        fn_prefix = self.descriptor.parameters.filename_prefix
-
-        cv2.imwrite(str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_color.jpg")), color)
-        cv2.imwrite(str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_depth.png")), depth)
+        cv2.imwrite(self.generate_full_file_path_(cas_view=CASViews.COLOR_IMAGE, file_extension="jpg"), color)
+        cv2.imwrite(self.generate_full_file_path_(cas_view=CASViews.DEPTH_IMAGE, file_extension="png"), depth)
 
         cam_info_dict = robokudo.utils.type_conversion.ros_cam_info_to_dict(cam_info)
-        with open(str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_cam_info.json")), "w") as fp:
+        with open(str(self.generate_full_file_path_(cas_view=CASViews.CAM_INFO, file_extension="json")), "w") as fp:
             json.dump(cam_info_dict, fp)
 
         end_timer = default_timer()
