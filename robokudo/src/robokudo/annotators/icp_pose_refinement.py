@@ -58,7 +58,7 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             ply_model = o3d.io.read_point_cloud(str(ply_path))
             self.class_name_to_ply_model['JeroenCup'] = ply_model
 
-    # TODO Rewrite this based on the data path
+    # TODO Rewrite this so that we can load multiple files from the directory at once
     def get_model_path(self, class_name: str = ""):
         if self.descriptor.parameters.ros_pkg_path is not None:
             # if using ros_pkg_path, data_path has to be set as well!
@@ -87,7 +87,6 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             self.rk_logger.error(f"No ply model found at '{ply_path}'")
         return ply_path
 
-    # def update(self):
     def compute(self, success: Queue, feedback_message: Queue):
         start_timer = default_timer()
 
