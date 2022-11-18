@@ -24,6 +24,9 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.BaseAnnotator):
 
     Please note, that of today we can only refine against one model that has been loaded in the beginning.
     self.class_name_to_ply_model could be extended in the future to cope with this limitation.
+
+    PointCloud models can be easily generated from meshes by using the tool CloudCompare.
+    Check out the "Sample points on a mesh" feature.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
