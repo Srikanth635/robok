@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 import os
 
-import rospkg
-
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 import argparse
 import logging
-from pathlib import Path
 
 import rosnode
 import re
@@ -23,6 +20,7 @@ import robokudo.garden
 from robokudo.utils.tree import setup_with_descendants_rk
 from robokudo.utils.logging_configuration import configure_logging
 from robokudo.utils.module_loader import ModuleLoader
+from robokudo.utils.file_loader import FileLoader
 
 
 ##############################################################################
@@ -83,17 +81,12 @@ def main(ae: str, ros_pkg: str, include_gui: bool = True):
 
 
 def get_logging_levels_path():
-    rospack = rospkg.RosPack()
-    try:
-        package_path = Path(rospack.get_path(robokudo.defs.PACKAGE_NAME))
-    except:
-        raise Exception(f"ROS package with name '{robokudo.defs.PACKAGE_NAME}' does not exist")
-    else:
-        ll_path = package_path.joinpath("scripts").joinpath("logging_levels.yaml")
-        if not ll_path.exists():
-            logger.error(
-                f"there is no logging_levels.yaml at '{ll_path}'")
-        return ll_path
+    package_path = robokudo.utils.file_loader.FileLoader().get_ros_pkg_path(robokudo.defs.PACKAGE_NAME)
+
+    ll_path = package_path.joinpath("scripts").joinpath("logging_levels.yaml")
+    if not ll_path.exists():
+        raise OSError(f"there is no logging_levels.yaml at '{ll_path}'")
+    return ll_path
 
 
 if __name__ == '__main__':
