@@ -1,8 +1,7 @@
 import py_trees
 import pytest
-from robokudo.pipeline import Pipeline
-from robokudo.annotators.core import BaseAnnotator
 import robokudo.utils
+import robokudo.utils.file_loader
 
 
 @pytest.fixture(scope=u'module')
@@ -101,3 +100,30 @@ class TestUtils(object):
 
         assert (robokudo.utils.tree.get_scoped_name(leaf_behaviour, py_trees.Sequence) ==
                 "Behaviour")
+
+    ######################
+    # FileLoader         #
+    ######################
+
+    def test_file_loader_find_robokudo(self, function_setup):
+        file_loader = robokudo.utils.file_loader.FileLoader()
+        file_loader.get_ros_pkg_path("robokudo")
+
+    def test_file_loader_non_existing_ros_package(self, function_setup):
+        file_loader = robokudo.utils.file_loader.FileLoader()
+        with pytest.raises(OSError):
+            file_loader.get_ros_pkg_path("skdaopsi2098392183robokud0")
+
+    def test_file_loader_find_file_in_robokudo(self, function_setup):
+        file_loader = robokudo.utils.file_loader.FileLoader()
+        file_loader.get_path_to_file_in_ros_package("robokudo", "package.xml")
+
+    def test_file_loader_existing_file_in_non_existing_ros_package(self, function_setup):
+        file_loader = robokudo.utils.file_loader.FileLoader()
+        with pytest.raises(OSError):
+            file_loader.get_path_to_file_in_ros_package("skdaopsi2098392183robokud0", "package.xml")
+
+    def test_file_loader_non_existing_file_in_existing_ros_package(self, function_setup):
+        file_loader = robokudo.utils.file_loader.FileLoader()
+        with pytest.raises(OSError):
+            file_loader.get_path_to_file_in_ros_package("robokudo", "skdaopsi2098392183robokud0.xml")

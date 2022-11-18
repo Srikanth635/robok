@@ -28,8 +28,6 @@ class ModuleLoader:
         """
         Get the ros package src path given the name of the package.
 
-        The ros package has to be in located in the same workspace.
-
         Parameters
         ----------
         ros_pkg_name : str
