@@ -1,11 +1,11 @@
 import copy
 import math
 from pathlib import Path
+from queue import Queue
 from timeit import default_timer
 
 import numpy
 import py_trees
-import rospkg
 
 import robokudo.annotators
 import robokudo.annotators.core
@@ -17,7 +17,7 @@ from robokudo.cas import CASViews
 import open3d as o3d
 
 
-class ICPPoseRefinementAnnotator(robokudo.annotators.core.BaseAnnotator):
+class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     """
     Read existing Pose Annotations from a Cluster and try to improve them by applying ICP.
     The model for ICP has to be stated explicitly in the parameters.
@@ -87,7 +87,8 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.rk_logger.error(f"No ply model found at '{ply_path}'")
         return ply_path
 
-    def update(self):
+    # def update(self):
+    def compute(self, success: Queue, feedback_message: Queue):
         start_timer = default_timer()
 
         if self.annotator_deactivated:
