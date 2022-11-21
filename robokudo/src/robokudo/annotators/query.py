@@ -146,10 +146,18 @@ class QueryActionServer(object):
         self._as.start()
         self.query = None
 
-    def send_result(self, result):
-        self._result.result = result
-        self._as.set_succeeded(self._result)
+    def reset_bookkeeping_vars(self):
         self.query = None
+        py_trees.Blackboard().set(BBIdentifier.QUERY_ANSWER, None)
+
+    def send_result(self, result):
+        self._result.res = result
+        self.reset_bookkeeping_vars()
+
+        self._as.set_succeeded(self._result)
+
+    def is_active(self):
+        return self.query is not None  # TODO Use is_active from SimpleActionServer?
 
     def execute_cb(self, goal):
         # Warning: Exception happening in this callback might not crash your program and hide.
@@ -166,16 +174,27 @@ class QueryActionServer(object):
 
         answer = None
         while True:
+            if robokudo.utils.error_handling.get_blackboard_exception() is not None:
+                # Atleast one of the annotators failed - Abort and reset exception conditions
+                self.query = None
+                blackboard.set(BBIdentifier.QUERY_ANSWER, None)
+                exception_text = str(robokudo.utils.error_handling.get_blackboard_exception())
+                robokudo.utils.error_handling.clear_blackboard_exception()
+
+                self._as.set_aborted(text=exception_text)
+                return
+
             answer = blackboard.get(BBIdentifier.QUERY_ANSWER)
             if answer is not None:
                 break
 
             rate.sleep()
+        self.send_result(answer)
 
-        self._result.res = answer
+        # self._result.res = answer
 
-        # Reset values for action server communication
-        blackboard.set(BBIdentifier.QUERY_ANSWER, None)
-        self.query = None
+        ## Reset values for action server communication
+        # blackboard.set(BBIdentifier.QUERY_ANSWER, None)
+        # self.query = None
 
-        self._as.set_succeeded(self._result)
+        # self._as.set_succeeded(self._result)

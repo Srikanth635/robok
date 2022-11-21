@@ -16,6 +16,7 @@ import robokudo.annotators.outputs
 import robokudo.types.annotation
 import robokudo.types.scene
 import robokudo.utils.cv_helper
+import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 
 

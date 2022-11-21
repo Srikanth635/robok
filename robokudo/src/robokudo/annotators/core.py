@@ -11,6 +11,7 @@ import py_trees
 import rospy
 from timeit import default_timer as timer
 
+
 from robokudo.utils.module_loader import ModuleLoader
 import robokudo.pipeline
 import robokudo.cas
@@ -204,6 +205,7 @@ class ActionClientAnnotator(BaseAnnotator):
     An annotator base that can be used to work with a ros action server.
     """
     ros_pkg_name = robokudo.defs.PACKAGE_NAME
+
     # name = "action_client_annotator"
 
     class Descriptor(BaseAnnotator.Descriptor):
@@ -219,7 +221,7 @@ class ActionClientAnnotator(BaseAnnotator):
 
             self.parameters = Parameters()
 
-    def __init__(self, name : str= 'ActionClientAnnotator', descriptor=Descriptor()):
+    def __init__(self, name: str = 'ActionClientAnnotator', descriptor=Descriptor()):
         super(ActionClientAnnotator, self).__init__(name=name,
                                                     ros_pkg_name=self.ros_pkg_name,
                                                     descriptor=descriptor)
@@ -227,7 +229,7 @@ class ActionClientAnnotator(BaseAnnotator):
         self._last_goal = None
         self._last_result = None
         self._last_feedback = None
-        self._result_is_novel = False # TODO should this be a mutex or otherwise thread-safe var?
+        self._result_is_novel = False  # TODO should this be a mutex or otherwise thread-safe var?
         self._waiting_for_result = False
 
     def setup(self, timeout):
