@@ -178,10 +178,16 @@ class ThreadedAnnotator(BaseAnnotator):
         if self.success_queue.empty():
             return py_trees.common.Status.SUCCESS
 
-        if not self.success_queue.get():
+        success_feedback = self.success_queue.get()
+        if not success_feedback:
             return py_trees.common.Status.FAILURE
 
-        return py_trees.common.Status.SUCCESS
+        if not isinstance(success_feedback, py_trees.Status):
+            self.rk_logger.error("Your ThreadedAnnotator put a non-status value into the success_queue parameter")
+            return py_trees.common.Status.FAILURE
+
+        return success_feedback
+        # return py_trees.common.Status.SUCCESS
 
     def compute(self, success: Queue, feedback_message: Queue):
         """

@@ -168,33 +168,25 @@ class QueryActionServer(object):
         rk_logger.info(f"Received query: {goal.obj}")
         self.query = goal.obj
 
-        blackboard = py_trees.Blackboard()
+        # blackboard =
 
         rate = rospy.Rate(5)  # in hz
 
-        answer = None
+        # answer = None
         while True:
             if robokudo.utils.error_handling.get_blackboard_exception() is not None:
                 # Atleast one of the annotators failed - Abort and reset exception conditions
-                self.query = None
-                blackboard.set(BBIdentifier.QUERY_ANSWER, None)
+                self.reset_bookkeeping_vars()
+
                 exception_text = str(robokudo.utils.error_handling.get_blackboard_exception())
                 robokudo.utils.error_handling.clear_blackboard_exception()
-
                 self._as.set_aborted(text=exception_text)
                 return
 
-            answer = blackboard.get(BBIdentifier.QUERY_ANSWER)
+            answer = py_trees.Blackboard().get(BBIdentifier.QUERY_ANSWER)
             if answer is not None:
                 break
 
             rate.sleep()
+
         self.send_result(answer)
-
-        # self._result.res = answer
-
-        ## Reset values for action server communication
-        # blackboard.set(BBIdentifier.QUERY_ANSWER, None)
-        # self.query = None
-
-        # self._as.set_succeeded(self._result)
