@@ -38,11 +38,6 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
-        #q = self.get_cas().get(CASViews.QUERY)
-        #if q.type == 'fail':
-        #    raise Exception("Some Foobar happened")
-        raise Exception("Some Foobar happened")
-
         dbscan_min_cluster_count = 90  # TODO why this is sensitive. Make it a proper descriptor
         min_cluster_count = 1000  # TODO make this a proper descriptor
         min_on_plane_point_count = 90  # TODO make this a proper descriptor
