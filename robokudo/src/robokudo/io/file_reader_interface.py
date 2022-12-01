@@ -47,6 +47,9 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
                 self.index = None
 
         def cursor_has_data(self):
+            if self.index is None:
+                return False
+
             return self.index < len(self.data_sequence)
 
         def get_next_data(self) -> Optional[dict]:
