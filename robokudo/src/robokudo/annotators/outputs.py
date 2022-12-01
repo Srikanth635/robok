@@ -73,7 +73,7 @@ class ClearAnnotatorOutputs(py_trees.Behaviour):
                            robokudo.annotators.outputs.AnnotatorOutputPerPipelineMap))
 
         # TODO This should maybe be a method in BaseAnnotator
-        pipeline = self.parent
+        pipeline = robokudo.utils.tree.find_parent_of_type(self, robokudo.pipeline.Pipeline)
         annotator_outputs = annotator_output_pipeline_map_buffer.map[pipeline.name]
         assert (isinstance(annotator_outputs, robokudo.annotators.outputs.AnnotatorOutputs))
         annotator_outputs.clear_outputs()
