@@ -7,6 +7,7 @@ from robokudo.annotators.testing import SlowAnnotator
 import robokudo.descriptors.camera_configs.config_kinect_robot
 
 import robokudo.io.camera_interface
+import robokudo.idioms
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -25,7 +26,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq = robokudo.pipeline.Pipeline("RWPipeline")
         seq.add_children(
             [
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.idioms.pipeline_init(),
                 CollectionReaderAnnotator(descriptor=kinect_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor", descriptor=image_preprocessor_config),
                 SlowAnnotator("SlowAnnotator"),

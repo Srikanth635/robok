@@ -16,6 +16,7 @@ from robokudo.annotators.camera_viewpoint_visualizer import CameraViewpointVisua
 import robokudo.descriptors.camera_configs.config_mongodb_playback
 import robokudo.io.storage_reader_interface
 import robokudo.tree_components.better_parallel
+import robokudo.idioms
 
 from robokudo.annotators.query import QueryReply, GenerateQueryResult
 
@@ -58,7 +59,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq = robokudo.pipeline.Pipeline("ContPipeline")
         seq.add_children(
             [
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.idioms.pipeline_init(),
 
                 # robokudo.annotators.query.QueryAnnotator(),
                 pre,

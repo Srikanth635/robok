@@ -8,6 +8,7 @@ import robokudo.annotators.query
 import robokudo.descriptors.camera_configs.config_kinect_robot
 
 import robokudo.io.camera_interface
+import robokudo.idioms
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -27,7 +28,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
         seq.add_children(
             [
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.idioms.pipeline_init(),
                 robokudo.annotators.query.QueryAnnotator(),
                 CollectionReaderAnnotator(descriptor=kinect_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),

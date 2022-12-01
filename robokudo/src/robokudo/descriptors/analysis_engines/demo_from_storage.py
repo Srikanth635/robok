@@ -13,6 +13,8 @@ import robokudo.io.storage_reader_interface
 
 import robokudo.behaviours.clear_errors
 
+import robokudo.idioms
+
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
@@ -30,8 +32,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq = robokudo.pipeline.Pipeline("StoragePipeline")
         seq.add_children(
             [
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
-                robokudo.behaviours.clear_errors.ClearErrors(),
+                robokudo.idioms.pipeline_init(),
                 CollectionReaderAnnotator(descriptor=cr_storage_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 PointcloudCropAnnotator(),

@@ -14,6 +14,7 @@ from robokudo.annotators.camera_viewpoint_visualizer import CameraViewpointVisua
 import robokudo.descriptors.camera_configs.config_tiago
 
 import robokudo.io.camera_interface
+import robokudo.idioms
 from robokudo.annotators.query import QueryReply, GenerateQueryResult
 
 
@@ -37,7 +38,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq = robokudo.pipeline.Pipeline("ContPipeline")
         seq.add_children(
             [
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.idioms.pipeline_init(),
 
                 robokudo.annotators.query.QueryAnnotator(),
 

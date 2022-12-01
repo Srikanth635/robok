@@ -16,6 +16,8 @@ import robokudo.annotators.query
 from robokudo.behaviours.action_server_active import ActionServerActive
 from robokudo.behaviours.goal_canceled import GoalCanceled
 
+import robokudo.idioms
+
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
@@ -34,7 +36,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq = robokudo.pipeline.Pipeline("StoragePipeline")
         seq.add_children(
             [
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.idioms.pipeline_init(),
                 robokudo.annotators.query.QueryAnnotator(),
                 CollectionReaderAnnotator(descriptor=cr_storage_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),

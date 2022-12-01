@@ -9,6 +9,7 @@ from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 import robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform
 
 import robokudo.io.camera_interface
+import robokudo.idioms
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -28,7 +29,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq.add_children(
             [
                 # PipelineTrigger(),
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.idioms.pipeline_init(),
                 CollectionReaderAnnotator(descriptor=kinect_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 PointcloudCropAnnotator(),

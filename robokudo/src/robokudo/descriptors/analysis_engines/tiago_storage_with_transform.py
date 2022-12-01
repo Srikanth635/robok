@@ -6,6 +6,7 @@ from robokudo.annotators.storage import StorageWriter
 
 import robokudo.descriptors.camera_configs.config_tiago
 import robokudo.io.camera_interface
+import robokudo.idioms
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
@@ -24,7 +25,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq = robokudo.pipeline.Pipeline()
         seq.add_children(
             [
-                robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.idioms.pipeline_init(),
                 CollectionReaderAnnotator(descriptor=tiago_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 StorageWriter(),
