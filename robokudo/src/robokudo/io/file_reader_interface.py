@@ -126,16 +126,6 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
                     self.loaded_data[matched_timestamp][matched_data_type] = \
                         robokudo.utils.type_conversion.ros_cam_info_from_dict(cam_info_json)
 
-        # Bring the loaded data into the sequence we'd like to iterate it over
-        # => We sort by the timestamp (smallest value first)
-        # This list will contain the keys in the order we want to process them
-        # self.loaded_data_sequence = list(iter(self.loaded_data))
-        # self.loaded_data_index = None
-        # if len(self.loaded_data_sequence) > 0:
-        #    self.loaded_data_index = 0
-
-        # self.data_iterator = iter(self.loaded_data)
-
         # Initialize the main datastructure that we use to access the data
         # iteratively and to be able to peek into it for checking if data is available
         self.data_reader = FileReaderInterface.DictIteratorReader(data=self.loaded_data,
@@ -157,14 +147,13 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
         data = self.data_reader.get_next_data()
 
         cas.set(CASViews.COLOR_IMAGE, data[CASViews.COLOR_IMAGE])
-
-        # TODO Find out why depth data is zero
         cas.set(CASViews.DEPTH_IMAGE, data[CASViews.DEPTH_IMAGE])
 
         cam_info = data[CASViews.CAM_INFO]
-        cam_info.height = 960  # Kinect hack ...
+        if self.camera_config.kinect_height_fix_mode:
+            cam_info.height = 960  # Kinect hack ...
         cas.set(CASViews.CAM_INFO, cam_info)
 
         cas.set(CASViews.CAM_INTRINSIC,
                 robokudo.utils.o3d_helper.o3d_cam_intrinsics_from_ros_cam_info(data[CASViews.CAM_INFO]))
-        cas.set(CASViews.COLOR2DEPTH_RATIO, (0.5, 0.5))
+        cas.set(CASViews.COLOR2DEPTH_RATIO, self.camera_config.color2depth_ratio)
