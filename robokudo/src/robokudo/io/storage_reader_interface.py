@@ -14,7 +14,7 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
     def __init__(self, camera_config):
         super().__init__(camera_config)
         self.storage = robokudo.io.storage.Storage()
-        self.reader = self.storage.Reader()
+        self.reader = self.storage.ListReader()
 
     def has_new_data(self):
         # Check if we have to reinitialize the cursor after we hit the end of the recorded data
@@ -24,7 +24,6 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
         return self.reader.cursor_has_frames()
 
     def set_data(self, cas: robokudo.cas.CAS):
-
         cas_frame = self.reader.get_next_frame()
         # Restore the views from the individual documents
         cas_frame['views'] = {}

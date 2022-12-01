@@ -4,7 +4,7 @@ from enum import Enum
 from pathlib import Path
 from typing import List
 
-import rospkg
+import robokudo.utils.file_loader
 
 
 class RobokudoModuleType(Enum):
@@ -28,8 +28,6 @@ class ModuleLoader:
         """
         Get the ros package src path given the name of the package.
 
-        The ros package has to be in located in the same workspace.
-
         Parameters
         ----------
         ros_pkg_name : str
@@ -40,19 +38,17 @@ class ModuleLoader:
         ros_pkg_path : Path
             path object with the ros package path
         """
-        rospack = rospkg.RosPack()
-        try:
-            package_path = Path(rospack.get_path(ros_pkg_name))
-        except:
-            raise Exception(f"ROS package with name '{ros_pkg_name}' does not exist")
-        else:
-            self.logger.debug(f"found ros package path: {package_path}")
-            src_path = package_path.joinpath("src").joinpath(ros_pkg_name)
-            if not src_path.exists():
-                self.logger.error(
-                    f"there is no source directory in the robokudo package '{package_path}', "
-                    f"expected: {src_path}")
-            return src_path
+        file_loader = robokudo.utils.file_loader.FileLoader()
+        package_path = file_loader.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
+
+        self.logger.debug(f"found ros package path: {package_path}")
+        src_path = package_path.joinpath("src").joinpath(ros_pkg_name)
+        if not src_path.exists():
+            raise OSError(
+                f"there is no source directory in the robokudo package '{package_path}', "
+                f"expected: {src_path}")
+
+        return src_path
 
     def _get_module_dir_path(self, package_src_path: Path, module_type: RobokudoModuleType):
         """

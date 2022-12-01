@@ -18,6 +18,7 @@ class Storage:
     and the representation that MongoDB can store (mainly Dict).
     """
 
+    @DeprecationWarning  # Use ListReader instead for better pymongo compatibility across versions
     class Reader:
         def __init__(self):
             client = MongoClient()
@@ -38,6 +39,43 @@ class Storage:
                 return None
 
             return self.cursor.next()
+
+    class ListReader:
+        """
+        Database Model class that reads all matching records into a list which is used to iterate over the data.
+        This allows to easily combine the reading of DB records in conjunction with the way the CollectionReader
+        is checking for new data.
+        """
+
+        def __init__(self):
+            client = MongoClient()
+            self.db_reader = client.rk_scenes
+            self.index = None
+            self.data = []
+
+            self.reset_cursor()
+
+        def reset_cursor(self):
+            self.data.clear()
+            for data in self.db_reader.cas.find():
+                self.data.append(data)
+
+            if len(self.data) > 0:
+                self.index = 0
+            else:
+                self.index = None
+
+        def cursor_has_frames(self):
+            return self.index < len(self.data)
+
+        def get_next_frame(self) -> Optional[dict]:
+            if not self.cursor_has_frames():
+                return None
+
+            data = self.data[self.index]
+            self.index += 1
+
+            return data
 
     def __init__(self):
         self.client = MongoClient()
