@@ -15,6 +15,7 @@ import robokudo.types.scene
 import robokudo.types.cv
 import robokudo.utils.o3d_helper
 import robokudo.utils.transform
+import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 from queue import Queue
 from scipy.spatial.transform import Rotation as R
@@ -36,12 +37,11 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         super(PointCloudClusterExtractor, self).__init__(name)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
-    def compute(self, success: Queue, feedback_message: Queue):
-        self.rk_logger.error(f"1 PCE Thread exception is {robokudo.utils.error_handling.get_blackboard_exception()}")
-        q = self.get_cas().get(CASViews.QUERY)
-        self.rk_logger.error(f"2 PCE Thread exception is {robokudo.utils.error_handling.get_blackboard_exception()}")
-        if q.type == 'fail':
-            raise Exception("Some Foobar happened")
+    def compute(self):
+        #q = self.get_cas().get(CASViews.QUERY)
+        #if q.type == 'fail':
+        #    raise Exception("Some Foobar happened")
+        raise Exception("Some Foobar happened")
 
         dbscan_min_cluster_count = 90  # TODO why this is sensitive. Make it a proper descriptor
         min_cluster_count = 1000  # TODO make this a proper descriptor
@@ -186,7 +186,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             roi = object_hypothesis.roi.roi
 
             object_hypothesis.roi.mask = mask[roi.pos.y: roi.pos.y + roi.height,
-                                              roi.pos.x: roi.pos.x + roi.width]
+                                         roi.pos.x: roi.pos.x + roi.width]
             object_hypothesis.roi.mask = cv2.dilate(object_hypothesis.roi.mask, self.DILATION_KERNEL, iterations=1)
 
             self.get_cas().annotations.append(object_hypothesis)
@@ -224,7 +224,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         # mask[all_y, all_x] = (255, 255, 255)
         mask = cv2.dilate(mask, self.DILATION_KERNEL, iterations=1)
         # make mask a 3 channel mask in order to make it work with addWeighted
-        mask3d = np.stack((mask,mask,mask), axis=2)
+        mask3d = np.stack((mask, mask, mask), axis=2)
 
         visualization_img = cv2.addWeighted(color, 0.5, mask3d, 0.5, 0)
 

@@ -87,7 +87,7 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             self.rk_logger.error(f"No ply model found at '{ply_path}'")
         return ply_path
 
-    def compute(self, success: Queue, feedback_message: Queue):
+    def compute(self):
         start_timer = default_timer()
 
         if self.annotator_deactivated:

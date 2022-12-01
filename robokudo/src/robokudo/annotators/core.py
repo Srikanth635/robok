@@ -111,12 +111,104 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         return self.get_annotator_outputs().outputs[self.name]
 
 
+# This class is based on https://stackoverflow.com/a/32913813
+class Worker(object):
+    """
+    Custom Worker/Thread class to be able to access occured exceptions and returns
+    to handle them in the caller process.
+    """
+
+    def __init__(self, fn, args=()):
+        self.future = Future()
+        self._fn = fn
+        self._args = args
+
+    def start(self, callback=None):
+        self._callback = callback
+        self.future.set_running_or_notify_cancel()
+        thread = threading.Thread(target=self.run, args=())
+        thread.start()
+        return thread
+
+    def run(self):
+        try:
+            self.future.set_result(self._fn(*self._args))
+        except BaseException as e:
+            self.future.set_exception(e)
+
+        if (self._callback):
+            self._callback(self.future.result())
+
+
 class ThreadedAnnotator(BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator", descriptor=BaseAnnotator.Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
         super(ThreadedAnnotator, self).__init__(name, descriptor)
+        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.compute_worker = None
+        self.compute_worker_started = False
+        self.compute_worker_thread = None
+
+    def initialise(self):
+        """
+        Called when first tick is received and anytime status is not running after.
+        """
+        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.compute_worker = Worker(self.compute)
+
+    def update(self):
+        """
+        Called every time the behavior is ticked.
+        """
+        self.rk_logger.debug("%s.update()" % self.__class__.__name__)
+        if self.compute_worker.future.running():
+            return py_trees.common.Status.RUNNING
+        elif not self.compute_worker_started:
+            self.compute_worker = Worker(self.compute)
+            self.compute_worker_thread = self.compute_worker.start()
+            self.compute_worker_started = True
+            return py_trees.common.Status.RUNNING
+
+        self.compute_worker_thread.join()
+        self.compute_worker_started = False
+        exc = self.compute_worker.future.exception()
+        print('exception?', exc)
+        result = self.compute_worker.future.result()
+        print('result', result)
+
+        if result is None:
+            self.rk_logger.error("Your Annotator didn't return a Status. Please fix. Will return SUCCESS.")
+            return py_trees.Status.SUCCESS
+
+        return result
+
+    def compute(self):
+        """
+        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        """
+        self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
+        time.sleep(0.5)  # in s
+        self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
+
+    def terminate(self, new_status):
+        """
+        Called whenever behavior switches to !RUNNING state.
+        new_status can be SUCCESS, FAILURE or INVALID
+        """
+        #TODO Handle running thread?
+        self.rk_logger.debug(
+            "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+
+@DeprecationWarning
+class LegacyThreadedAnnotator(BaseAnnotator):
+    def __init__(self, name="LegacyThreadedAnnotator", descriptor=BaseAnnotator.Descriptor()):
+        """
+        Default construction. Minimal one-time init!
+        """
+        super(LegacyThreadedAnnotator, self).__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.compute_thread = None
         self.compute_thread_started = None
@@ -188,95 +280,6 @@ class ThreadedAnnotator(BaseAnnotator):
         # return py_trees.common.Status.SUCCESS
 
     def compute(self, success: Queue, feedback_message: Queue):
-        """
-        This method is doing the heavy lifting of the annotator, if it takes to long to run.
-        """
-        self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
-        time.sleep(0.5)  # in s
-        self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
-
-    def terminate(self, new_status):
-        """
-        Called whenever behavior switches to !RUNNING state.
-        new_status can be SUCCESS, FAILURE or INVALID
-        """
-        self.rk_logger.debug(
-            "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
-
-
-# This class is based on https://stackoverflow.com/a/32913813
-class Worker(object):
-    """
-    Custom Worker/Thread class to handle exceptions and returns
-
-    """
-
-    def __init__(self, fn, args=()):
-        self.future = Future()
-        self._fn = fn
-        self._args = args
-
-    def start(self, cb=None):
-        self._cb = cb
-        self.future.set_running_or_notify_cancel()
-        thread = threading.Thread(target=self.run, args=())
-        thread.start()
-        return thread
-
-    def run(self):
-        try:
-            self.future.set_result(self._fn(*self._args))
-        except BaseException as e:
-            self.future.set_exception(e)
-
-        if (self._cb):
-            self._cb(self.future.result())
-
-
-class FutureWorkerAnnotator(BaseAnnotator):
-    def __init__(self, name="FutureWorkerAnnotator", descriptor=BaseAnnotator.Descriptor()):
-        """
-        Default construction. Minimal one-time init!
-        """
-        super(FutureWorkerAnnotator, self).__init__(name, descriptor)
-        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
-        self.compute_worker = None
-
-    def initialise(self):
-        """
-        Called when first tick is received and anytime status is not running after.
-        """
-        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
-        self.compute_worker = Worker(self.compute)
-        self.compute_worker_started = False
-        self.compute_worker_thread = None
-
-    def update(self):
-        """
-        Called every time the behavior is ticked.
-        """
-        self.rk_logger.debug("%s.update()" % self.__class__.__name__)
-        if self.compute_worker.future.running():
-            return py_trees.common.Status.RUNNING
-        elif not self.compute_worker_started:
-            self.compute_worker = Worker(self.compute)
-            self.compute_worker_thread = self.compute_worker.start()
-            self.compute_worker_started = True
-            return py_trees.common.Status.RUNNING
-
-        self.compute_worker_thread.join()
-        exc = self.compute_worker.future.exception()
-        print('exception?', exc)
-        result = self.compute_worker.future.result()
-        print('result', result)
-
-        if result is None:
-            self.rk_logger.error("Your Annotator didn't return a Status. Please fix. Will return SUCCESS.")
-            return py_trees.Status.SUCCESS
-
-        return result
-
-    def compute(self):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """

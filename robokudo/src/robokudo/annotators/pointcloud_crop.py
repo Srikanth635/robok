@@ -44,8 +44,14 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
 
+
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
         start_timer = default_timer()
+
+        # q = self.get_cas().get(CASViews.QUERY)
+        # if q.type == 'failc':
+        #     raise Exception("Some Foobar happened")
 
         cloud = self.get_cas().get(CASViews.CLOUD)
         # cloud_organized = self.get_cas().get(CASViews.CLOUD_ORGANIZED)

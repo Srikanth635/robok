@@ -19,7 +19,7 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     def __init__(self, name="PlaneAnnotator", ):
         super(PlaneAnnotator, self).__init__(name)
 
-    def compute(self, success: Queue, feedback_message: Queue):
+    def compute(self):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
         # print(f"Loaded cloud with {len(cloud.points)} points")
