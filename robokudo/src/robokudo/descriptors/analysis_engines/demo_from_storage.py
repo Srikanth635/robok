@@ -11,6 +11,8 @@ import robokudo.descriptors.camera_configs.config_mongodb_playback
 
 import robokudo.io.storage_reader_interface
 
+import robokudo.behaviours.clear_errors
+
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
@@ -29,6 +31,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq.add_children(
             [
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+                robokudo.behaviours.clear_errors.ClearErrors(),
                 CollectionReaderAnnotator(descriptor=cr_storage_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 PointcloudCropAnnotator(),
