@@ -52,7 +52,7 @@ source ~/robokudo_ws/devel/setup.bash
 - Go to File → Settings → Project: <folder you selected earlier> → Python interpreter
 - Click on the little cog icon next to the Project Interpreter and select 'Add'. Create a new 'Virtualenv Environment' in /home/YOURUSERNAME/rk_venv . The BaseInterpreter can be left on the default (It should be the system python under /usr/bin/python3.X). **Activate 'Inherit global site-packages'.**
 - Close the settings and go to 'Python Console' in the lower part of the Pycharm GUI. `import rospy` Should work there now. 
-- In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Sources Root . Check out the giskard tutorial above to see a screenshot of that.
+- In the project file explorer on the left, go to devel → lib → python3 → dist-packages. It should contain 'robokudo_msgs'. Rightclick the **dist-packages folder** → 'Mark directory as' → Sources Root . Check out the giskard tutorial above to see a screenshot of that. If the python3 folder doesn't exist, please make sure that you called  `catkin build` in the previous step after cloning RoboKudo.
 - Mark the 'src' directory of robokudo also as 'Source'. Analogous to the previous step. The path should be robokudo_ws/src/robokudo/robokudo/src
 - Install/update the pip dependencies for your virtual environment. In PyCharm, go to File → Settings → Project: <folder you selected earlier> → Project interpreter, and install the following packages:
 ```
