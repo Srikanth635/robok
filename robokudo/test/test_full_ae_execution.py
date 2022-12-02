@@ -49,7 +49,7 @@ class TestFullAEExecution(object):
         robokudo.utils.tree.setup_with_descendants_rk(ae_root)
         rate = rospy.Rate(5)  # in hz
         i = 0
-        max_iterations = 10000  # give up if tree is stuck
+        max_iterations = 200  # give up if tree is stuck
         while not rospy.is_shutdown() and i < max_iterations:
             ae_root.tick()
             i = i + 1
