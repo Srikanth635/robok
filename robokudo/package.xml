@@ -67,6 +67,7 @@
   <depend>robokudo_msgs</depend>
   <depend>rospy_message_converter</depend>
   <depend>ddynamic_reconfigure_python</depend>
+  <depend>tf</depend>
 
 
 
