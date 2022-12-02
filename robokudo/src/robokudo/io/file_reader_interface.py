@@ -76,7 +76,7 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
                     f"Please adjust your camera config.")
             else:
                 target_dir_path = package_path.joinpath(camera_config.target_dir)
-                if not target_dir_path.exists() or not self.target_dir_path.is_dir():
+                if not target_dir_path.exists() or not target_dir_path.is_dir():
                     raise Exception(f"{str(target_dir_path)} is not existing or not a directory.")
 
                 self.target_dir = str(target_dir_path)

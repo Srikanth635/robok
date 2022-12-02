@@ -10,7 +10,9 @@ from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.pipeline import Pipeline
 import robokudo.garden
 import robokudo.descriptors.camera_configs.config_mongodb_playback
+import robokudo.descriptors.camera_configs.config_filereader_playback
 import robokudo.io.storage_reader_interface
+import robokudo.io.file_reader_interface
 import robokudo.defs
 
 
@@ -31,17 +33,22 @@ class TestFullAEExecution(object):
     def test_run_simple_ae_successfully(self, function_setup):
         rospy.init_node(robokudo.defs.TEST_ROS_NODE_NAME)
 
-        cr_storage_camera_config = robokudo.descriptors.camera_configs.config_mongodb_playback.CameraConfig()
-        cr_storage_camera_config.loop = False
-        cr_storage_config = CollectionReaderAnnotator.Descriptor(
-            camera_config=cr_storage_camera_config,
-            camera_interface=robokudo.io.storage_reader_interface.StorageReaderInterface(cr_storage_camera_config))
+        cr_fr_camera_config = robokudo.descriptors.camera_configs.config_filereader_playback.CameraConfig()
+        cr_fr_camera_config.loop = False
+        cr_fr_camera_config.target_ros_package = 'robokudo_test_data'
+        cr_fr_camera_config.target_dir = 'data'
+        cr_fr_camera_config.kinect_height_fix_mode = True
+        cr_fr_camera_config.color2depth_ratio = (0.5, 0.5)
+
+        cr_fr_config = CollectionReaderAnnotator.Descriptor(
+            camera_config=cr_fr_camera_config,
+            camera_interface=robokudo.io.file_reader_interface.FileReaderInterface(cr_fr_camera_config))
 
         seq = robokudo.pipeline.Pipeline("StoragePipeline")
         seq.add_children(
             [
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
-                CollectionReaderAnnotator(descriptor=cr_storage_config),
+                CollectionReaderAnnotator(descriptor=cr_fr_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
             ])
 
