@@ -53,6 +53,7 @@ class TestFullAEExecution(object):
         while not rospy.is_shutdown() and i < max_iterations:
             ae_root.tick()
             i = i + 1
+            print(f"Tick {i}")
 
             assert (isinstance(ae_root.root, py_trees.decorators.OneShot))
 
