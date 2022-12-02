@@ -4,7 +4,7 @@ RUN apt-get update && apt-get -y upgrade
 RUN apt-get install -y python3-pip python3-catkin-tools python3-catkin-pkg \
     python3-rosdep python3-wstool ros-noetic-rqt-py-trees  \
     ros-noetic-ddynamic-reconfigure-python ros-noetic-py-trees-ros  \
-    git ros-noetic-cv-bridge
+    git ros-noetic-cv-bridge ros-noetic-tf
 # RUN source /opt/ros/noetic/setup.bash #update environment variable regarding ROS where my ROS commands located
 RUN mkdir -p /robokudo_ws/src
 WORKDIR /robokudo_ws/src
