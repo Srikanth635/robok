@@ -1,6 +1,7 @@
 import py_trees
 import pytest
 import rospy
+import typing
 
 import robokudo.cas
 import robokudo.types.annotation
@@ -14,6 +15,7 @@ import robokudo.descriptors.camera_configs.config_filereader_playback
 import robokudo.io.storage_reader_interface
 import robokudo.io.file_reader_interface
 import robokudo.defs
+import robokudo.utils.tree_execution
 
 
 @pytest.fixture(scope=u'module')
@@ -44,7 +46,7 @@ class TestFullAEExecution(object):
             camera_config=cr_fr_camera_config,
             camera_interface=robokudo.io.file_reader_interface.FileReaderInterface(cr_fr_camera_config))
 
-        seq = robokudo.pipeline.Pipeline("StoragePipeline")
+        seq = robokudo.pipeline.Pipeline("TestPipeline")
         seq.add_children(
             [
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
@@ -52,29 +54,5 @@ class TestFullAEExecution(object):
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
             ])
 
-        ae_root = robokudo.garden.grow_tree(seq, include_gui=False, run_once=True)
-        robokudo.utils.tree.setup_with_descendants_rk(ae_root)
-        rate = rospy.Rate(5)  # in hz
-        i = 0
-        max_iterations = 200  # give up if tree is stuck
-        while not rospy.is_shutdown() and i < max_iterations:
-            ae_root.tick()
-            i = i + 1
-            print(f"Tick {i}")
-
-            assert (isinstance(ae_root.root, py_trees.decorators.OneShot))
-
-            one_shot = ae_root.root
-            # Is execution done? OneShot should either be FAILURE or SUCCESS. Otherwise the tree has to be ticked longer
-            if one_shot.status == py_trees.Status.FAILURE:
-                assert (False)
-
-            if one_shot.status.SUCCESS:
-                return
-            try:
-                rate.sleep()
-            except rospy.ROSTimeMovedBackwardsException:
-                # This might happen when bag files are looped with sim time.
-                pass
-
-        assert (False)  # Fail gracefully if we have been kicked out of the while loop
+        tree_result = robokudo.utils.tree_execution.run_tree_once(seq)
+        assert (tree_result is py_trees.Status.SUCCESS)
