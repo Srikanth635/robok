@@ -32,7 +32,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
         cr_fr_config = CollectionReaderAnnotator.Descriptor(
             camera_config=cr_fr_camera_config,
-            camera_interface=robokudo.io.file_reader_interface.FileReaderInterface(cr_fr_camera_config))
+            camera_interface=robokudo.io.file_reader_interface.RGBDFileReaderInterface(cr_fr_camera_config))
 
         # Restrict FOV of pointcloud to robustly get only one object
         pc_crop_config = robokudo.annotators.pointcloud_crop.PointcloudCropAnnotator.Descriptor()

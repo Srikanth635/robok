@@ -146,6 +146,8 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
 
         return self.data_reader.cursor_has_data()
 
+
+class RGBDFileReaderInterface(FileReaderInterface):
     def set_data(self, cas: robokudo.cas.CAS):
         data = self.data_reader.get_next_data()
 
