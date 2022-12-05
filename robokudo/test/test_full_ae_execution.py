@@ -8,6 +8,8 @@ import robokudo.types.annotation
 import robokudo.types.scene
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
+from robokudo.annotators.plane import PlaneAnnotator
+from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo.pipeline import Pipeline
 import robokudo.garden
 import robokudo.descriptors.camera_configs.config_mongodb_playback
@@ -52,7 +54,14 @@ class TestFullAEExecution(object):
                 robokudo.annotators.outputs.ClearAnnotatorOutputs(),
                 CollectionReaderAnnotator(descriptor=cr_fr_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
+                PointcloudCropAnnotator(),
+                PlaneAnnotator(),
             ])
 
         tree_result = robokudo.utils.tree_execution.run_tree_once(seq)
         assert (tree_result is py_trees.Status.SUCCESS)
+
+        # We should have found a plane
+        assert (len(seq.cas.annotations) > 0)
+        types_of_annotations = list(map(type, seq.cas.annotations))
+        assert (robokudo.types.annotation.Plane in types_of_annotations)
