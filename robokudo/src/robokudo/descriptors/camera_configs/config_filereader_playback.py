@@ -21,5 +21,8 @@ class CameraConfig:
     # If it's not set, (1,1) will be the default. Set to None if you don't have that.
     color2depth_ratio = (0.5, 0.5)
 
+    # Define the prefix of all the files that shall be loaded into the FileReaderInterface
+    filename_prefix = "rk_"
+
     # Apply kinect hack
     kinect_height_fix_mode = True

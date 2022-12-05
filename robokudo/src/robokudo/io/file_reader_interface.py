@@ -89,7 +89,10 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
             self.target_dir = camera_config.target_dir
             self.target_dir_path = Path(self.target_dir)
 
-        self.filename_prefix = "rk_"  # make sure that this matches the FileReader filename_prefix
+        if hasattr(camera_config, "filename_prefix"):
+            self.filename_prefix = camera_config.filename_prefix
+        else:
+            self.filename_prefix = "rk_"  # make sure that this matches the FileReader filename_prefix
 
         self.loaded_paths = dict()
         self.loaded_data = dict()
