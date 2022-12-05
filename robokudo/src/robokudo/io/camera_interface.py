@@ -36,7 +36,7 @@ class CameraInterface(object):
 
         :param cas: The CAS where the data should be placed in
         """
-        pass
+        raise NotImplementedError
 
 
 class ROSCameraInterface(CameraInterface):
