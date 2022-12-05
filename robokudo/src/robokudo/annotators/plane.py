@@ -1,4 +1,5 @@
 import copy
+from queue import Queue
 from timeit import default_timer
 
 import py_trees
@@ -8,7 +9,6 @@ import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.types.annotation
 from robokudo.cas import CASViews
-from queue import Queue
 
 
 class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):

@@ -1,24 +1,24 @@
 import copy
+from queue import Queue
 from timeit import default_timer
 
 import cv2
 import numpy
 import numpy as np
+import open3d as o3d
 import py_trees
 from matplotlib import pyplot as plt
+from scipy.spatial.transform import Rotation as R
 
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.types.annotation
-import robokudo.types.scene
 import robokudo.types.cv
+import robokudo.types.scene
 import robokudo.utils.o3d_helper
 import robokudo.utils.transform
 from robokudo.cas import CASViews
-from queue import Queue
-from scipy.spatial.transform import Rotation as R
-import open3d as o3d
 
 
 class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):

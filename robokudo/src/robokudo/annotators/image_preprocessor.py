@@ -2,16 +2,16 @@ import copy
 from timeit import default_timer
 
 import cv2
+import open3d as o3d
 import py_trees
 
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.utils.annotator_helper
-import robokudo.utils.o3d_helper
 import robokudo.utils.cv_helper
+import robokudo.utils.o3d_helper
 from robokudo.cas import CASViews
-import open3d as o3d
 
 
 class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
