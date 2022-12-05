@@ -62,7 +62,6 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        self.cam_info = self.get_cas().get(CASViews.CAM_INFO)
         self.cam_intrinsics = copy.deepcopy(self.get_cas().get(CASViews.CAM_INTRINSIC))
 
         # self.color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
