@@ -138,7 +138,8 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
                 'vis_cloud': copy.deepcopy(cluster_cloud)
             }
 
-            clusters[val]['vis_cloud'].paint_uniform_color(cmap.colors[val + 1])  # +1 to get around-1 for noise.
+            clusters[val]['vis_cloud'].paint_uniform_color(
+                cmap.colors[((val + 1) % 20)])  # +1 to get around-1 for noise; limit to 0-19 range due to map
             all_vis_clouds.append(clusters[val]['vis_cloud'])
 
             self.rk_logger.debug(f"Extracted cluster {val} with {len(cluster_cloud.points)} points")
@@ -179,7 +180,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             roi = object_hypothesis.roi.roi
 
             object_hypothesis.roi.mask = mask[roi.pos.y: roi.pos.y + roi.height,
-                                              roi.pos.x: roi.pos.x + roi.width]
+                                         roi.pos.x: roi.pos.x + roi.width]
             object_hypothesis.roi.mask = cv2.dilate(object_hypothesis.roi.mask, self.DILATION_KERNEL, iterations=1)
 
             self.get_cas().annotations.append(object_hypothesis)
@@ -217,7 +218,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         # mask[all_y, all_x] = (255, 255, 255)
         mask = cv2.dilate(mask, self.DILATION_KERNEL, iterations=1)
         # make mask a 3 channel mask in order to make it work with addWeighted
-        mask3d = np.stack((mask,mask,mask), axis=2)
+        mask3d = np.stack((mask, mask, mask), axis=2)
 
         visualization_img = cv2.addWeighted(color, 0.5, mask3d, 0.5, 0)
 
