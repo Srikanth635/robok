@@ -174,9 +174,7 @@ class ThreadedAnnotator(BaseAnnotator):
         self.compute_worker_thread.join()
         self.compute_worker_started = False
         exc = self.compute_worker.future.exception()
-        print('exception?', exc)
         result = self.compute_worker.future.result()
-        print('result', result)
 
         if result is None:
             self.rk_logger.error("Your Annotator didn't return a Status. Please fix. Will return SUCCESS.")
