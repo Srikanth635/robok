@@ -173,7 +173,7 @@ class ThreadedAnnotator(BaseAnnotator):
 
         self.compute_worker_thread.join()
         self.compute_worker_started = False
-        exc = self.compute_worker.future.exception()
+        # exc = self.compute_worker.future.exception()
         result = self.compute_worker.future.result()
 
         if result is None:
@@ -195,7 +195,7 @@ class ThreadedAnnotator(BaseAnnotator):
         Called whenever behavior switches to !RUNNING state.
         new_status can be SUCCESS, FAILURE or INVALID
         """
-        #TODO Handle running thread?
+        # TODO Handle running thread?
         self.rk_logger.debug(
             "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
