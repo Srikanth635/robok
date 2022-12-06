@@ -95,9 +95,11 @@ class Storage:
         memfile.seek(0)
         return numpy.load(memfile)
 
+    # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
     def ros_cam_info_to_mongo(cam_info):
         return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
 
+    # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
     def ros_cam_info_from_mongo(mongo_cam_info):
         return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
                                                                                            mongo_cam_info)

@@ -39,6 +39,7 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
 
         # TODO this can be unified with the cam intrinsic creation in the cam interface. Check
         #  ROSCamInterface.set_o3d_cam_intrinsics_from_ros_cam_info
+        #  => o3d_helper.o3d_cam_intrinsics_from_ros_cam_info(cam_info):
         if "cam_info" in cas_frame['views']:
             cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
             cam_info = cas_frame['views']["cam_info"]

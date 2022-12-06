@@ -67,7 +67,22 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
     def update(self):
         self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
         blackboard = py_trees.Blackboard()
-        empty_query_result = [robokudo_msgs.msg.ObjectDesignator()]
+        od = robokudo_msgs.msg.ObjectDesignator()
+
+        import geometry_msgs
+        pose_stamped = geometry_msgs.msg.PoseStamped()
+
+        pose_stamped.pose.position.x = 1
+        pose_stamped.pose.position.y = 1
+        pose_stamped.pose.position.z = 1
+
+        pose_stamped.pose.orientation.x = 0
+        pose_stamped.pose.orientation.y = 0
+        pose_stamped.pose.orientation.z = 0
+        pose_stamped.pose.orientation.w = 1
+
+        od.pose.append(pose_stamped)
+        empty_query_result = [od]
         blackboard.set(BBIdentifier.QUERY_ANSWER, empty_query_result)
 
         return py_trees.Status.SUCCESS

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
+from timeit import default_timer as timer
 
 import py_trees
-from timeit import default_timer as timer
 
 import robokudo.io
 
@@ -62,12 +62,6 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         """
         Called every time the behavior is ticked.
         """
-        # self.feedback_message = "Got sensor data!"
-        # # Create a new CAS
-        # blackboard = py_trees.Blackboard()
-        # cas = robokudo_bt.cas.CAS()
-        # cas.percepts = [time.time()]
-        # blackboard.set("CAS", cas)
 
         if self.start_timer is None:
             self.start_timer = timer()

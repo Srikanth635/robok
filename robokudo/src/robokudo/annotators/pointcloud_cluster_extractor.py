@@ -1,25 +1,25 @@
 import copy
+from queue import Queue
 from timeit import default_timer
 
 import cv2
 import numpy
 import numpy as np
+import open3d as o3d
 import py_trees
 from matplotlib import pyplot as plt
+from scipy.spatial.transform import Rotation as R
 
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.types.annotation
-import robokudo.types.scene
 import robokudo.types.cv
+import robokudo.types.scene
 import robokudo.utils.o3d_helper
 import robokudo.utils.transform
 import robokudo.utils.error_handling
 from robokudo.cas import CASViews
-from queue import Queue
-from scipy.spatial.transform import Rotation as R
-import open3d as o3d
 
 
 class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
@@ -140,7 +140,8 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
                 'vis_cloud': copy.deepcopy(cluster_cloud)
             }
 
-            clusters[val]['vis_cloud'].paint_uniform_color(cmap.colors[val + 1])  # +1 to get around-1 for noise.
+            clusters[val]['vis_cloud'].paint_uniform_color(
+                cmap.colors[((val + 1) % 20)])  # +1 to get around-1 for noise; limit to 0-19 range due to map
             all_vis_clouds.append(clusters[val]['vis_cloud'])
 
             self.rk_logger.debug(f"Extracted cluster {val} with {len(cluster_cloud.points)} points")
