@@ -10,6 +10,8 @@ import numpy
 import open3d as o3d
 
 import robokudo
+import robokudo.annotators.core
+import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 
 from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
@@ -108,6 +110,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.descriptor.parameters.hsv_min = self.descriptor.parameters.color_name_to_hsv_range[color]['hsv_min']
         self.descriptor.parameters.hsv_max = self.descriptor.parameters.color_name_to_hsv_range[color]['hsv_max']
 
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
         start_timer = default_timer()
 
@@ -123,6 +126,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         except RuntimeError as e:
             self.rk_logger.error(
                 "No color to depth ratio set by your camera driver! Can't scale image for Point Cloud creation.")
+            raise Exception(
+                "No color to depth ratio set by your camera driver! Can't scale image for Point Cloud creation.")
 
         self.hsv = cv2.cvtColor(resized_color, cv2.COLOR_BGR2HSV_FULL)
 
@@ -137,10 +142,9 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         if len(contours) == 0:
             # Fail if no contours have been found
             # TODO Handle failures in a pipeline properly in the Sequence/Pipeline!
-
-            self.send_empty_query_answer()
-
-            return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
+            raise Exception(f"Couldn't find contour")
+            #self.send_empty_query_answer()
+            #return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
         # Visualization purposes
         result = copy.deepcopy(resized_color)
@@ -153,8 +157,9 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
 
         if contour_areas[contour_idx_with_largest_area] < self.descriptor.parameters.contour_min_size:
             self.rk_logger.info(f"Largest cluster is not over threshold {self.descriptor.parameters.contour_min_size}")
-            self.send_empty_query_answer()
-            return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
+            raise Exception(f"Largest cluster is not over threshold {self.descriptor.parameters.contour_min_size}")
+            #self.send_empty_query_answer()
+            #return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
         # contour_with_size = [(c, cv2.contourArea(c)) for c in contours]
         # contour_with_size_sorted = sorted(contour_with_size, key=lambda tup: tup[1], reverse=True)
