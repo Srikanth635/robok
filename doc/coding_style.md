@@ -17,3 +17,5 @@ Our list of best practice regarding code style and coding in RoboKudo:
 - Try to use Named Arguments instead of Positional Arguments to clearly indicate the intent and in general avoid
   problems with positional arguments.
     - Simple Example: Call `add(a=2, b=3)` instead of  `add(2,3)`
+- Use [f-strings](https://peps.python.org/pep-0498/) if you want to format strings. For example when you need to include variables into a string. Example: `f"The name of my cat is {cat_name}"`
+- When logging output, please do not use print() . If you need to generate text outputs in Annotators, please use self.rk_logger for a standardized logger.
