@@ -16,6 +16,7 @@ import robokudo.annotators.outputs
 import robokudo.types.annotation
 import robokudo.types.cv
 import robokudo.types.scene
+import robokudo.utils.annotator_helper
 import robokudo.utils.o3d_helper
 import robokudo.utils.transform
 import robokudo.utils.error_handling
@@ -228,20 +229,10 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         mask3d = np.stack((mask, mask, mask), axis=2)
 
         visualization_img = cv2.addWeighted(color, 0.5, mask3d, 0.5, 0)
-
-        for oh in object_hypotheses:
-            assert (isinstance(oh, robokudo.types.scene.ObjectHypothesis))
-            oh_roi = oh.roi.roi
-            upper_left = (oh_roi.pos.x, oh_roi.pos.y)
-            upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
-
-            font = cv2.FONT_HERSHEY_COMPLEX
-            visualization_img = cv2.putText(visualization_img, f"ROI-{oh.id}({len(oh.points.points)})",
-                                            upper_left_text, font, 0.5, (0, 0, 255), 1, 2)
-            visualization_img = cv2.rectangle(visualization_img,
-                                              upper_left,
-                                              (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height),
-                                              (0, 0, 255), 2)
+        robokudo.utils.annotator_helper. \
+            draw_bounding_boxes_from_object_hypotheses(visualization_img,
+                                                       object_hypotheses,
+                                                       lambda oh: f"ROI-{oh.id}({len(oh.points.points)})")
 
         self.get_annotator_output_struct().set_image(visualization_img)
 
