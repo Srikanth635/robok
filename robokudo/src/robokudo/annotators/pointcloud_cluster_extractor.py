@@ -103,8 +103,13 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
                 f"above plane point cloud has not enough points ({on_plane_point_count} < {min_on_plane_point_count}). Skipping")
             return py_trees.Status.FAILURE
 
+        # Only print progress of DBSCAN when in logging level DEBUG
+        if self.rk_logger.level < 20:
+            print_progress = True
+        else:
+            print_progress = False
         labels = numpy.array(
-            on_plane_cloud.cluster_dbscan(eps=0.03, min_points=dbscan_min_cluster_count, print_progress=True))
+            on_plane_cloud.cluster_dbscan(eps=0.03, min_points=dbscan_min_cluster_count, print_progress=print_progress))
 
         max_label = labels.max()
         self.rk_logger.debug(f"point cloud has {max_label + 1} clusters")
