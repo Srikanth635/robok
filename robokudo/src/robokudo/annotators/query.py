@@ -21,7 +21,7 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
     """
 
     def __init__(self, name="QueryAnnotator"):
-        super(QueryAnnotator, self).__init__(name)
+        super().__init__(name)
         self.query_service = None
         self.action_server = None
 
@@ -59,7 +59,7 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
     """
 
     def __init__(self, name="QueryReply"):
-        super(QueryReply, self).__init__(name=name)
+        super().__init__(name=name)
 
     def initialise(self):
         self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
@@ -97,7 +97,7 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
     """
 
     def __init__(self, name="GenerateQueryResult"):
-        super(GenerateQueryResult, self).__init__(name=name)
+        super().__init__(name=name)
 
     # def initialise(self):
     #    self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)

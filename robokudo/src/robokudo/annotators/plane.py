@@ -17,7 +17,7 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     """
 
     def __init__(self, name="PlaneAnnotator", ):
-        super(PlaneAnnotator, self).__init__(name)
+        super().__init__(name)
 
     def compute(self):
         start_timer = default_timer()

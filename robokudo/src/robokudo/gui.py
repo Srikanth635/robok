@@ -13,7 +13,7 @@ class SetPipelineRedraw(py_trees.behaviour.Behaviour):
     Put this Behavior directly as a child on a robokudo_bt.pipeline.Pipeline
     """
     def __init__(self, name="SetPipelineRedraw"):
-        super(SetPipelineRedraw, self).__init__(name)
+        super().__init__(name)
 
     def update(self):
         self.rk_logger.debug("%s.update()" % self.__class__.__name__)

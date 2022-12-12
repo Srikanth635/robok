@@ -46,7 +46,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         Default construction. Minimal one-time init!
         """
-        super(BaseAnnotator, self).__init__(name)
+        super().__init__(name)
         self.rk_logger = logging.getLogger(ros_pkg_name)
 
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
@@ -145,7 +145,7 @@ class ThreadedAnnotator(BaseAnnotator):
         """
         Default construction. Minimal one-time init!
         """
-        super(ThreadedAnnotator, self).__init__(name, descriptor)
+        super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.compute_worker = None
         self.compute_worker_started = False
@@ -206,7 +206,7 @@ class LegacyThreadedAnnotator(BaseAnnotator):
         """
         Default construction. Minimal one-time init!
         """
-        super(LegacyThreadedAnnotator, self).__init__(name, descriptor)
+        super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.compute_thread = None
         self.compute_thread_started = None
@@ -316,7 +316,7 @@ class ActionClientAnnotator(BaseAnnotator):
             self.parameters = Parameters()
 
     def __init__(self, name: str = 'ActionClientAnnotator', descriptor=Descriptor()):
-        super(ActionClientAnnotator, self).__init__(name=name,
+        super().__init__(name=name,
                                                     ros_pkg_name=self.ros_pkg_name,
                                                     descriptor=descriptor)
         self._action_client = None

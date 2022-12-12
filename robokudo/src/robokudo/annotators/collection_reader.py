@@ -29,7 +29,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         """
         Default construction. Minimal one-time init!
         """
-        super(CollectionReaderAnnotator, self).__init__(name, descriptor)
+        super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
         self.collection_readers = [descriptor]

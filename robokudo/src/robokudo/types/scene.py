@@ -5,7 +5,7 @@ import robokudo.types.cv
 
 class ObjectHypothesis(robokudo.types.core.IdentifiableAnnotation):
     def __init__(self):
-        super(ObjectHypothesis, self).__init__()
+        super().__init__()
         self.annotations = []
         self.points = None  # o3d.geometry.PointCloud
         self.point_indices = []  # regular python list
@@ -16,6 +16,6 @@ class ObjectHypothesis(robokudo.types.core.IdentifiableAnnotation):
 
 class DummyHypothesis(robokudo.types.core.IdentifiableAnnotation):
     def __init__(self):
-        super(DummyHypothesis, self).__init__()
+        super().__init__()
         self.goal = None
         self.result = None

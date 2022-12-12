@@ -124,7 +124,7 @@ def depth_convert_workaround(msg):
 class KinectCameraInterface(ROSCameraInterface):
 
     def __init__(self, camera_config):
-        super(KinectCameraInterface, self).__init__(camera_config)
+        super().__init__(camera_config)
 
         # TODO Handle type hints like 'compressed', 'compressedDepth' and 'raw'
         self.color_subscriber = message_filters.Subscriber(camera_config.topic_color, CompressedImage)
@@ -227,7 +227,7 @@ class UnrealVisionBridgeInterface(ROSCameraInterface):
     """
 
     def __init__(self, camera_config):
-        super(UnrealVisionBridgeInterface, self).__init__(camera_config)
+        super().__init__(camera_config)
 
         # TODO Add object mask information
         self.color_subscriber = message_filters.Subscriber("/unreal_vision/image_color", Image)

@@ -34,7 +34,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
     DILATION_KERNEL = np.ones((3, 3), np.uint8)
 
     def __init__(self, name="PointCloudClusterExtractor", ):
-        super(PointCloudClusterExtractor, self).__init__(name)
+        super().__init__(name)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):

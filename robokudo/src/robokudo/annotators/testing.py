@@ -11,7 +11,7 @@ from robokudo.cas import CASViews
 
 class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     def __init__(self, name="SlowAnnotator", sleep_in_s=1):
-        super(SlowAnnotator, self).__init__(name)
+        super().__init__(name)
         self.sleep_in_s = sleep_in_s
 
     """
@@ -48,11 +48,11 @@ class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     A 'caffe' Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
     """
     def __init__(self, name="FailingAnnotator"):
-        super(FailingAnnotator, self).__init__(name)
+        super().__init__(name)
         self.counter = 0
 
     def initialise(self):
-        super(FailingAnnotator, self).initialise()
+        super().initialise()
 
     def compute(self, success: Queue, feedback_message: Queue):
         """
@@ -82,7 +82,7 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         """
         Default construction. Minimal one-time init!
         """
-        super(FakeCollectionReaderAnnotator, self).__init__(name)
+        super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % (self.__class__.__name__))
 
         self.collection_readers = [self.descriptor]

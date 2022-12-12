@@ -4,20 +4,20 @@ import robokudo.types.tf
 
 class Classification(robokudo.types.core.Annotation):
     def __init__(self):
-        super(Classification, self).__init__()
+        super().__init__()
         self.classification_type = str("")  # INSTANCE or CLASS or SHAPE
 
 
 class SemanticColor(robokudo.types.core.Annotation):
     def __init__(self):
-        super(SemanticColor, self).__init__()
+        super().__init__()
         self.color = str("")
         self.ratio = 0.0
 
 
 class Plane(robokudo.types.core.Annotation):
     def __init__(self):
-        super(Plane, self).__init__()
+        super().__init__()
         self.model = []  # 4-dim list
         self.inliers = []  # List of pointcloud indices
 
@@ -25,7 +25,7 @@ class Plane(robokudo.types.core.Annotation):
 # Usually a 2D histogram containing hue and saturation
 class ColorHistogram(robokudo.types.core.Annotation):
     def __init__(self):
-        super(ColorHistogram, self).__init__()
+        super().__init__()
         self.hist = None
         self.normalized = False
 

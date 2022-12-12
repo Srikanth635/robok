@@ -26,7 +26,7 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
         """
         Default construction. Minimal one-time init!
         """
-        super(JobSchedulerBase, self).__init__(name)
+        super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
         # Save a reference to the initial job with all the possible sub-behaviours
@@ -106,7 +106,7 @@ class TogglingJobScheduler(JobSchedulerBase):
         """
         Default construction. Minimal one-time init!
         """
-        super(TogglingJobScheduler, self).__init__(name)
+        super().__init__(name)
 
         # Save a reference to the initial job with all the possible sub-behaviours
         self.count = 0
@@ -115,7 +115,7 @@ class TogglingJobScheduler(JobSchedulerBase):
         """
         Called when first tick is received and anytime status is not running after.
         """
-        super(TogglingJobScheduler, self).initialise()  # initialize the Job Scheduler
+        super().initialise()  # initialize the Job Scheduler
 
     def plan_new_job(self) -> Optional[py_trees.Sequence]:
         parent = self.parent

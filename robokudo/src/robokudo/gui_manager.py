@@ -20,7 +20,7 @@ from robokudo.gui_handler import GUIHandler
 class GUIManager(py_trees.behaviours.Behaviour):
 
     def __init__(self, name):
-        super(GUIManager, self).__init__(name=name)
+        super().__init__(name=name)
         # TODO Should this be threadsafe?
         # self.pipelines_to_update = []
         self.pipelines = {}

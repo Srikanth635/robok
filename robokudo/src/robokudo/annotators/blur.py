@@ -24,7 +24,7 @@ class BlurAnnotator(robokudo.annotators.core.BaseAnnotator):
         """
         Default construction. Minimal one-time init!
         """
-        super(BlurAnnotator, self).__init__(name, descriptor)
+        super().__init__(name, descriptor)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def compute_bluriness(self, img):

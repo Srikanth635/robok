@@ -10,7 +10,7 @@ class PipelineTrigger(robokudo.annotators.core.BaseAnnotator):
     It basically just returns RUNNING until it received the trigger from the blackboard.
     """
     def __init__(self, name="PipelineTrigger"):
-        super(PipelineTrigger, self).__init__(name)
+        super().__init__(name)
 
     def update(self):
         self.rk_logger.debug("%s.update()" % (self.__class__.__name__))

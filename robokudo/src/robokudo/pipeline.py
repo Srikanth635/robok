@@ -17,7 +17,7 @@ class Pipeline(py_trees.composites.Sequence):
     A RoboKudo pipeline composed of annotators and their own cas
     """
     def __init__(self, name="Sequence", children=None, *args, **kwargs):
-        super(Pipeline, self).__init__(name, children, *args, **kwargs)
+        super().__init__(name, children, *args, **kwargs)
         self.cas = None
         self.cas_start_timer = None
         self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
@@ -59,7 +59,7 @@ class Pipeline(py_trees.composites.Sequence):
                 robokudo.utils.tree.behavior_iterate_except_type(self, Pipeline)]
 
     def update(self):
-        super(Pipeline, self).update()
+        super().update()
         self.rk_logger.debug("%s.update()" % self.__class__.__name__)
         if self.status == py_trees.Status.FAILURE:
             self.rk_logger.debug("%s: Previous execution was a failure. Update GUI." % self.status)

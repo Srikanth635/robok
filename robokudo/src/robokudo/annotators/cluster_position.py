@@ -20,7 +20,7 @@ class ClusterPositionAnnotator(robokudo.annotators.core.BaseAnnotator):
         """
         Default construction. Minimal one-time init!
         """
-        super(ClusterPositionAnnotator, self).__init__(name)
+        super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def update(self):

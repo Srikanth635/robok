@@ -8,7 +8,7 @@ class ActionServerActive(py_trees.Behaviour):
     Check if the ActionServer is currently active and processes a goal.
     """
     def __init__(self, name="ActionServerActive"):
-        super(ActionServerActive, self).__init__(name=name)
+        super().__init__(name=name)
 
     def initialise(self):
         # self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)

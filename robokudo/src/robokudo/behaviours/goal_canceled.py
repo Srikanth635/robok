@@ -4,7 +4,7 @@ import robokudo.utils.error_handling
 
 class GoalCanceled(py_trees.Behaviour):
     def __init__(self, name="GoalCanceled"):
-        super(GoalCanceled, self).__init__(name=name)
+        super().__init__(name=name)
 
     def initialise(self):
         # self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)

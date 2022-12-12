@@ -60,7 +60,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         """
         Default construction. Minimal one-time init!
         """
-        super(ImageClusterExtractor, self).__init__(name, descriptor)
+        super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
 

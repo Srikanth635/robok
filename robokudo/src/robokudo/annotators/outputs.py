@@ -62,7 +62,7 @@ class ClearAnnotatorOutputs(py_trees.Behaviour):
     Put directly in the corresponding RK Pipeline
     """
     def __init__(self,name='ClearAnnotatorOutputs'):
-        super(ClearAnnotatorOutputs, self).__init__("ClearAnnotatorOutputs")
+        super().__init__("ClearAnnotatorOutputs")
         self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
 
     def update(self):

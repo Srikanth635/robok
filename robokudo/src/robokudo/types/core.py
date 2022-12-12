@@ -6,13 +6,13 @@ class Type:
 
 class Identifiable(Type):
     def __init__(self):
-        super(Identifiable, self).__init__()
+        super().__init__()
         self.id = str("")
 
 
 class Query(Type):
     def __init__(self):
-        super(Query, self).__init__()
+        super().__init__()
         self.query = str("")
 
 
@@ -25,7 +25,7 @@ class Query(Type):
 
 class Annotation(Type):
     def __init__(self):
-        super(Annotation, self).__init__()
+        super().__init__()
         self.source = str("")
 
 

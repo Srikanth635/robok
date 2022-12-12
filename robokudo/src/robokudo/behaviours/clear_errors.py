@@ -8,7 +8,7 @@ class ClearErrors(py_trees.Behaviour):
     """
 
     def __init__(self, name="ClearErrors"):
-        super(ClearErrors, self).__init__(name=name)
+        super().__init__(name=name)
 
     def initialise(self):
         pass
