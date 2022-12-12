@@ -110,6 +110,13 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
     def get_annotator_output_struct(self) -> 'robokudo.annotators.outputs.AnnotatorOutputStruct':
         return self.get_annotator_outputs().outputs[self.name]
 
+    def get_class_name(self) -> str:
+        """
+        As opposed to self.name, this method will always yield the name of the class of self.
+        :return: string with the class name
+        """
+        return type(self).__name__
+
 
 # This class is based on https://stackoverflow.com/a/32913813
 class Worker(object):

@@ -6,6 +6,8 @@ class Classification(robokudo.types.core.Annotation):
     def __init__(self):
         super().__init__()
         self.classification_type = str("")  # INSTANCE or CLASS or SHAPE
+        self.classname = str("")
+        self.confidence = 0.0
 
 
 class SemanticColor(robokudo.types.core.Annotation):
