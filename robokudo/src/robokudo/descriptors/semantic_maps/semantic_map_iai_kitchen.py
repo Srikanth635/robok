@@ -8,9 +8,9 @@ class SemanticMap(BaseSemanticMap):
         # SEMANTIC MAP ENTRIES BEGIN
         semantic_map_entries = [
             SemanticMapEntry(name="kitchen_island", frame_id="map", type="CounterTop",
-                             position_x=0.5, position_y=1.0, position_z=0.2,
+                             position_x=0.1, position_y=0.0, position_z=1.0,
                              orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
-                             x_size=0.4, y_size=0.5, z_size=0.2),
+                             x_size=0.4, y_size=0.5, z_size=0.8),
             SemanticMapEntry(name="kitchen_counter", frame_id="map", type="CounterTop",
                              position_x=0.9, position_y=1.0, position_z=0.2,
                              orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
