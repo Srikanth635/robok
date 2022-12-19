@@ -17,7 +17,7 @@ def get_transform_matrix(rotation: npt.NDArray, translation: npt.NDArray) -> npt
     return T
 
 
-def get_transform_matrix_for_rotation_around_axis(angle : float, axis : tuple) -> npt.NDArray:
+def get_transform_matrix_for_rotation_around_axis(angle: float, axis: tuple) -> npt.NDArray:
     return get_transform_matrix_from_q(transformations.quaternion_about_axis(angle, axis),
                                        numpy.asarray([0, 0, 0]))
 
@@ -32,6 +32,16 @@ def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArra
     T = transformations.quaternion_matrix(quaternion)  # this is a 4x4 matrix without the translation part
     T[:3, 3] = translation
     return T
+
+
+def get_rotation_matrix_from_q(quaternion: npt.NDArray) -> npt.NDArray:
+    """
+    rotation: quaternion (x,y,z,w) in an array
+
+    returns 3x3 rotation matrix
+    """
+    T = transformations.quaternion_matrix(quaternion)  # this is a 4x4 matrix without the translation part
+    return T[:3, :3]
 
 
 def get_quaternion_from_rotation_matrix(rotation_matrix: npt.NDArray) -> npt.NDArray:
