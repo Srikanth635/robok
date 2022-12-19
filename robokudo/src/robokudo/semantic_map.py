@@ -43,7 +43,7 @@ class BaseSemanticMap:
 
             marker.color.r = 0.0
             marker.color.g = 0.0
-            marker.color.b = 0.0
+            marker.color.b = 0.7
             marker.color.a = 0.5
             marker.scale.x = entry.x_size
             marker.scale.y = entry.y_size
@@ -58,7 +58,7 @@ class BaseSemanticMap:
             text_marker.type = text_marker.TEXT_VIEW_FACING
             text_marker.color.a = 1
             text_marker.pose = marker.pose
-            text_marker.scale.z = 0.05
+            text_marker.scale.z = 0.08
             text_marker.ns = f"SemanticMap-{name}"
             vis_marker.markers.append(text_marker)
 
