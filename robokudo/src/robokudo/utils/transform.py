@@ -76,3 +76,13 @@ def get_translation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.
     """
 
     return transform_matrix[:3, 3]
+
+
+def get_rotation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
+    """
+    transform_matrix: 4x4 transformation matrix
+
+    returns rotation 3x3
+    """
+
+    return transform_matrix[:3, :3]
