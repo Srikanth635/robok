@@ -13,6 +13,7 @@ class RobokudoModuleType(Enum):
     AnalysisEngine = Path("descriptors").joinpath("analysis_engines")
     CameraConfig = Path("descriptors").joinpath("camera_configs")
     IO = Path("io")
+    SemanticMap = Path("descriptors").joinpath("semantic_maps")
     TreeComponents = Path("tree_components")
     Types = Path("types")
     Utils = Path("utils")
@@ -130,7 +131,7 @@ class ModuleLoader:
         module_path = self._get_module_path(package_src_path=package_src_path,
                                             module_type=module_type,
                                             module_name=module_name)
-        self.logger.info(
+        self.logger.debug(
             f"loading module '{module_name}' of type '{module_type}' from package "
             f"'{ros_pkg_name}'...")
 
@@ -143,7 +144,7 @@ class ModuleLoader:
                                                         path=str(module_path)))
         loaded_module = module_from_spec(spec)
         spec.loader.exec_module(loaded_module)
-        self.logger.info(
+        self.logger.debug(
             f"loaded module '{module_name}' of type '{module_type}' from package '{ros_pkg_name}'")
         return loaded_module
 
@@ -242,6 +243,34 @@ class ModuleLoader:
                                           module_name=module_name)
         # todo: write loader for annotator
         return None
+
+    def load_semantic_map(self, ros_pkg_name: str, module_name: str):
+        """
+        Load an Analysis Engine (AE) given the AE module name and the ros package name.
+
+        The path to the AE within the package is meant to be:
+        $package_path/src/PACKAGE_NAME/descriptors/semantic_maps/.
+
+        Parameters
+        ----------
+        ros_pkg_name : str
+            name of the ros package where the semantic map is located
+        module_name: str
+            name of the module to load, e.g. the name of a semantic map
+
+        Returns
+        -------
+        ae_root
+            root of the AE
+        """
+        module_name = f"{module_name}.py"
+        module_type = RobokudoModuleType.SemanticMap
+
+        loaded_module = self._load_module(ros_pkg_name=ros_pkg_name, module_type=module_type,
+                                          module_name=module_name)
+        loaded_sem_map = loaded_module.SemanticMap()
+        return loaded_sem_map
+
 
     def load_tree_components(self, ros_pkg_name: str, module_name: str):
         module_name = f"{module_name}.py"
