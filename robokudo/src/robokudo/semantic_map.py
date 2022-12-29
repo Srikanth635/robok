@@ -7,7 +7,8 @@ import visualization_msgs.msg
 class BaseSemanticMap:
     def __init__(self):
         self.entries = dict()
-        self.vis_publisher = rospy.Publisher('visualization_marker_array', visualization_msgs.msg.MarkerArray)
+        self.vis_publisher = rospy.Publisher('visualization_marker_array', visualization_msgs.msg.MarkerArray,
+                                             queue_size=10)
 
     def add_entry(self, entry):
         if not hasattr(entry, "name"):

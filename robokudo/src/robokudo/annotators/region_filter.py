@@ -43,7 +43,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
             def __init__(self):
                 self.world_frame_name = "map"
                 self.semantic_map_ros_package = "robokudo"
-                self.semantic_map_name = "semantic_map_iai_kitchen"
+                self.semantic_map_name = "semantic_map_iai_kitchen"  # should be in descriptors/semantic_maps/
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
