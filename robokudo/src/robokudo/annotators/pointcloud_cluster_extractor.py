@@ -22,6 +22,41 @@ import robokudo.utils.transform
 import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 
+DILATION_KERNEL = np.ones((3, 3), np.uint8)
+
+
+def generate_roi_with_mask_from_points(image_height: int, image_width: int,
+                                       pc_cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
+                                       cloud: o3d.geometry.PointCloud,
+                                       color2depth_ratio=(1, 1)) -> (robokudo.types.cv.ImageROI, numpy.ndarray):
+    # Project 3D points to image plane for ROI generation
+    # This will project the matched points into the full-size input image
+    k = pc_cam_intrinsics.intrinsic_matrix
+    cropped_3d_points = numpy.asarray(cloud.points)
+    uvd = cropped_3d_points @ k.T
+    x = (uvd[:, 0] / uvd[:, 2]).astype(int)
+    y = (uvd[:, 1] / uvd[:, 2]).astype(int)
+
+    # We have to respect the ratio of the depth and rgb image to properly project back.
+    # Invert from RGB-> Depth to Depth->RGB
+    depth2color_ratio = (1 / color2depth_ratio[0], 1 / color2depth_ratio[1])
+    x_scaled = (x * depth2color_ratio[0]).astype(int)
+    y_scaled = (y * depth2color_ratio[1]).astype(int)
+
+    full_mask = numpy.zeros((image_height, image_width), numpy.uint8)
+    full_mask[y_scaled, x_scaled] = 255
+    roi = robokudo.types.cv.ImageROI()
+    roi.roi.pos.x = x_scaled.min()
+    roi.roi.pos.y = y_scaled.min()
+    roi.roi.width = x_scaled.max() - x_scaled.min()
+    roi.roi.height = y_scaled.max() - y_scaled.min()
+
+    roi.mask = full_mask[roi.roi.pos.y: roi.roi.pos.y + roi.roi.height,
+               roi.roi.pos.x: roi.roi.pos.x + roi.roi.width]
+    roi.mask = cv2.dilate(roi.mask, DILATION_KERNEL, iterations=1)
+
+    return (roi, full_mask)
+
 
 class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
     """
@@ -31,8 +66,6 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
     then extract all the inlier points. After that, a clustering process is executed
     and each cluster is annotated in the CAS.
     """
-
-    DILATION_KERNEL = np.ones((3, 3), np.uint8)
 
     def __init__(self, name="PointCloudClusterExtractor", ):
         super().__init__(name)
@@ -51,7 +84,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
         height, width, d = color.shape
-        mask = numpy.zeros((height, width), numpy.uint8)
+        vis_mask = numpy.zeros((height, width), numpy.uint8)
 
         # print(f"Loaded cloud with {len(cloud.points)} points")
         # plane_model = self.get_cas().get(CASViews.PLANE)
@@ -158,38 +191,12 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypothesis.points = cluster_cloud
             object_hypothesis.point_indices = [cluster_indices_in_outlier_cloud]
 
-            # Project 3D points to image plane for ROI generation
-            # K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
-            #     o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
-            K = pc_cam_intrinsics.intrinsic_matrix
-            cropped_3d_points = numpy.asarray(cluster_cloud.points)
-            uvd = cropped_3d_points @ K.T
-            x = (uvd[:, 0] / uvd[:, 2]).astype(int)
-            y = (uvd[:, 1] / uvd[:, 2]).astype(int)
-
-            # We have to respect the ratio of the depth and rgb image to properly project back.
-            # Invert from RGB-> Depth to Depth->RGB
-            depth2color_ratio = (1 / color2depth_ratio[0], 1 / color2depth_ratio[1])
-            x_scaled = (x * depth2color_ratio[0]).astype(int)
-            y_scaled = (y * depth2color_ratio[1]).astype(int)
-
-            mask[y_scaled, x_scaled] = 255
-            # all_x.extend(x_scaled)
-            # all_y.extend(y_scaled)
-
-            # height, width, d = self.color.shape
-            # print(f"  ROI is between {x_scaled.min()}x{y_scaled.min()} and {x_scaled.max()}x{y_scaled.max()}")
             object_hypothesis.id = val
-            object_hypothesis.roi.roi.pos.x = x_scaled.min()
-            object_hypothesis.roi.roi.pos.y = y_scaled.min()
-            object_hypothesis.roi.roi.width = x_scaled.max() - x_scaled.min()
-            object_hypothesis.roi.roi.height = y_scaled.max() - y_scaled.min()
-
-            roi = object_hypothesis.roi.roi
-
-            object_hypothesis.roi.mask = mask[roi.pos.y: roi.pos.y + roi.height,
-                                         roi.pos.x: roi.pos.x + roi.width]
-            object_hypothesis.roi.mask = cv2.dilate(object_hypothesis.roi.mask, self.DILATION_KERNEL, iterations=1)
+            (object_hypothesis.roi, full_mask_cluster) = generate_roi_with_mask_from_points(image_height=height, image_width=width,
+                                                                       pc_cam_intrinsics=pc_cam_intrinsics,
+                                                                       cloud=cluster_cloud,
+                                                                       color2depth_ratio=color2depth_ratio)
+            vis_mask[full_mask_cluster == 255] = 255
 
             self.get_cas().annotations.append(object_hypothesis)
             object_hypotheses.append(object_hypothesis)
@@ -224,9 +231,9 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         self.get_annotator_output_struct().set_geometries(x)
 
         # mask[all_y, all_x] = (255, 255, 255)
-        mask = cv2.dilate(mask, self.DILATION_KERNEL, iterations=1)
+        vis_mask = cv2.dilate(vis_mask, DILATION_KERNEL, iterations=1)
         # make mask a 3 channel mask in order to make it work with addWeighted
-        mask3d = np.stack((mask, mask, mask), axis=2)
+        mask3d = np.stack((vis_mask, vis_mask, vis_mask), axis=2)
 
         visualization_img = cv2.addWeighted(color, 0.5, mask3d, 0.5, 0)
         robokudo.utils.annotator_helper. \
