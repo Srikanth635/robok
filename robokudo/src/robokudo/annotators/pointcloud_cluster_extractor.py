@@ -29,6 +29,8 @@ def generate_roi_with_mask_from_points(image_height: int, image_width: int,
                                        pc_cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
                                        cloud: o3d.geometry.PointCloud,
                                        color2depth_ratio=(1, 1)) -> (robokudo.types.cv.ImageROI, numpy.ndarray):
+    # TODO: Use robokudo.utils.o3d_helper.get_mask_from_pointcloud
+
     # Project 3D points to image plane for ROI generation
     # This will project the matched points into the full-size input image
     k = pc_cam_intrinsics.intrinsic_matrix
@@ -86,15 +88,12 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         height, width, d = color.shape
         vis_mask = numpy.zeros((height, width), numpy.uint8)
 
-        # print(f"Loaded cloud with {len(cloud.points)} points")
-        # plane_model = self.get_cas().get(CASViews.PLANE)
         plane_model = self.get_cas().filter_annotations_by_type(robokudo.types.annotation.Plane)
         if plane_model is None or plane_model == []:
             self.feedback_message = "No plane model. Fail."
             return py_trees.Status.FAILURE
 
         plane_model = plane_model[0]
-
         plane_cloud = cloud.select_by_index(plane_model.inliers)
 
         # This cloud will contain everything that doesn't belong to the plane
@@ -152,18 +151,12 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         cmap = plt.get_cmap("tab20")
 
-        visualization_cloud = o3d.geometry.PointCloud()
-
         all_vis_clouds = []
-        # All x/y coordinates from the projected clusters to the 2d image
-        all_x = []
-        all_y = []
 
         object_hypotheses = []
         # DBScan returns label==-1 for all points that appear to be noise
         for val in range(0, labels.max() + 1):
             cluster_indices = numpy.where(labels == val)[0]
-            # TODO bring this back in without making the visualization explode
             if len(cluster_indices) < min_cluster_count:
                 self.rk_logger.debug(f"Skipping cluster {val} with {len(cluster_indices)} points")
                 continue
@@ -192,10 +185,12 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypothesis.point_indices = [cluster_indices_in_outlier_cloud]
 
             object_hypothesis.id = val
-            (object_hypothesis.roi, full_mask_cluster) = generate_roi_with_mask_from_points(image_height=height, image_width=width,
-                                                                       pc_cam_intrinsics=pc_cam_intrinsics,
-                                                                       cloud=cluster_cloud,
-                                                                       color2depth_ratio=color2depth_ratio)
+            (object_hypothesis.roi, full_mask_cluster) = \
+                generate_roi_with_mask_from_points(image_height=height, image_width=width,
+                                                   pc_cam_intrinsics=pc_cam_intrinsics,
+                                                   cloud=cluster_cloud,
+                                                   color2depth_ratio=color2depth_ratio)
+            # Add the image pixel belonging to the cluster to the mask containing all found objects
             vis_mask[full_mask_cluster == 255] = 255
 
             self.get_cas().annotations.append(object_hypothesis)
@@ -209,12 +204,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         ##### Visualization
         # 3D
-
-        # TODO Make this(PC concatenation with color) a helper function in utils.o3d_helper
-        all_points = np.concatenate([c.points for c in all_vis_clouds])
-        all_colors = np.concatenate([c.colors for c in all_vis_clouds])
-        visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
-        visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
+        visualization_cloud = robokudo.utils.o3d_helper.concatenate_clouds(all_vis_clouds)
 
         plane_normal = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
         t = robokudo.utils.transform.get_transform_matrix(plane_obb.R, plane_obb.center)

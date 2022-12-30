@@ -106,3 +106,20 @@ def o3d_cam_intrinsics_from_ros_cam_info(cam_info):
     cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
 
     return cam_intrinsic
+
+
+def concatenate_clouds(clouds: list) -> o3d.geometry.PointCloud:
+    """
+    Combine a list of clouds into a single PointCloud, respecting the set colors.
+
+    :param clouds: List of open3d.geometry.PointCloud
+    :return: A single PointCloud, containing the same points and colors
+    """
+    visualization_cloud = o3d.geometry.PointCloud()
+
+    all_points = np.concatenate([c.points for c in clouds])
+    all_colors = np.concatenate([c.colors for c in clouds])
+    visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
+    visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
+
+    return visualization_cloud
