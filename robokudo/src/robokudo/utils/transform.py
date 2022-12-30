@@ -91,6 +91,14 @@ def get_rotation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDA
 
 
 def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArray:
+    """
+    Given a plane equation in the general form (a,b,c,d), calculate a transformation matrix
+    that can be used to transform a geometry onto that plane with the rotation based on the plane normal.
+
+    :param plane_equation: Numpy array containing 4 elements (a,b,c,d)
+    :return: A 4x4 transformation matrix
+    """
+
     # Build transform from plane equation
     # 1. Build translation
     [a, b, c, d] = plane_equation
