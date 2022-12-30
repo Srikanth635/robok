@@ -69,8 +69,17 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
     and each cluster is annotated in the CAS.
     """
 
-    def __init__(self, name="PointCloudClusterExtractor", ):
-        super().__init__(name)
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.dbscan_min_cluster_count = 90  # TODO why this is sensitive?
+                self.min_cluster_count = 1000
+                self.min_on_plane_point_count = 90
+
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+
+    def __init__(self, name="PointCloudClusterExtractor", descriptor=Descriptor()):
+        super().__init__(name, descriptor)
 
     def cluster_points(self, input_cloud: o3d.geometry.PointCloud, eps: float, min_points: int) -> list:
         # Only print progress of DBSCAN when in logging level DEBUG
@@ -92,26 +101,21 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         return all_cluster_indices
 
-    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
-    def compute(self):
-        dbscan_min_cluster_count = 90  # TODO why this is sensitive. Make it a proper descriptor
-        min_cluster_count = 1000  # TODO make this a proper descriptor
-        min_on_plane_point_count = 90  # TODO make this a proper descriptor
+    def points_and_indices_from_plane(self, plane_model: robokudo.types.annotation.Plane,
+                                      cloud: o3d.geometry.PointCloud) -> tuple:
+        """
+        Based on an input cloud and a plane model, extract all the points that are above that plane in the input cloud.
+        Returns various data structures for further analysis and visualization.
 
-        start_timer = default_timer()
-        cloud = self.get_cas().get(CASViews.CLOUD)
-        color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
-        pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
-        assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
-
-        color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        height, width, d = color.shape
-        vis_mask = numpy.zeros((height, width), numpy.uint8)
-
-        plane_model = self.get_cas().filter_annotations_by_type(robokudo.types.annotation.Plane)
-        if plane_model is None or plane_model == []:
-            self.feedback_message = "No plane model. Fail."
-            raise Exception("No plane model in CAS. Aborting.")
+        :param plane_model:
+        :param cloud:
+        :return: A tuple consisting of:
+            plane_obb = The OBB around the points belonging to the plane_model in cloud
+            on_plane_obb = The OBB put above plane_obb, with the same width and depth, but extended upwards
+            on_plane_cloud = Points found in on_plane_obb
+            on_plane_cloud_indices = Indices of Points found in on_plane_obb
+            outlier_cloud = All points that do not belong to the plane/table itself.
+        """
 
         plane_model = plane_model[0]
         plane_cloud = cloud.select_by_index(plane_model.inliers)
@@ -149,15 +153,38 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         on_plane_cloud = outlier_cloud.crop(on_plane_obb)
         on_plane_cloud_indices = on_plane_obb.get_point_indices_within_bounding_box(outlier_cloud.points)
         assert (isinstance(on_plane_cloud, o3d.geometry.PointCloud))
-
         on_plane_point_count = len(on_plane_cloud.points)
-        if on_plane_point_count < min_on_plane_point_count:
-            self.rk_logger.debug(
-                f"above plane point cloud has not enough points ({on_plane_point_count} < {min_on_plane_point_count}). Skipping")
-            return py_trees.Status.FAILURE
+        if on_plane_point_count < self.descriptor.parameters.min_on_plane_point_count:
+            self.feedback_message = f"above plane point cloud has not enough " \
+                                    f"points ({self.descriptor.parameters.on_plane_point_count} " \
+                                    f"< {self.descriptor.parameters.min_on_plane_point_count}). Skipping"
+            raise Exception(self.feedback_message)
+
+        return plane_obb, on_plane_obb, on_plane_cloud, on_plane_cloud_indices, outlier_cloud
+
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
+    def compute(self):
+
+        start_timer = default_timer()
+        cloud = self.get_cas().get(CASViews.CLOUD)
+        color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
+        pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
+        assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
+
+        color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        height, width, d = color.shape
+        vis_mask = numpy.zeros((height, width), numpy.uint8)
+
+        plane_model = self.get_cas().filter_annotations_by_type(robokudo.types.annotation.Plane)
+        if plane_model is None or plane_model == []:
+            self.feedback_message = "No plane model in CAS. Aborting."
+            raise Exception(self.feedback_message)
+
+        plane_obb, on_plane_obb, on_plane_cloud, on_plane_cloud_indices, outlier_cloud = \
+            self.points_and_indices_from_plane(plane_model=plane_model, cloud=cloud)
 
         all_cluster_indices = self.cluster_points(input_cloud=on_plane_cloud, eps=0.03,
-                                                  min_points=dbscan_min_cluster_count)
+                                                  min_points=self.descriptor.parameters.dbscan_min_cluster_count)
 
         clusters = {}
 
@@ -168,7 +195,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         object_hypotheses = []
         cluster_idx = 0
         for cluster_indices in all_cluster_indices:
-            if len(cluster_indices) < min_cluster_count:
+            if len(cluster_indices) < self.descriptor.parameters.min_cluster_count:
                 self.rk_logger.debug(f"Skipping cluster {cluster_idx} with {len(cluster_indices)} points")
                 continue
 
@@ -184,7 +211,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             }
 
             clusters[cluster_idx]['vis_cloud'].paint_uniform_color(
-                cmap.colors[((cluster_idx) % 20)])  # limit to 0-19 range due to map
+                cmap.colors[(cluster_idx % 20)])  # limit to 0-19 range due to map size
             all_vis_clouds.append(clusters[cluster_idx]['vis_cloud'])
 
             self.rk_logger.debug(f"Extracted cluster {cluster_idx} with {len(cluster_cloud.points)} points")
