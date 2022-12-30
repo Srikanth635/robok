@@ -41,7 +41,7 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                                                    num_iterations=50)
 
         [a, b, c, d] = plane_model
-        print(f"Plane equation: {a:.2f}x + {b:.2f}y + {c:.2f}z + {d:.2f} = 0")
+        # print(f"Plane equation: {a:.2f}x + {b:.2f}y + {c:.2f}z + {d:.2f} = 0")
 
         plane_annotation = robokudo.types.annotation.Plane()
         plane_annotation.model = plane_model
