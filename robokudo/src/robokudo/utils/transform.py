@@ -1,3 +1,5 @@
+import math
+
 import numpy
 import numpy as np
 import numpy.typing as npt
@@ -86,3 +88,27 @@ def get_rotation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDA
     """
 
     return transform_matrix[:3, :3]
+
+
+def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArray:
+    # Build transform from plane equation
+    # 1. Build translation
+    [a, b, c, d] = plane_equation
+    normal = numpy.array([a, b, c])
+    normal_length = numpy.linalg.norm(normal)
+    unit_normal = normal / normal_length
+    plane_translation = (-d / normal_length) * unit_normal
+
+    # 2. Build rotation
+    un_x = unit_normal[0]
+    un_y = unit_normal[1]
+    un_z = unit_normal[2]
+    un_xy_sqrt = math.sqrt(un_x ** 2 + un_y ** 2)
+    plane_rotation = numpy.array([[un_y / un_xy_sqrt, -un_x / un_xy_sqrt, 0],
+                                  [(un_x * un_z) / un_xy_sqrt, (un_y * un_z) / un_xy_sqrt, -un_xy_sqrt],
+                                  [un_x, un_y, un_z]])
+
+    transform = get_transform_matrix(numpy.linalg.inv(plane_rotation),
+                                     plane_translation)
+
+    return transform
