@@ -7,6 +7,7 @@ import numpy
 import numpy as np
 import open3d as o3d
 import py_trees
+import rosgraph.roslogging
 from matplotlib import pyplot as plt
 from scipy.spatial.transform import Rotation as R
 
@@ -60,6 +61,28 @@ def generate_roi_with_mask_from_points(image_height: int, image_width: int,
     return (roi, full_mask)
 
 
+def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points: int,
+                   rk_logger: rosgraph.roslogging.RospyLogger) -> list:
+    # Only print progress of DBSCAN when in logging level DEBUG
+    if rk_logger.level < 20:
+        print_progress = True
+    else:
+        print_progress = False
+    labels = numpy.array(
+        input_cloud.cluster_dbscan(eps=eps, min_points=min_points, print_progress=print_progress))
+
+    max_label = labels.max()
+    rk_logger.debug(f"point cloud has {max_label + 1} clusters")
+    all_cluster_indices = []
+    # DBScan returns label==-1 for all points that appear to be noise
+    # This will be ignored
+    for val in range(0, labels.max() + 1):
+        cluster_indices = numpy.where(labels == val)[0]
+        all_cluster_indices.append(cluster_indices)
+
+    return all_cluster_indices
+
+
 class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
     """
     Annotator for object detection.
@@ -80,26 +103,6 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
     def __init__(self, name="PointCloudClusterExtractor", descriptor=Descriptor()):
         super().__init__(name, descriptor)
-
-    def cluster_points(self, input_cloud: o3d.geometry.PointCloud, eps: float, min_points: int) -> list:
-        # Only print progress of DBSCAN when in logging level DEBUG
-        if self.rk_logger.level < 20:
-            print_progress = True
-        else:
-            print_progress = False
-        labels = numpy.array(
-            input_cloud.cluster_dbscan(eps=eps, min_points=min_points, print_progress=print_progress))
-
-        max_label = labels.max()
-        self.rk_logger.debug(f"point cloud has {max_label + 1} clusters")
-        all_cluster_indices = []
-        # DBScan returns label==-1 for all points that appear to be noise
-        # This will be ignored
-        for val in range(0, labels.max() + 1):
-            cluster_indices = numpy.where(labels == val)[0]
-            all_cluster_indices.append(cluster_indices)
-
-        return all_cluster_indices
 
     def points_and_indices_from_plane(self, plane_model: robokudo.types.annotation.Plane,
                                       cloud: o3d.geometry.PointCloud) -> tuple:
@@ -180,18 +183,18 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             self.feedback_message = "No plane model in CAS. Aborting."
             raise Exception(self.feedback_message)
 
+        # Segment the pointcloud first. Get the points inside the volume above the given plane and related variables
         plane_obb, on_plane_obb, on_plane_cloud, on_plane_cloud_indices, outlier_cloud = \
             self.points_and_indices_from_plane(plane_model=plane_model, cloud=cloud)
 
-        all_cluster_indices = self.cluster_points(input_cloud=on_plane_cloud, eps=0.03,
-                                                  min_points=self.descriptor.parameters.dbscan_min_cluster_count)
-
-        clusters = {}
+        # Cluster the points above the plane to get a list of point indices for each cluster
+        all_cluster_indices = cluster_points(input_cloud=on_plane_cloud, eps=0.03,
+                                             min_points=self.descriptor.parameters.dbscan_min_cluster_count,
+                                             rk_logger=self.rk_logger)
 
         cmap = plt.get_cmap("tab20")
-
+        clusters = {}
         all_vis_clouds = []
-
         object_hypotheses = []
         cluster_idx = 0
         for cluster_indices in all_cluster_indices:
@@ -254,6 +257,117 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             {"name": "Plane OBB", "geometry": plane_obb},
             {"name": "Plane Normal", "geometry": plane_normal},
             {"name": "On Plane OBB", "geometry": on_plane_obb},
+        ]
+
+        self.get_annotator_output_struct().set_geometries(x)
+
+        vis_mask = cv2.dilate(vis_mask, DILATION_KERNEL, iterations=1)
+        # make mask a 3 channel mask in order to make it work with addWeighted
+        mask3d = np.stack((vis_mask, vis_mask, vis_mask), axis=2)
+
+        # Overlay the mask with the input RGB image
+        visualization_img = cv2.addWeighted(color, 0.5, mask3d, 0.5, 0)
+        robokudo.utils.annotator_helper. \
+            draw_bounding_boxes_from_object_hypotheses(visualization_img,
+                                                       object_hypotheses,
+                                                       lambda oh: f"ROI-{oh.id}({len(oh.points.points)})")
+
+        self.get_annotator_output_struct().set_image(visualization_img)
+
+        end_timer = default_timer()
+        self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
+        return py_trees.Status.SUCCESS
+
+
+class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
+    """
+    Annotator for object detection. Simply takes an input cloud and clusters it.
+    """
+
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.dbscan_min_cluster_count = 90  # TODO why this is sensitive?
+                self.min_cluster_count = 1000
+                self.min_on_plane_point_count = 90
+
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+
+    def __init__(self, name="NaivePointCloudClusterExtractor", descriptor=Descriptor()):
+        super().__init__(name, descriptor)
+
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
+    def compute(self):
+
+        start_timer = default_timer()
+        cloud = self.get_cas().get(CASViews.CLOUD)
+        color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
+        pc_cam_intrinsics = self.get_cas().get(CASViews.PC_CAM_INTRINSIC)
+        assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
+
+        color = self.get_cas().get(CASViews.COLOR_IMAGE)
+        height, width, d = color.shape
+        vis_mask = numpy.zeros((height, width), numpy.uint8)
+
+        # Cluster the points above the plane to get a list of point indices for each cluster
+        all_cluster_indices = cluster_points(input_cloud=cloud, eps=0.03,
+                                             min_points=self.descriptor.parameters.dbscan_min_cluster_count,
+                                             rk_logger=self.rk_logger)
+
+        cmap = plt.get_cmap("tab20")
+        clusters = {}
+        all_vis_clouds = []
+        object_hypotheses = []
+        cluster_idx = 0
+        for cluster_indices in all_cluster_indices:
+            if len(cluster_indices) < self.descriptor.parameters.min_cluster_count:
+                self.rk_logger.debug(f"Skipping cluster {cluster_idx} with {len(cluster_indices)} points")
+                continue
+
+            cluster_cloud = cloud.select_by_index(list(cluster_indices))
+
+            clusters[cluster_idx] = {
+                'cloud': cluster_cloud,
+                'vis_cloud': copy.deepcopy(cluster_cloud)
+            }
+
+            clusters[cluster_idx]['vis_cloud'].paint_uniform_color(
+                cmap.colors[(cluster_idx % 20)])  # limit to 0-19 range due to map size
+            all_vis_clouds.append(clusters[cluster_idx]['vis_cloud'])
+
+            self.rk_logger.debug(f"Extracted cluster {cluster_idx} with {len(cluster_cloud.points)} points")
+
+            # Add each cluster to CAS
+            object_hypothesis = robokudo.types.scene.ObjectHypothesis()
+            object_hypothesis.source = self.name
+            object_hypothesis.points = cluster_cloud
+            object_hypothesis.point_indices = [cluster_indices]
+
+            object_hypothesis.id = cluster_idx
+            (object_hypothesis.roi, full_mask_cluster) = \
+                generate_roi_with_mask_from_points(image_height=height, image_width=width,
+                                                   pc_cam_intrinsics=pc_cam_intrinsics,
+                                                   cloud=cluster_cloud,
+                                                   color2depth_ratio=color2depth_ratio)
+            # Add the image pixel belonging to the cluster to the mask containing all found objects
+            vis_mask[full_mask_cluster == 255] = 255
+
+            self.get_cas().annotations.append(object_hypothesis)
+            object_hypotheses.append(object_hypothesis)
+            cluster_idx += 1
+
+        if len(object_hypotheses) == 0:
+            self.rk_logger.warning(f"No Clusters have been found.")
+            end_timer = default_timer()
+            self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
+            return py_trees.Status.FAILURE
+
+        ##### Visualization
+        # 3D
+        visualization_cloud = robokudo.utils.o3d_helper.concatenate_clouds(all_vis_clouds)
+
+        x = [
+            {"name": "Visualization cloud PCE", "geometry": visualization_cloud},
         ]
 
         self.get_annotator_output_struct().set_geometries(x)

@@ -108,10 +108,10 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
 
             visualized_geometries.append({"name": region.name, "geometry": obb})
 
+        # Place the filtered PointCloud into the CAS, overwriting the previous one
         filtered_cloud = cloud.select_by_index(list(filtered_indices))
-        # TODO Set filtered_cloud in CAS
+        self.get_cas().set(CASViews.CLOUD, filtered_cloud)
 
-        # visualized_geometries.append({"name": "full cloud", "geometry": cloud})
         visualized_geometries.append({"name": "filtered cloud", "geometry": filtered_cloud})
 
         world_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
