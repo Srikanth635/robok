@@ -120,9 +120,15 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
             # Load the actual content
             # data is named by the CASViews during recording time. So mathc against these
             if matched_data_type == CASViews.COLOR_IMAGE:
-                self.loaded_data[matched_timestamp][matched_data_type] = cv2.imread(str(file_path))
+                data = cv2.imread(str(file_path))
+                if data is None:
+                    raise Exception(f"OpenCV couldn't read {str(file_path)}")
+                self.loaded_data[matched_timestamp][matched_data_type] =  data
             elif matched_data_type == CASViews.DEPTH_IMAGE:
-                self.loaded_data[matched_timestamp][matched_data_type] = cv2.imread(str(file_path), cv2.IMREAD_ANYDEPTH)
+                data = cv2.imread(str(file_path), cv2.IMREAD_ANYDEPTH)
+                if data is None:
+                    raise Exception(f"OpenCV couldn't read {str(file_path)}")
+                self.loaded_data[matched_timestamp][matched_data_type] = data
             elif matched_data_type == CASViews.CAM_INFO:
                 with open(str(file_path)) as fp:
                     cam_info_json = json.load(fp)
