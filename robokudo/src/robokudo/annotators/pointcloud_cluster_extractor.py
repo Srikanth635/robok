@@ -98,6 +98,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
                 self.dbscan_min_cluster_count = 90  # TODO why this is sensitive?
                 self.min_cluster_count = 1000
                 self.min_on_plane_point_count = 90
+                self.eps = 0.04  # Density/"Distance" parameter that is used to find neighbouring points.
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -188,7 +189,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             self.points_and_indices_from_plane(plane_model=plane_model, cloud=cloud)
 
         # Cluster the points above the plane to get a list of point indices for each cluster
-        all_cluster_indices = cluster_points(input_cloud=on_plane_cloud, eps=0.03,
+        all_cluster_indices = cluster_points(input_cloud=on_plane_cloud, eps=self.descriptor.parameters.eps,
                                              min_points=self.descriptor.parameters.dbscan_min_cluster_count,
                                              rk_logger=self.rk_logger)
 
@@ -290,6 +291,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
                 self.dbscan_min_cluster_count = 90  # TODO why this is sensitive?
                 self.min_cluster_count = 1000
                 self.min_on_plane_point_count = 90
+                self.eps = 0.04  # Density/"Distance" parameter that is used to find neighbouring points.
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -310,7 +312,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
         vis_mask = numpy.zeros((height, width), numpy.uint8)
 
         # Cluster the points above the plane to get a list of point indices for each cluster
-        all_cluster_indices = cluster_points(input_cloud=cloud, eps=0.03,
+        all_cluster_indices = cluster_points(input_cloud=cloud, eps=self.descriptor.parameters.eps,
                                              min_points=self.descriptor.parameters.dbscan_min_cluster_count,
                                              rk_logger=self.rk_logger)
 
