@@ -86,7 +86,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
 
             # If the Semantic Map Region is in camera coordinates, we can keep the OBB as-is.
             # Otherwise, check if and how we shall transform it
-            if region.frame_id == 'map':
+            if region.frame_id == self.descriptor.parameters.world_frame_name:
                 obb = get_obb_from_semantic_map_region(region)
                 # Use the cam to world transform in the CAS.
                 # The benefit is, that this transform can also be recorded for our stored percepts in mongo
