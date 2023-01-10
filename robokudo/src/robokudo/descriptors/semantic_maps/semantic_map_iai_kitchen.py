@@ -7,10 +7,10 @@ class SemanticMap(BaseSemanticMap):
 
         # SEMANTIC MAP ENTRIES BEGIN
         semantic_map_entries = [
-            SemanticMapEntry(name="kitchen_sink_block", frame_id="map", type="CounterTop",
-                             position_x=1.52, position_y=0.25, position_z=1.31,
+            SemanticMapEntry(name="kitchen_island", frame_id="map", type="CounterTop",
+                             position_x=2.30, position_y=2.72, position_z=1.40,
                              orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
-                             x_size=0.58, y_size=2.05, z_size=0.85),
+                             x_size=1.0, y_size=3.18, z_size=0.85),
         ]
         # SEMANTIC MAP ENTRIES END
 
