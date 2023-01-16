@@ -43,12 +43,16 @@ class ROSCameraInterface(CameraInterface):
     def __init__(self, camera_config):
         super().__init__(camera_config)
 
-        self.lookup_viewpoint = self.camera_config.lookup_viewpoint
+        if hasattr(self.camera_config, "lookup_viewpoint"):
+            self.lookup_viewpoint = self.camera_config.lookup_viewpoint
+            self.tf_from = camera_config.tf_from
+            self.tf_to = camera_config.tf_to
+        else:
+            self.lookup_viewpoint = False
+
         if self.lookup_viewpoint:
             self.transform_listener = robokudo.io.tf_listener_proxy.instance()
 
-        self.tf_from = camera_config.tf_from
-        self.tf_to = camera_config.tf_to
 
     def lookup_transform(self):
         if self.lookup_viewpoint:
