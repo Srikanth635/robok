@@ -53,7 +53,6 @@ class ROSCameraInterface(CameraInterface):
         if self.lookup_viewpoint:
             self.transform_listener = robokudo.io.tf_listener_proxy.instance()
 
-
     def lookup_transform(self):
         if self.lookup_viewpoint:
             # print('CIK: Looking up viewpoint')
@@ -205,105 +204,6 @@ class KinectCameraInterface(ROSCameraInterface):
         self.color2depth_ratio = self.camera_config.color2depth_ratio
         # Please note that distortion parameters are not implemented in O3D as of today.
 
-        cas.set(CASViews.COLOR_IMAGE, self.color)
-        cas.set(CASViews.DEPTH_IMAGE, self.depth)
-        cas.set(CASViews.CAM_INFO, self.cam_info)
-        cas.set(CASViews.CAM_INTRINSIC, self.cam_intrinsic)
-        cas.set(CASViews.COLOR2DEPTH_RATIO, self.color2depth_ratio)
-
-        if self.lookup_viewpoint:
-            st = robokudo.types.tf.StampedTransform()
-            st.rotation = self.cam_quaternion
-            st.translation = self.cam_translation
-            st.frame = self.tf_from
-            st.child_frame = self.tf_to
-            st.timestamp = self.timestamp
-            cas.set(CASViews.VIEWPOINT_CAM_TO_WORLD, st)
-
-        self._has_new_data = False
-        self.lock.release()
-
-
-class UnrealVisionBridgeInterface(ROSCameraInterface):
-    """
-    A camera interface that can talk to https://github.com/code-iai/unreal_vision_bridge
-    to get RGBD data from unreal. Make sure to have the bridge running beforehand to get data.
-    """
-
-    def __init__(self, camera_config):
-        super().__init__(camera_config)
-
-        # TODO Add object mask information
-        self.color_subscriber = message_filters.Subscriber("/unreal_vision/image_color", Image)
-        self.depth_subscriber = message_filters.Subscriber("/unreal_vision/image_depth", Image)
-        self.cam_info_subscriber = message_filters.Subscriber("/unreal_vision/camera_info", CameraInfo)
-
-        ts = message_filters.ApproximateTimeSynchronizer(
-            [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
-            queue_size=10, slop=0.1)
-        ts.registerCallback(self.callback)
-
-        self.color = None
-        # self.color_timestamp = None
-        self.depth = None
-        self.cam_info = None
-        self.cam_intrinsic = None
-        self.color2depth_ratio = None
-        self.cam_translation = None
-        self.cam_quaternion = None
-        self.timestamp = None
-        self.lock = threading.Lock()
-
-        print("UnrealVisionBridgeInterface initialized")
-
-    def callback(self, color_data, depth_data=None, cam_info=None):
-        """
-        TODO make this generic. handle the encoding and order properly.
-        For standard and compressed images.
-        this might also depend on the fix of image_transport_plugins being published as a package.
-        Startpoint can be found at the bottom of this method.
-        """
-
-        self.lock.acquire()
-        self.timestamp = color_data.header.stamp
-
-        bridge = CvBridge()
-        try:
-            cv_rgb_image = bridge.imgmsg_to_cv2(color_data)
-            cv_depth_image = bridge.imgmsg_to_cv2(depth_data)
-        except Exception as e:
-            print(f"UnrealVisionBridgeInterface ERROR. Exception caught: {e}")
-            self.lock.release()
-            return
-
-        self.color = cv_rgb_image
-
-        # the next one is weird - You will get a float32 typed numpy array,
-        # but o3d.geometry.Image (in ImagePreprocessor) complains if you don't explicitly type it here like this:
-        # self.depth = cv_depth_image.astype(np.float32)
-        # But it also works when we do the necessary scaling?
-        self.depth = cv_depth_image * 1000
-
-        self.cam_info = cam_info
-
-        self.set_o3d_cam_intrinsics_from_ros_cam_info()
-        self.color2depth_ratio = (1, 1)
-        # Please note that distortion parameters are not implemented in O3D as of today.
-
-        if not self.lookup_transform():
-            self._has_new_data = False
-            self.lock.release()
-            return
-
-        self._has_new_data = True
-        self.lock.release()
-
-    def set_data(self, cas: robokudo.cas.CAS):
-        if not self.has_new_data():
-            return
-
-        # cas.set(CASViews.TIMESTAMP, self.color_timestamp)
-        self.lock.acquire()
         cas.set(CASViews.COLOR_IMAGE, self.color)
         cas.set(CASViews.DEPTH_IMAGE, self.depth)
         cas.set(CASViews.CAM_INFO, self.cam_info)
