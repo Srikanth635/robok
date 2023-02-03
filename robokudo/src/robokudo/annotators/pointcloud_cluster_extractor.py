@@ -311,6 +311,10 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
         height, width, d = color.shape
         vis_mask = numpy.zeros((height, width), numpy.uint8)
 
+        if len(cloud.points) == 0:
+            self.feedback_message = "Input cloud is empty - Can't compute clustering"
+            raise Exception("Input cloud is empty - Can't compute clustering")
+
         # Cluster the points above the plane to get a list of point indices for each cluster
         all_cluster_indices = cluster_points(input_cloud=cloud, eps=self.descriptor.parameters.eps,
                                              min_points=self.descriptor.parameters.dbscan_min_cluster_count,
