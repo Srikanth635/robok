@@ -132,12 +132,13 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                                                                               numpy.asarray(
                                                                                   pose_annotation.translation))
 
-                initial_pose_variants = [pose_t]
+                # Pose variants are a tuple with the actual pose to evaluate and a textual description for easier readability
+                initial_pose_variants = [(pose_t, "Initial Pose")]
 
                 # Turn model upside-down and add this as a pose variant. The z-axis might be turned upside-down
                 upside_down_transform = \
                     robokudo.utils.transform.get_transform_matrix_for_rotation_around_axis(math.pi, (1, 0, 0))
-                initial_pose_variants.append(pose_t @ upside_down_transform)
+                initial_pose_variants.append((pose_t @ upside_down_transform, "Upside down"))
 
                 # Add Initial Ply model for visualization
                 ply_model = copy.deepcopy(self.class_name_to_ply_model['JeroenCup'])
@@ -152,19 +153,23 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                 # We'll now go through our pose variants, register them after each other and then check which has the
                 # highest fitness
                 pose_variant_registration_results = []
-                for pose_variant in initial_pose_variants:
+                for (pose_variant,description) in initial_pose_variants:
                     ply_model = copy.deepcopy(self.class_name_to_ply_model['JeroenCup'])
                     ply_model.transform(pose_variant)
                     reg_p2p = o3d.pipelines.registration.registration_icp(
                         ply_model, cluster_cloud, thresh, icp_transform_init,
-                        o3d.pipelines.registration.TransformationEstimationPointToPoint())
-                    pose_variant_registration_results.append((reg_p2p, pose_variant))
+                        o3d.pipelines.registration.TransformationEstimationPointToPoint(),
+                        # PointToPlane has sometimes good results, but some of them are really off
+                        # o3d.pipelines.registration.TransformationEstimationPointToPlane(),
+                        o3d.pipelines.registration.ICPConvergenceCriteria(max_iteration=100,)#relative_fitness=1.000000e-06, relative_rmse=1.000000e-08 )
+                    )
+                    pose_variant_registration_results.append((reg_p2p, pose_variant, description))
                     # self.rk_logger.info(reg_p2p)
 
                 best_registration_result = None
                 best_registration_result_idx = 0
                 i = 0
-                for (registration_result, pose_variant) in pose_variant_registration_results:
+                for (registration_result, pose_variant, description) in pose_variant_registration_results:
                     # Check if the registration result of this iteration is atleast 10% better than the previous best
                     # Or set it to the first one that we encounter
                     if best_registration_result is None \
