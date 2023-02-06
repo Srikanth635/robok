@@ -46,6 +46,10 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                     'hsv_max': (280, 255, 255)
                 }
 
+                self.outlier_removal = True
+                self.outlier_removal_nb_neighbors = 20
+                self.outlier_removal_std_ratio = 2.0
+
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def dyn_rec_callback(self, config, level):
@@ -143,8 +147,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             # Fail if no contours have been found
             # TODO Handle failures in a pipeline properly in the Sequence/Pipeline!
             raise Exception(f"Couldn't find contour")
-            #self.send_empty_query_answer()
-            #return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
+            # self.send_empty_query_answer()
+            # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
         # Visualization purposes
         result = copy.deepcopy(resized_color)
@@ -158,8 +162,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         if contour_areas[contour_idx_with_largest_area] < self.descriptor.parameters.contour_min_size:
             self.rk_logger.info(f"Largest cluster is not over threshold {self.descriptor.parameters.contour_min_size}")
             raise Exception(f"Largest cluster is not over threshold {self.descriptor.parameters.contour_min_size}")
-            #self.send_empty_query_answer()
-            #return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
+            # self.send_empty_query_answer()
+            # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
         # contour_with_size = [(c, cv2.contourArea(c)) for c in contours]
         # contour_with_size_sorted = sorted(contour_with_size, key=lambda tup: tup[1], reverse=True)
@@ -203,6 +207,11 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
             rgbd_image,
             self.cam_intrinsics)
+
+        if self.descriptor.parameters.outlier_removal:
+            cloud, indices_after_outlier = \
+                cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
+                                                 std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
 
         self.get_annotator_output_struct().set_geometries(cloud)
 
