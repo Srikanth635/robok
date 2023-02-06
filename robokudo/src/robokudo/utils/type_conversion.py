@@ -1,4 +1,7 @@
+import geometry_msgs
 import rospy_message_converter.message_converter
+
+import robokudo.types.annotation
 
 
 def ros_cam_info_to_dict(cam_info):
@@ -8,3 +11,17 @@ def ros_cam_info_to_dict(cam_info):
 def ros_cam_info_from_dict(dict_cam_info):
     return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
                                                                                        dict_cam_info)
+
+
+# RK Type Annotations
+
+def get_geometry_msgs_pose_from_pose_annotation(pose_annotation: robokudo.types.annotation.PoseAnnotation):
+    pose = geometry_msgs.msg.Pose()
+    pose.position.x = pose_annotation.translation[0]
+    pose.position.y = pose_annotation.translation[1]
+    pose.position.z = pose_annotation.translation[2]
+    pose.orientation.x = pose_annotation.rotation[0]
+    pose.orientation.y = pose_annotation.rotation[1]
+    pose.orientation.z = pose_annotation.rotation[2]
+    pose.orientation.w = pose_annotation.rotation[3]
+    return pose
