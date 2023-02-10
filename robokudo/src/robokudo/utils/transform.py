@@ -5,6 +5,66 @@ import numpy as np
 import numpy.typing as npt
 import tf.transformations as transformations
 
+import geometry_msgs.msg
+
+"""
+This module provides conversion methods for usual transformation calculation one has to do.
+It is not dependent on RK Annotation Types. It should just calculate with ROS types and numpy datastructures.
+For type conversions on RK Annotation types, please check out robokudo.utils.type_conversion.
+"""
+
+
+def get_pose_from_transform_matrix(transform: npt.NDArray) -> geometry_msgs.msg.Pose:
+    """
+    Get a ROS geometry_msgs Pose from a 4x4 transformation matrix.
+
+    :param transform: 4x4 transformation matrix
+    :return: Equivalent pose
+    """
+    pose = geometry_msgs.msg.Pose()
+
+    translation = transform[:3, 3]
+    rotation = transform[:3, :3]
+    quaternion = get_quaternion_from_rotation_matrix(rotation)
+
+    pose.position.x = translation[0]
+    pose.position.y = translation[1]
+    pose.position.z = translation[2]
+
+    pose.orientation.x = quaternion[0]
+    pose.orientation.y = quaternion[1]
+    pose.orientation.z = quaternion[2]
+    pose.orientation.w = quaternion[3]
+
+    return pose
+
+
+def get_transform_matrix_from_pose(pose: geometry_msgs.msg.Pose) -> npt.NDArray:
+    """
+    Get a 4x4 transformation matrix from a ROS geometry_msgs Pose.
+
+    :param pose: Equivalent pose
+    :return: 4x4 transformation matrix
+    """
+    orientation = numpy.asarray([
+        pose.orientation.x,
+        pose.orientation.y,
+        pose.orientation.z,
+        pose.orientation.w, ])
+
+    translation = numpy.asarray([
+        pose.position.x,
+        pose.position.y,
+        pose.position.z,
+    ])
+
+    pose_t = get_transform_matrix(
+        get_rotation_matrix_from_q(orientation),
+        translation,
+    )
+
+    return pose_t
+
 
 def get_transform_matrix(rotation: npt.NDArray, translation: npt.NDArray) -> npt.NDArray:
     """

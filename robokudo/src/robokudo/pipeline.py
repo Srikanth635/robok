@@ -44,6 +44,9 @@ class Pipeline(py_trees.composites.Sequence):
         annotator_output_pipeline_map_buffer.map[self.name].redraw = True
         return True
 
+    def get_cas(self):
+        return self.cas
+
     def get_annotators(self):
         # return [child for child in self.children if isinstance(child, robokudo_bt.annotators.core.BaseAnnotator)]
         return [child for child in self.pipeline_children()

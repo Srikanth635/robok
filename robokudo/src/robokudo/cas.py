@@ -30,6 +30,10 @@ class CASViews:
     # TODO this should rather be a plane annotation. We might have multiple planes.
     PLANE = "plane"
 
+    OBJECT_IMAGE = "object_image"
+    OBJECT_COLOR_MAP = "object_color_map"
+
+
 class CAS:
     """
     The main data representation in RoboKudo.
