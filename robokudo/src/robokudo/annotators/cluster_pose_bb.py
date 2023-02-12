@@ -39,7 +39,7 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
         for annotation in annotations:
             if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
                 continue
-            if annotation.points is None:
+            if annotation.points is None or len(annotation.points.points) <= 10:
                 continue
 
             object_hypothesis = annotation

@@ -41,7 +41,7 @@ class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
                 continue
             if not isinstance(annotation.points, o3d.geometry.PointCloud):
                 continue
-            if len(annotation.points.points) == 0:
+            if len(annotation.points.points) <= 10:
                 continue
 
             object_hypothesis = annotation
