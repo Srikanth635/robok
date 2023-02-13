@@ -198,7 +198,14 @@ class GUIHandler(object):
         if key == 81 or key == 112:
             self.active_annotator_i = len(annotator_list) - 1 \
                 if self.active_annotator_i == 0 else self.active_annotator_i - 1
-            self.active_annotator = annotator_list[self.active_annotator_i]
+
+            # If the available annotators are changing dynamically, we have to ensure
+            # that we still point to a valid annotator.
+            # Naive approach: Just use the last one in the list
+            if self.active_annotator_i < len(annotator_list):
+                self.active_annotator = annotator_list[self.active_annotator_i]
+            else:
+                self.active_annotator_i = len(annotator_list) -1
             self.update_image_next_time = True
             return True
 
