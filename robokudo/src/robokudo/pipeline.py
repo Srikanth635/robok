@@ -40,7 +40,7 @@ class Pipeline(py_trees.composites.Sequence):
 
         annotators = self.get_annotators()
         for a in annotators:
-            annotator_output_pipeline_map_buffer.map[self.name].init_annotator(a.name)
+            a.add_self_to_annotator_output_struct()
         annotator_output_pipeline_map_buffer.map[self.name].redraw = True
         return True
 
