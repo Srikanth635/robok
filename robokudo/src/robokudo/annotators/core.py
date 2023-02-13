@@ -108,7 +108,18 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         return annotator_outputs
 
     def get_annotator_output_struct(self) -> 'robokudo.annotators.outputs.AnnotatorOutputStruct':
+        annotator_outputs = self.get_annotator_outputs()
+        # This check adds dynamically added annotators to the output struct that have
+        # not been in the tree during the setup() of it.
+        if self.name not in annotator_outputs.outputs:
+            self.rk_logger.debug(f"Annotator {self.name} was not in AnnotatorOutput struct. Adding it now.")
+            self.add_self_to_annotator_output_struct()
         return self.get_annotator_outputs().outputs[self.name]
+
+    def add_self_to_annotator_output_struct(self):
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
+        annotator_output_pipeline_map_buffer.map[self.get_parent_pipeline().name].init_annotator(self.name)
 
     def get_class_name(self) -> str:
         """
