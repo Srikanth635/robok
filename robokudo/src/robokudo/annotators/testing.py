@@ -17,7 +17,7 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     """
     A slow Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
     """
-    def compute(self, success: Queue, feedback_message: Queue):
+    def compute(self):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
@@ -40,7 +40,9 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         time.sleep(self.sleep_in_s)  # in s
 
         self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
-        feedback_message.put("SlowAnnotator was successful.")
+        self.feedback_message = "SlowAnnotator was successful."
+
+        return py_trees.Status.SUCCESS
 
 
 class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -54,7 +56,7 @@ class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     def initialise(self):
         super().initialise()
 
-    def compute(self, success: Queue, feedback_message: Queue):
+    def compute(self):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
         """
@@ -62,13 +64,13 @@ class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         time.sleep(0.5)  # in s
 
         if self.counter == 1:
-            success.put(False)
-            feedback_message.put("I failed horribly!")
+            self.feedback_message.put("I failed horribly!")
             self.counter = 0
+            return py_trees.Status.FAILURE
         else:
             self.counter += 1
             self.feedback_message_queue.put("Action successful")
-            success.put(True)
+            return py_trees.Status.SUCCESS
 
         self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
