@@ -73,7 +73,8 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         if all_crs_have_data:
             self.rk_logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
             end_timer = timer()
-            self.rk_logger.debug("Waited for %f seconds \n" % (end_timer - self.start_timer))
+            time_difference = (end_timer - self.start_timer)
+            self.rk_logger.debug("Waited for %f seconds \n" % time_difference)
             self.start_timer = None
             pipeline = self.get_parent_pipeline()
 
@@ -93,7 +94,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             for collection_reader in self.collection_readers:
                 collection_reader.parameters.camera_interface.set_data(self.get_cas())
 
-            self.feedback_message = "Got sensor data..."
+            self.feedback_message = f"Got sensor data... Waited for {time_difference} seconds"
             return py_trees.Status.SUCCESS
         else:
             self.feedback_message = "Waiting for incoming sensor data ..."
