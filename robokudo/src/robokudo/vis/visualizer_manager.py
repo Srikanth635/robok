@@ -10,6 +10,9 @@ import py_trees
 
 import robokudo.pipeline
 import robokudo.vis.visualizer
+import robokudo.vis.cv_visualizer
+import robokudo.vis.o3d_visualizer
+import robokudo.vis.ros_visualizer
 import robokudo.defs
 
 
@@ -20,10 +23,10 @@ class VisualizationManager(py_trees.behaviours.Behaviour):
         self.pipelines = {}
         self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
         self.visualizer_types = [
-            robokudo.vis.visualizer.CVVisualizer,
-            robokudo.vis.visualizer.O3DVisualizer,
-            robokudo.vis.visualizer.SharedROSVisualizer,
-            robokudo.vis.visualizer.AllAnnotatorROSVisualizer,
+            robokudo.vis.cv_visualizer.CVVisualizer,
+            robokudo.vis.o3d_visualizer.O3DVisualizer,
+            robokudo.vis.ros_visualizer.SharedROSVisualizer,
+            robokudo.vis.ros_visualizer.AllAnnotatorROSVisualizer,
         ]
         self.visualizers = {}  # key pipeline name to list of Visualizers
 

@@ -1,2 +1,130 @@
-import robokudo.vis.visualizer
+import subprocess
+import sys
 
+import cv2
+import py_trees
+
+from robokudo.annotators.core import BaseAnnotator
+from robokudo.vis.visualizer import Visualizer
+
+
+class CVVisualizer(Visualizer, Visualizer.Observer):
+
+    def __init__(self, *args, **kwargs):
+        super(CVVisualizer, self).__init__(*args, **kwargs)
+        # This Visualizer works with a shared state and needs notifications
+        self.shared_visualizer_state.register_observer(self)
+
+    def tick(self):
+        annotator_outputs = self.get_visualized_annotator_outputs_for_pipeline()
+
+        assert (self.shared_visualizer_state.active_annotator is not None)
+        # active_annotator_instance = self.active_annotator  # type: BaseAnnotator
+        active_annotator_instance: BaseAnnotator = self.shared_visualizer_state.active_annotator
+
+        self.update_output_flag_for_new_data()
+
+        # Check if we have to render something
+        if self.update_output:
+            self.update_output = False
+            # 2D imshow output
+            img = annotator_outputs.outputs[active_annotator_instance.name].image
+            img_with_annotator_text = cv2.putText(img,
+                                                  active_annotator_instance.name,
+                                                  (15, 15),
+                                                  cv2.FONT_HERSHEY_SIMPLEX,
+                                                  0.5,
+                                                  (0, 255, 0),
+                                                  2)
+            window_title = self.window_title()
+            cv2.namedWindow(window_title)
+            # cv2.setMouseCallback(window_title, GUIHandler.mouse_callback_cv)
+            cv2.imshow(window_title, img_with_annotator_text)
+
+    def window_title(self):
+        window_name = "RoboKudo/" + self.pipeline.name
+        return window_name
+
+    def notify(self, observable, *args, **kwargs):
+        self.update_output = True
+
+    @staticmethod
+    def static_post_tick():
+        key = cv2.waitKey(1)
+
+        if key == -1:  # no key pressed. return directly
+            return
+
+        cv_visualizer_for_key = CVVisualizer.get_gui_handler_for_detected_key()
+        if not cv_visualizer_for_key:
+            raise Exception("Couldn't map input key from CV window to a Visualizer class.")
+
+        # Key Callback returns false when execution should be stopped.
+        if not cv_visualizer_for_key.handle_keycallback(key):
+            cv_visualizer_for_key.indicate_termination_var = True
+
+    @staticmethod
+    def get_gui_handler_for_detected_key():  # -> Optional[robokudo.vis.visualizer.CVVisualizer]:
+        # Place a system call to get the title of the window that is currently focussed.
+        get_imshow_title = \
+            subprocess.run(
+                "xprop -id $(xprop -root _NET_ACTIVE_WINDOW | cut -d ' ' -f 5) WM_NAME | awk -F '\"' '{print $2}'",
+                capture_output=True, shell=True)
+        if get_imshow_title.returncode != 0:
+            print(f"GUI Handling can't call system method to get window title: {get_imshow_title.stderr}")
+            sys.exit(1)
+
+        imshow_title = get_imshow_title.stdout.strip().decode('utf-8')
+        pipeline_name_of_focussed_gui = imshow_title.strip().replace('RoboKudo/', '')
+
+        cv_visualizers = [cv for cv in Visualizer.instances if isinstance(cv, CVVisualizer)]
+
+        for cv_visualizer in cv_visualizers:
+            if cv_visualizer.pipeline.name == pipeline_name_of_focussed_gui:
+                return cv_visualizer
+
+        return None
+
+    def handle_keycallback(self, key):
+        """
+        Handle a key-presses that happened in the corresponding GUI of this GUIHandler.
+
+        :param key: An ASCII char
+        :return: false if GUI reports abort (right now this only happens when ESC is pressed)
+        """
+        vis_state = self.shared_visualizer_state  # type: Visualizer.SharedState
+
+        active_annotator_instance = vis_state.active_annotator  # type: BaseAnnotator
+        annotator_list = self.pipeline.get_annotators()
+
+        if key == 27:  # ESC
+            return False
+
+        if key == 81 or key == 112:
+            vis_state.active_annotator_i = len(annotator_list) - 1 \
+                if vis_state.active_annotator_i == 0 else vis_state.active_annotator_i - 1
+
+            # If the available annotators are changing dynamically, we have to ensure
+            # that we still point to a valid annotator.
+            # Naive approach: Just use the last one in the list
+            if vis_state.active_annotator_i < len(annotator_list):
+                vis_state.active_annotator = annotator_list[vis_state.active_annotator_i]
+            else:
+                vis_state.active_annotator_i = len(annotator_list) - 1
+            self.shared_visualizer_state.notify_observers()
+            return True
+
+        if key == 83 or key == 110:  # right arrow
+            vis_state.active_annotator_i = 0 \
+                if vis_state.active_annotator_i == len(annotator_list) - 1 else vis_state.active_annotator_i + 1
+            vis_state.active_annotator = annotator_list[vis_state.active_annotator_i]
+            self.shared_visualizer_state.notify_observers()
+            return True
+
+        if key == 32:  # space
+            blackboard = py_trees.blackboard.Blackboard()
+            blackboard.set("pipeline_trigger", True)
+
+        # all other keys can be handled by the annotator
+        active_annotator_instance.key_callback(key)
+        return True
