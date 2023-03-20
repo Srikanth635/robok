@@ -327,6 +327,48 @@ class SharedROSVisualizer(Visualizer):
         self.update_output = True
 
 
+class AllAnnotatorROSVisualizer(Visualizer):
+    """A ROS Image Publisher that publishes the output of all images in the given Pipeline."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # This Visualizer works with a shared state and needs notifications
+        self.ros_image_publishers = {}  # Dict of Publishers based on annotator name
+        self.ros_image_cv_bridge = CvBridge()
+
+    def update_ros_image_publishers(self):
+        annotator_list = self.pipeline.get_annotators()
+        for annotator in annotator_list:
+            if annotator.name not in self.ros_image_publishers:
+                self.ros_image_publishers[annotator.name] = rospy.Publisher(
+                    f"/{robokudo.defs.NAME}/{self.pipeline.name}/{annotator.name}/output_image",
+                    sensor_msgs.msg.Image, queue_size=10)
+
+        # TODO Remove publishers of non-existing annotators? Might not be worth the cost if re-instantiation is
+        # often necessary due to changing annotator lists
+
+    def tick(self):
+        blackboard = py_trees.blackboard.Blackboard()
+        annotator_output_pipeline_map_visualized = blackboard.get("annotator_output_pipeline_map_visualized")
+        annotator_outputs = annotator_output_pipeline_map_visualized.map[self.pipeline.name]
+        assert (isinstance(annotator_outputs, robokudo.annotators.outputs.AnnotatorOutputs))
+
+        self.update_output_flag_for_new_data()
+
+        # Check if we have to render something
+        if self.update_output:
+            self.update_output = False
+
+            self.update_ros_image_publishers()
+
+            for annotator_name, annotator_output in annotator_outputs.outputs.items():
+                img = annotator_output.image
+                self.ros_image_publishers[annotator_name].publish(self.ros_image_cv_bridge.cv2_to_imgmsg(img))
+
+    def notify(self, observable, *args, **kwargs):
+        self.update_output = True
+
+
 class Viewer3D(object):
     def __init__(self, title):
         self.first_cloud = True

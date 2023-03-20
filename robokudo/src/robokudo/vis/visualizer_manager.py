@@ -23,6 +23,7 @@ class VisualizationManager(py_trees.behaviours.Behaviour):
             robokudo.vis.visualizer.CVVisualizer,
             robokudo.vis.visualizer.O3DVisualizer,
             robokudo.vis.visualizer.SharedROSVisualizer,
+            robokudo.vis.visualizer.AllAnnotatorROSVisualizer,
         ]
         self.visualizers = {}  # key pipeline name to list of Visualizers
 
