@@ -8,7 +8,7 @@ import robokudo.defs
 from robokudo.vis.visualizer import Visualizer
 
 
-class SharedROSVisualizer(Visualizer):
+class SharedROSVisualizer(Visualizer, Visualizer.Observer):
     """A single-view ROS Image Publisher. It publishes the active annotator from the SharedState."""
 
     def __init__(self, *args, **kwargs):
