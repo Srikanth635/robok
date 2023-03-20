@@ -84,6 +84,9 @@ class VisualizationManager(py_trees.behaviours.Behaviour):
                 for visualizer in self.visualizers[pipeline_name]:
                     visualizer.new_data_available()
 
+                # Visualizers have been informed
+                annotator_output_pipeline_map_visualized.map[pipeline_name].redraw = False
+
         # Pre-tick
         for pipeline_name, visualizer_list in self.visualizers.items():
             for visualizer in visualizer_list:
