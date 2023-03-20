@@ -15,7 +15,7 @@ class AnnotatorOutputStruct:
     def __init__(self):
         self.image = np.zeros((640, 480, 3), dtype="uint8")
         self.geometries = None
-        self.lock = None
+        #self.lock = None
         self.render_next_time = True  # render defaults on first run
 
     def set_image(self, img):

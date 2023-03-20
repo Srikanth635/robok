@@ -1,0 +1,2 @@
+import robokudo.vis.visualizer
+
