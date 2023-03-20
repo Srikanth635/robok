@@ -11,7 +11,7 @@ from robokudo.vis.visualizer import Visualizer
 class CVVisualizer(Visualizer, Visualizer.Observer):
 
     def __init__(self, *args, **kwargs):
-        super(CVVisualizer, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         # This Visualizer works with a shared state and needs notifications
         self.shared_visualizer_state.register_observer(self)
 

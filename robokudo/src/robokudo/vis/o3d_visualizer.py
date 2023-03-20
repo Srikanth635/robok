@@ -1,4 +1,4 @@
-import open3d as o3d
+import open3d as o3d  # this import creates a SIGINT during unit test execution....
 
 from robokudo.annotators.core import BaseAnnotator
 from robokudo.vis.visualizer import Visualizer

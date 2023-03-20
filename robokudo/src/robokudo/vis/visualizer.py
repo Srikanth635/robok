@@ -51,7 +51,7 @@ class Visualizer(object):
         self.new_data = False
 
         # for now we assume that every annotator outputs an image
-        if not self.shared_visualizer_state.active_annotator:
+        if self.shared_visualizer_state and not self.shared_visualizer_state.active_annotator:
             self.shared_visualizer_state.active_annotator = self.pipeline.get_annotators()[0]
             self.shared_visualizer_state.active_annotator_i = 0
 
