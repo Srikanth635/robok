@@ -8,7 +8,6 @@ from py_trees_ros.trees import BehaviourTree
 
 import robokudo.annotators.core
 import robokudo.annotators.outputs
-from robokudo.gui_manager import GUIManager
 from robokudo.vis.visualizer_manager import VisualizationManager
 
 
@@ -28,7 +27,6 @@ def grow_tree(tree: py_trees.Behaviour, include_gui: bool = True, run_once: bool
 
     if include_gui:
         root = py_trees.composites.Parallel("RootNodeWithGUI")
-        # root.add_child(GUIManager("GUIManager"))
         root.add_child(VisualizationManager("VisManager"))
         root.add_child(tree)
 
