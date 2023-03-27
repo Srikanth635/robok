@@ -50,3 +50,11 @@ class StampedPositionAnnotation(robokudo.types.tf.StampedPosition, robokudo.type
 
 class StampedTransformAnnotation(robokudo.types.tf.StampedTransform, robokudo.types.core.Annotation):
     pass
+
+
+class Encoding(robokudo.types.core.Annotation):
+    """An abstract Encoding Type. Can be a Feature Vector, Latent space, variable etc...."""
+
+    def __init__(self):
+        super().__init__()
+        self.encoding = None
