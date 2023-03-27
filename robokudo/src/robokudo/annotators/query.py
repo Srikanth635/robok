@@ -183,9 +183,10 @@ class QueryActionServer(object):
         rk_logger.info(f"Received query: {goal.obj}")
         self.query = goal.obj
 
-        # blackboard =
-
-        rate = rospy.Rate(5)  # in hz
+        # The sleep rate must be rather short, to catch query answers fast enough
+        # before the tree restarts the iteration.
+        # TODO Improve current-action-handling by blocking further tree execution
+        rate = rospy.Rate(150)  # in hz
 
         # answer = None
         while True:
