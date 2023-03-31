@@ -8,6 +8,12 @@ class Point2D(robokudo.types.core.Type):
         self.y = 0
 
 
+class Points3D(robokudo.types.core.Type):
+    def __init__(self):
+        super().__init__()
+        self.points = None  # o3d.geometry.PointCloud
+
+
 class Rect(robokudo.types.core.Type):
     def __init__(self):
         super().__init__()
