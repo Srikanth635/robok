@@ -13,10 +13,9 @@ from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 import robokudo.descriptors.camera_configs.config_mongodb_playback
 import robokudo.io.storage_reader_interface
 import robokudo.annotators.query
-from robokudo.behaviours.action_server_active import ActionServerActive
-from robokudo.behaviours.goal_canceled import GoalCanceled
 
 import robokudo.idioms
+from robokudo.behaviours.action_server_checks import ActionServerCheck
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -45,13 +44,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 PointCloudClusterExtractor(),
                 ClusterColorAnnotator(),
                 robokudo.annotators.query.QueryReply(),
+                ActionServerCheck(),
             ])
 
         return seq
-        # as_check = py_trees.Sequence("AS Check Abort")
-        # as_check.add_children([ActionServerActive(), GoalCanceled()])
-        #
-        # as_pipeline_selector = py_trees.Selector("AS Abort or Pipeline")
-        # as_pipeline_selector.add_children([as_check, seq])
-        #
-        # return as_pipeline_selector

@@ -9,6 +9,7 @@ import robokudo.descriptors.camera_configs.config_kinect_robot
 
 import robokudo.io.camera_interface
 import robokudo.idioms
+from robokudo.behaviours.action_server_checks import ActionServerCheck
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -33,6 +34,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 CollectionReaderAnnotator(descriptor=kinect_config),
                 ImagePreprocessorAnnotator("ImagePreprocessor"),
                 robokudo.annotators.query.QueryReply(),
+                ActionServerCheck(),
             ])
 
         return seq
