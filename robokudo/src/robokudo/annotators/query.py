@@ -40,10 +40,11 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         assert self.action_server is not None  # this should be initialized by now
 
-        query = self.action_server.query
+        query = self.action_server.new_query
         if query:
             self.feedback_message = 'Query: ' + str(query)
             self.get_cas().set(CASViews.QUERY, query)
+            self.action_server.start_processing()
             return py_trees.Status.SUCCESS
 
         self.feedback_message = 'Waiting for query'
@@ -98,9 +99,6 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
 
     def __init__(self, name="GenerateQueryResult"):
         super().__init__(name=name)
-
-    # def initialise(self):
-    #    self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
     def update(self):
         blackboard = py_trees.Blackboard()
@@ -159,10 +157,12 @@ class QueryActionServer(object):
         self._as = actionlib.SimpleActionServer(self._action_name, robokudo_msgs.msg.QueryAction,
                                                 execute_cb=self.execute_cb, auto_start=False)
         self._as.start()
+        self.new_query = None
         self.query = None
 
     def reset_bookkeeping_vars(self):
         self.query = None
+        self.new_query = None
         py_trees.Blackboard().set(BBIdentifier.QUERY_ANSWER, None)
 
     def send_result(self, result):
@@ -172,7 +172,13 @@ class QueryActionServer(object):
         self._as.set_succeeded(self._result)
 
     def is_active(self):
-        return self.query is not None  # TODO Use is_active from SimpleActionServer?
+        return self.query is not None
+
+    def start_processing(self):
+        """
+        Tell the ActionServer that we are now starting the execution and it can start the monitoring/response process.
+        """
+        self.new_query = None
 
     def execute_cb(self, goal):
         # Warning: Exception happening in this callback might not crash your program and hide.
@@ -181,14 +187,15 @@ class QueryActionServer(object):
         # publish info to the console for the user
         rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
         rk_logger.info(f"Received query: {goal.obj}")
+        self.new_query = goal.obj
         self.query = goal.obj
 
-        # The sleep rate must be rather short, to catch query answers fast enough
-        # before the tree restarts the iteration.
-        # TODO Improve current-action-handling by blocking further tree execution
-        rate = rospy.Rate(100)  # in hz
+        rate = rospy.Rate(50)  # in hz
 
-        # answer = None
+        # Wait until the QueryAnnotator has called start_processing on the AS.
+        while self.new_query is not None:
+            rate.sleep()
+
         while True:
             if robokudo.utils.error_handling.get_blackboard_exception() is not None:
                 # Atleast one of the annotators failed - Abort and reset exception conditions
