@@ -325,10 +325,10 @@ class ActionClientAnnotator(BaseAnnotator):
         def __init__(self):
             class Parameters:
                 def __init__(self):
-                    self.server_name = None
+                    self.server_name = None # The name of the topic of the targeted action server
                     self.server_ros_pkg = None
                     self.start_server = False
-                    self.action = None
+                    self.action = None # The Action TYPE of the targeted Action Server (e.g. package.DoSomethingAction)
                     self.receive_timeout = 3
 
             self.parameters = Parameters()
@@ -430,6 +430,7 @@ class ActionClientAnnotator(BaseAnnotator):
         self._action_client = actionlib.SimpleActionClient(
             ns=server_name,
             ActionSpec=self.descriptor.parameters.action)
+        self.rk_logger.info(f"connecting to action server '{server_name}'")
         success = self._action_client.wait_for_server(timeout=rospy.Duration(secs=timeout))
         assert success, f"connection timeout for action server '{server_name}'"
         self.rk_logger.info(f"connected to action server '{server_name}'")
