@@ -96,6 +96,16 @@ def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArra
     return T
 
 
+def get_rotation_matrix_from_euler_angles(x: float, y: float, z: float) -> npt.NDArray:
+    """
+    Euler angles in X,Y,Z order
+
+    returns 3x3 rotation matrix
+    """
+    T = transformations.euler_matrix(x, y, z)
+    return T[:3, :3]
+
+
 def get_rotation_matrix_from_q(quaternion: npt.NDArray) -> npt.NDArray:
     """
     rotation: quaternion (x,y,z,w) in an array
