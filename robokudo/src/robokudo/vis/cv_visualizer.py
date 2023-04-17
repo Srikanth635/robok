@@ -57,7 +57,8 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
 
         cv_visualizer_for_key = CVVisualizer.get_gui_handler_for_detected_key()
         if not cv_visualizer_for_key:
-            raise Exception("Couldn't map input key from CV window to a Visualizer class.")
+            print("Error: Couldn't map input key from CV window to a Visualizer class.")
+            return
 
         # Key Callback returns false when execution should be stopped.
         if not cv_visualizer_for_key.handle_keycallback(key):
