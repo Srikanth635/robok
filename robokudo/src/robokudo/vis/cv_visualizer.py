@@ -38,8 +38,13 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
                                                   2)
             window_title = self.window_title()
             cv2.namedWindow(window_title)
-            # cv2.setMouseCallback(window_title, GUIHandler.mouse_callback_cv)
+            cv2.setMouseCallback(window_title, self.mouse_callback_cv)
             cv2.imshow(window_title, img_with_annotator_text)
+
+    def mouse_callback_cv(self, event, x,y, flags, param):
+        if event == cv2.EVENT_LBUTTONDBLCLK:
+            print(f"2D Visualizer double-clicked at ({x},{y})")
+
 
     def window_title(self):
         window_name = "RoboKudo/" + self.pipeline.name
