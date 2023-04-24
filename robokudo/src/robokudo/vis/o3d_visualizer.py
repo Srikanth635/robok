@@ -1,6 +1,9 @@
+import logging
+
 import open3d as o3d  # this import creates a SIGINT during unit test execution....
 
 from robokudo.annotators.core import BaseAnnotator
+import robokudo.defs
 from robokudo.vis.visualizer import Visualizer
 
 
@@ -45,10 +48,14 @@ class Viewer3D(object):
     def __init__(self, title):
         self.first_cloud = True
         self.CLOUD_NAME = 'Viewer3D'
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
         app = o3d.visualization.gui.Application.instance
         app.initialize()
 
+        self.rk_logger.info("Starting O3DVisualizer. 3D output might be broken if no success message follows. "
+                            "Try rebooting the machine if running local or check GPU passthrough in Docker.")
         self.main_vis = o3d.visualization.O3DVisualizer(title)
+        self.rk_logger.info("Starting O3DVisualizer was successful")
         app.add_window(self.main_vis)
 
         self.visualized_geometries = []  # names of visualized geometries

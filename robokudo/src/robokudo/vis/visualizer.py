@@ -1,3 +1,5 @@
+import logging
+
 import py_trees
 
 from robokudo.annotators.core import BaseAnnotator
@@ -54,6 +56,8 @@ class Visualizer(object):
         if self.shared_visualizer_state and not self.shared_visualizer_state.active_annotator:
             self.shared_visualizer_state.active_annotator = self.pipeline.get_annotators()[0]
             self.shared_visualizer_state.active_annotator_i = 0
+
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
 
     def pre_tick(self):
         pass
