@@ -37,7 +37,7 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
     def update(self) -> py_trees.Status:
 
         start_timer = default_timer()
-        pcd_cluster = self.compute()
+        pcd_cluster = self.cluster_statistical_outlierremoval_pcd()
 
         if not pcd_cluster:
             self.rk_logger.warning(f"No Clusters have been found.")
@@ -47,7 +47,7 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
 
-    def compute(self):
+    def cluster_statistical_outlierremoval_pcd(self):
         annotations = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
         vis_geometries = []
 
