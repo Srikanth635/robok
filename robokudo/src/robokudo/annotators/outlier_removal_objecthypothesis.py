@@ -42,7 +42,7 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         if not pcd_cluster:
             self.rk_logger.warning(f"No Clusters have been found.")
             self.feedback_message = f"No clusters have been found"
-            return py_trees.Status.FAILURE
+            raise Exception("No Clusters have been found.")
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
