@@ -85,7 +85,6 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
             # Replace old state with clustered point cloud
             annotation.points = clustered_pcd
             vis_geometries.append(clustered_pcd)
-            self.get_cas().set_ref(CASViews.CLOUD, clustered_pcd)
 
         visualization_img = self.get_cas().get(CASViews.COLOR_IMAGE)
         self.get_annotator_output_struct().set_image(visualization_img)
