@@ -4,6 +4,7 @@ import robokudo.annotators.core
 import open3d as o3d
 
 from robokudo.cas import CASViews
+import robokudo.utils.error_handling
 from timeit import default_timer
 
 """
@@ -34,6 +35,7 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self) -> py_trees.Status:
 
         start_timer = default_timer()
