@@ -41,6 +41,15 @@ class Sphere(robokudo.types.core.Type):
         self.inliers = []  # List of pointcloud indices        
 
 
+# Store dimensions of oriented bounding box
+class OBBDimensions(robokudo.types.core.Type):
+    def __init__(self):
+        super().__init__()
+        self.width = 0.0
+        self.height = 0.0
+        self.depth = 0.0
+
+
 # Usually a 2D histogram containing hue and saturation
 class ColorHistogram(robokudo.types.core.Annotation):
     def __init__(self):
