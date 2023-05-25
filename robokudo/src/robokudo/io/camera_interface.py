@@ -136,7 +136,7 @@ class KinectCameraInterface(ROSCameraInterface):
 
         ts = message_filters.ApproximateTimeSynchronizer(
             [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
-            queue_size=10, slop=0.1)
+            queue_size=10, slop=0.4)
         # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber],
         ts.registerCallback(self.callback)
 
