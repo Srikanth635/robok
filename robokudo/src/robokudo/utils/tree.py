@@ -1,6 +1,7 @@
 from typing import Optional
 
 import py_trees
+import py_trees_ros.trees
 
 
 def behavior_iterate_except_type(tree: py_trees.Behaviour, child_type, direct_descendants=False, include_tree=False):
@@ -76,8 +77,23 @@ def get_scoped_name(behaviour: py_trees.Behaviour, scoping_behaviour_type, delim
     return delimiter.join(get_scoped_list_of_names(behaviour, scoping_behaviour_type))
 
 
-def setup_with_descendants_rk(tree: py_trees.Behaviour):
-    for child in tree.root.children:
+def setup_with_descendants_rk(tree: py_trees_ros.trees.BehaviourTree, setup_timeout=0):
+    """
+    Call setup(0) on all children of tree.root
+    :param tree: A py_trees_ros.trees.BehaviourTree which already constains all trees that should be setup'ed
+    during startup.
+    :param setup_timeout: Timeout value that is passed to the setup of each child.
+    """
+    return setup_with_descendants_on_behavior(tree.root)
+
+
+def setup_with_descendants_on_behavior(tree: py_trees.Behaviour, setup_timeout=0):
+    """
+    Call setup(0) on all children of tree
+    :param tree: A Behaviour, which might also be a composition
+    :param setup_timeout: Timeout value that is passed to the setup of each child.
+    """
+    for child in tree.children:
         for node in child.iterate():
-            node.setup(0)
-        tree.root.setup(0)
+            node.setup(setup_timeout)
+    tree.setup(setup_timeout)
