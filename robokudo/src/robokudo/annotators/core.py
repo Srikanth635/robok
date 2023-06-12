@@ -128,6 +128,55 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         return type(self).__name__
 
+    def get_data_from_analysis_scope(self, analysis_scope: list):
+        """
+        Look up the data to analyze based on a list of Types or String constants of typical RoboKudo data classes.
+        Typical inputs will be CASView.X or types of Annotations like robokudo.types.scene.ObjectHypothesis.
+        This method will look up the desired data from self.get_cas().
+
+        You can for example use this method if your Annotator might analyze data on a Scene-Level
+        or also on ObjectHypothesis, based on the current perception task context.
+
+        Example:
+        get_data_from_analysis_scope([CASViews.COLOR_IMAGE])
+        =>
+        {
+            CASViews.COLOR_IMAGE : numpy.array([.. image data...])
+        }
+
+        get_data_from_analysis_scope([robokudo.types.scene.ObjectHypothesis])
+        =>
+        {
+            robokudo.types.scene.ObjectHypothesis : [ObjectHypothesis1, ... ObjectHypothesisN]
+        }
+
+        :param analysis_scope: Non-empty list of data to target.
+            Supported are attributes from CASView or subclasses of robokudo.types.core.Annotation.
+        :return: A dict. The key equals the type you put into analysis_scope. The value is the corresponding data.
+        :raise: ValueError, when result would return empty dict.
+        """
+        result = {}
+
+        for content in analysis_scope:
+            # CASViews are string values
+            if isinstance(content, str):
+                if content not in robokudo.cas.CASViews.__dict__.values():
+                    self.rk_logger.warning(
+                        "You have passed a string that is not defining a valid CASView from robokudo.cas.CASViews")
+                result[content] = self.get_cas().get(content)
+            elif issubclass(content, robokudo.types.core.Annotation):
+                # We assume that typically only few annotations are requested here
+                # Otherwise we should iterate over all annotations and filter once to save resources
+                result[content] = self.get_cas().filter_annotations_by_type(content)
+            else:
+                self.rk_logger.error(f"Couldn't lookup data {content} - Unsupported type")
+
+        if len(result) == 0:
+            raise ValueError(
+                f"Result list after scope look up is empty. Can't continue processing.Input was: {analysis_scope}")
+
+        return result
+
 
 # This class is based on https://stackoverflow.com/a/32913813
 class Worker(object):
@@ -325,18 +374,18 @@ class ActionClientAnnotator(BaseAnnotator):
         def __init__(self):
             class Parameters:
                 def __init__(self):
-                    self.server_name = None # The name of the topic of the targeted action server
+                    self.server_name = None  # The name of the topic of the targeted action server
                     self.server_ros_pkg = None
                     self.start_server = False
-                    self.action = None # The Action TYPE of the targeted Action Server (e.g. package.DoSomethingAction)
+                    self.action = None  # The Action TYPE of the targeted Action Server (e.g. package.DoSomethingAction)
                     self.receive_timeout = 3
 
             self.parameters = Parameters()
 
     def __init__(self, name: str = 'ActionClientAnnotator', descriptor=Descriptor()):
         super().__init__(name=name,
-                                                    ros_pkg_name=self.ros_pkg_name,
-                                                    descriptor=descriptor)
+                         ros_pkg_name=self.ros_pkg_name,
+                         descriptor=descriptor)
         self._action_client = None
         self._last_goal = None
         self._last_result = None

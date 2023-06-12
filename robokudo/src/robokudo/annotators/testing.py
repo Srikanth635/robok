@@ -7,6 +7,7 @@ import py_trees
 
 import robokudo
 from robokudo.cas import CASViews
+import robokudo.types.scene
 
 
 class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -17,6 +18,7 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     """
     A slow Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
     """
+
     def compute(self):
         """
         This method is doing the heavy lifting of the annotator, if it takes to long to run.
@@ -34,7 +36,7 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                           0.5,
                           (0, 255, 0),
                           2)
-        vis = cv2.rectangle(vis, (400,400), (650, 650), (0, 0, 255), 2)
+        vis = cv2.rectangle(vis, (400, 400), (650, 650), (0, 0, 255), 2)
         self.get_annotator_output_struct().set_image(vis)
 
         time.sleep(self.sleep_in_s)  # in s
@@ -49,6 +51,7 @@ class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     """
     A 'caffe' Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
     """
+
     def __init__(self, name="FailingAnnotator"):
         super().__init__(name)
         self.counter = 0
@@ -80,6 +83,7 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
     A collection reader that just waits for a couple of iterations until it lets go and the rest
     of the pipeline can continue.
     """
+
     def __init__(self, name="FakeCollectionReader"):
         """
         Default construction. Minimal one-time init!
@@ -134,3 +138,35 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 
+class ScopedAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """Show how analysis scopes are used"""
+
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.analysis_scope = [CASViews.COLOR_IMAGE, CASViews.CLOUD]
+
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+
+    def __init__(self, name="ScopedAnnotator", descriptor=Descriptor()):
+        super().__init__(name, descriptor)
+
+    def update(self):
+        # self.descriptor.parameters.analysis_scope = [robokudo.types.scene.ObjectHypothesis]  # test overwrite
+        # self.descriptor.parameters.analysis_scope = [CASViews.COLOR_IMAGE, CASViews.CLOUD]  # test overwrite
+
+        data_to_analyze = self.get_data_from_analysis_scope(self.descriptor.parameters.analysis_scope)
+
+        # Your Annotator now has to decide which kinds of data it expects and how it would process them
+        if robokudo.types.scene.ObjectHypothesis in data_to_analyze:
+            print(f"Annotator is in OH-Analysis mode")
+            object_hypotheses = data_to_analyze[robokudo.types.scene.ObjectHypothesis]
+            for object_hypothesis in object_hypotheses:
+                assert (isinstance(object_hypothesis, robokudo.types.scene.ObjectHypothesis))
+                print(f"OH ID: {object_hypothesis.id}")
+        else:
+            print(f"Annotator is in Scene-Analysis mode")
+            cloud = data_to_analyze[CASViews.CLOUD]
+            print(f"Cloud points: {len(cloud.points)}")
+
+        return py_trees.Status.SUCCESS
