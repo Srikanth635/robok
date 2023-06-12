@@ -8,6 +8,7 @@ import py_trees
 import robokudo
 from robokudo.cas import CASViews
 import robokudo.types.scene
+from robokudo.utils.error_handling import catch_and_raise_to_blackboard
 
 
 class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -151,9 +152,11 @@ class ScopedAnnotator(robokudo.annotators.core.BaseAnnotator):
     def __init__(self, name="ScopedAnnotator", descriptor=Descriptor()):
         super().__init__(name, descriptor)
 
+    @catch_and_raise_to_blackboard
     def update(self):
         # self.descriptor.parameters.analysis_scope = [robokudo.types.scene.ObjectHypothesis]  # test overwrite
         # self.descriptor.parameters.analysis_scope = [CASViews.COLOR_IMAGE, CASViews.CLOUD]  # test overwrite
+        self.descriptor.parameters.analysis_scope = []  # test overwrite => error case
 
         data_to_analyze = self.get_data_from_analysis_scope(self.descriptor.parameters.analysis_scope)
 
