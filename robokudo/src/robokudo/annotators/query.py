@@ -1,5 +1,6 @@
 import copy
 import logging
+import queue
 
 import actionlib
 import py_trees
@@ -157,13 +158,21 @@ class QueryActionServer(object):
         self._as = actionlib.SimpleActionServer(self._action_name, robokudo_msgs.msg.QueryAction,
                                                 execute_cb=self.execute_cb, auto_start=False)
         self._as.start()
+        self.reset_bookkeeping_vars()
         self.new_query = None
         self.query = None
+        self.preempt_message_printed = False
 
     def reset_bookkeeping_vars(self):
         self.query = None
         self.new_query = None
+        self.preempt_message_printed = False
         py_trees.Blackboard().set(BBIdentifier.QUERY_ANSWER, None)
+        py_trees.Blackboard().set(BBIdentifier.QUERY_FEEDBACK, queue.Queue())
+        py_trees.Blackboard().set(BBIdentifier.QUERY_PREEMPT_REQUESTED, False)
+        py_trees.Blackboard().set(BBIdentifier.QUERY_PREEMPT_ACK, False)
+        # feedback_queue : queue.Queue = py_trees.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
+        # feedback_queue.queue.clear()
 
     def send_result(self, result):
         self._result.res = result
@@ -193,11 +202,24 @@ class QueryActionServer(object):
         rate = rospy.Rate(50)  # in hz
 
         # Wait until the QueryAnnotator has called start_processing on the AS.
+        rk_logger.info(f"Begin waiting for new_query")
         while self.new_query is not None:
             rate.sleep()
 
+        feedback_queue: queue.Queue = py_trees.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
+
+        rk_logger.info(f"Start watching")
         while True:
+            # Check if preempt is ready to be completed
+            preempted_acknowledged = py_trees.Blackboard().get(BBIdentifier.QUERY_PREEMPT_ACK)
+            if preempted_acknowledged is True:
+                self.reset_bookkeeping_vars()
+                self._as.set_preempted()
+                return
+
+            # Check for errors
             if robokudo.utils.error_handling.get_blackboard_exception() is not None:
+                rk_logger.info(f"QI catched error")
                 # Atleast one of the annotators failed - Abort and reset exception conditions
                 self.reset_bookkeeping_vars()
 
@@ -206,10 +228,27 @@ class QueryActionServer(object):
                 self._as.set_aborted(text=exception_text)
                 return
 
+            # Check for preempt request and put request info on the Tree
+            # Atleast one of the Annotators/Behaviors have to acknowledge in order
+            # finish the preemption
+            if self._as.is_preempt_requested() and not self.preempt_message_printed:
+                rk_logger.info(f"Query Interface received preempt request")
+                self.preempt_message_printed = True
+                py_trees.Blackboard().set(BBIdentifier.QUERY_PREEMPT_REQUESTED, True)
+                continue
+
+
+            # Check for feedback messages to be sent
+            try:
+                self._feedback.status = feedback_queue.get_nowait()
+                self._as.publish_feedback(self._feedback)
+            except queue.Empty:
+                pass
+
             answer = py_trees.Blackboard().get(BBIdentifier.QUERY_ANSWER)
             if answer is not None:
                 break
 
             rate.sleep()
-
+        rk_logger.info(f"Send: {answer}")
         self.send_result(answer)
