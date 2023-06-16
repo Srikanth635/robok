@@ -44,7 +44,7 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree):
     blackboard = py_trees.blackboard.Blackboard()
     blackboard.set("CAS", None)
 
-    rate = rospy.Rate(5)  # in hz
+    rate = rospy.Rate(15)  # in hz
     i = 0
     while not rospy.is_shutdown():
         try:

@@ -137,7 +137,7 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
 
                     object_designator.pose.append(ps)
 
-                    object_designator.poseSource.append(oh_annotation.source)
+                    object_designator.pose_source.append(oh_annotation.source)
 
             query_result.append(object_designator)
 
