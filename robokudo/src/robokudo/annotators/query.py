@@ -221,7 +221,7 @@ class QueryActionServer(object):
 
         # publish info to the console for the user
         rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
-        rk_logger.info(f"Received query: {goal.obj}")
+        rk_logger.info(f"Received query: {goal}")
         self.new_query = goal.obj
         self.query = goal.obj
 
