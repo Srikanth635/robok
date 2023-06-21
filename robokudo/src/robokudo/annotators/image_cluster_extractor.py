@@ -104,10 +104,10 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         if not self.query:
             return
 
-        if len(self.query.color) == 0:
+        if len(self.query.obj.color) == 0:
             return
 
-        color = self.query.color[0]
+        color = self.query.obj.color[0]
         if color not in self.descriptor.parameters.color_name_to_hsv_range:
             return
 
