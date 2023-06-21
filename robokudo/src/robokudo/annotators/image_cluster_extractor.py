@@ -271,7 +271,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
     def send_empty_query_answer(self):
         blackboard = py_trees.Blackboard()
         from robokudo.identifier import BBIdentifier
-        blackboard.set(BBIdentifier.QUERY_ANSWER, [])
+        import robokudo_msgs.msg
+        blackboard.set(BBIdentifier.QUERY_ANSWER, robokudo_msgs.msg.QueryResult())
 
     def key_callback(self, key):
         if key == ord('1'):

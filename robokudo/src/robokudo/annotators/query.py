@@ -83,14 +83,15 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
     def update(self):
         self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
         blackboard = py_trees.Blackboard()
+        result = robokudo_msgs.msg.QueryResult()
         od = robokudo_msgs.msg.ObjectDesignator()
 
         import geometry_msgs
         pose_stamped = geometry_msgs.msg.PoseStamped()
 
         pose_stamped.pose.position.x = 1
-        pose_stamped.pose.position.y = 1
-        pose_stamped.pose.position.z = 1
+        pose_stamped.pose.position.y = 2
+        pose_stamped.pose.position.z = 3
 
         pose_stamped.pose.orientation.x = 0
         pose_stamped.pose.orientation.y = 0
@@ -98,8 +99,8 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
         pose_stamped.pose.orientation.w = 1
 
         od.pose.append(pose_stamped)
-        empty_query_result = [od]
-        blackboard.set(BBIdentifier.QUERY_ANSWER, empty_query_result)
+        result.res = [od]
+        blackboard.set(BBIdentifier.QUERY_ANSWER, result)
 
         return py_trees.Status.SUCCESS
 
@@ -120,6 +121,7 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
         annotations = self.get_cas().annotations
         object_hypotheses_count = 0
         query_result = []
+        result = robokudo_msgs.msg.QueryResult()
         for annotation in annotations:
             if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
                 continue
@@ -155,8 +157,8 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
                     object_designator.pose_source.append(oh_annotation.source)
 
             query_result.append(object_designator)
-
-        blackboard.set(BBIdentifier.QUERY_ANSWER, query_result)
+        result.res = query_result
+        blackboard.set(BBIdentifier.QUERY_ANSWER, result)
 
         self.feedback_message = f"Send result for {object_hypotheses_count} object hypotheses"
         return py_trees.Status.SUCCESS
@@ -201,7 +203,7 @@ class QueryActionServer(object):
         # feedback_queue.queue.clear()
 
     def send_result(self, result):
-        self._result.res = result
+        self._result = result
         self.reset_bookkeeping_vars()
 
         self._as.set_succeeded(self._result)
@@ -222,8 +224,8 @@ class QueryActionServer(object):
         # publish info to the console for the user
         rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
         rk_logger.info(f"Received query: {goal}")
-        self.new_query = goal.obj
-        self.query = goal.obj
+        self.new_query = goal
+        self.query = goal
 
         rate = rospy.Rate(50)  # in hz
 
