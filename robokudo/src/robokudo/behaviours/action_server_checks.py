@@ -1,5 +1,6 @@
 import py_trees
 
+import robokudo.utils.error_handling
 from robokudo.identifier import BBIdentifier
 
 
@@ -47,3 +48,33 @@ class ActionServerCheck(py_trees.Behaviour):
             return py_trees.Status.RUNNING
 
         return py_trees.Status.SUCCESS
+
+
+class ActionServerNoPreemptRequest(py_trees.Behaviour):
+    """
+    Check if the ActionServer has been requested to be preempted.
+    Returns SUCCESS, if no preempt request is stored onto the Blackboard.
+    Returns FAILURE when preempt request is detected. It will also ACKNOWLEDGE the preempt request in order to make
+    the action server preempt the goal properly.
+    """
+
+    def __init__(self, name="ActionServerNoPreemptRequest"):
+        super().__init__(name=name)
+
+    def update(self):
+        blackboard = py_trees.Blackboard()
+        if blackboard.get(BBIdentifier.QUERY_PREEMPT_REQUESTED):
+            blackboard.set(BBIdentifier.QUERY_PREEMPT_ACK, True)
+            return py_trees.Status.FAILURE
+        else:
+            return py_trees.Status.SUCCESS
+
+
+class AbortGoal(py_trees.Behaviour):
+    def __init__(self, name="AbortGoal", msg="Goal has been aborted"):
+        super().__init__(name=name)
+        self.msg = msg
+
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
+    def update(self):
+        raise Exception(self.msg)

@@ -1,5 +1,6 @@
 import copy
 import logging
+import queue
 
 import actionlib
 import py_trees
@@ -17,13 +18,24 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
     This Annotator spawns an Action Server that listens for Queries from external ROS nodes.
     It will then annotate the CAS and put the Query into CASViews.QUERY.
 
+    The Annotator and the Actionserver are type-agnostic, which means that you are not bound
+    to a specific type of query. You can pass these from your AE to this QueryAnnotator.
+
     Look up the QueryReply Class to see how to the result is generated.
     """
 
-    def __init__(self, name="QueryAnnotator"):
+    def __init__(self, name="QueryAnnotator",
+                 feedback_instance=robokudo_msgs.msg.QueryFeedback(),
+                 result_instance=robokudo_msgs.msg.QueryResult(),
+                 action_type=robokudo_msgs.msg.QueryAction,
+                 action_name="~query",
+                 ):
         super().__init__(name)
         self.query_service = None
-        self.action_server = None
+        self.feedback_instance = feedback_instance
+        self.result_instance = result_instance
+        self.action_type = action_type
+        self.action_name = action_name
 
     def initialise(self):
         self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
@@ -32,7 +44,10 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.action_server = blackboard.get(BBIdentifier.QUERY_SERVER)
         if self.action_server is None:
             # TODO the name should be under the node's namespace
-            self.action_server = QueryActionServer(f"/{robokudo.defs.NAME}/query")
+            self.action_server = QueryActionServer(name=self.action_name,
+                                                   feedback_instance=self.feedback_instance,
+                                                   result_instance=self.result_instance,
+                                                   action_type=self.action_type, )
             blackboard.set(BBIdentifier.QUERY_SERVER, self.action_server)
 
     def update(self):
@@ -148,22 +163,42 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
 
 
 class QueryActionServer(object):
-    # create messages that are used to publish feedback/result
-    _feedback = robokudo_msgs.msg.QueryFeedback()
-    _result = robokudo_msgs.msg.QueryResult()
+    def __init__(self, name,
+                 feedback_instance=robokudo_msgs.msg.QueryFeedback(),
+                 result_instance=robokudo_msgs.msg.QueryResult(),
+                 action_type=robokudo_msgs.msg.QueryAction,
+                 ):
+        """
+        Construct the action server to handle queries coming in via ROS actions.
+        Please be aware, that action server callbacks are happening async to your Behavior Tree.
+        This means, that changes in the state of the action server can happen at any time during the tree tick.
 
-    def __init__(self, name):
+        :param name: the name of the action i.e the topic you can reach it with. For example: /robokudo/query
+        :param feedback_instance: An instance of the feedback message for your Action
+        :param result_instance:  An instance of the result message for your Action
+        :param action_type: The type of your action. Not an instance! e.g. robokudo_msgs.msg.QueryAction
+        """
         self._action_name = name
-        self._as = actionlib.SimpleActionServer(self._action_name, robokudo_msgs.msg.QueryAction,
+        self._as = actionlib.SimpleActionServer(self._action_name, action_type,
                                                 execute_cb=self.execute_cb, auto_start=False)
         self._as.start()
+        self.reset_bookkeeping_vars()
         self.new_query = None
         self.query = None
+        self.preempt_message_printed = False
+        self._feedback = feedback_instance
+        self._result = result_instance
 
     def reset_bookkeeping_vars(self):
         self.query = None
         self.new_query = None
+        self.preempt_message_printed = False
         py_trees.Blackboard().set(BBIdentifier.QUERY_ANSWER, None)
+        py_trees.Blackboard().set(BBIdentifier.QUERY_FEEDBACK, queue.Queue())
+        py_trees.Blackboard().set(BBIdentifier.QUERY_PREEMPT_REQUESTED, False)
+        py_trees.Blackboard().set(BBIdentifier.QUERY_PREEMPT_ACK, False)
+        # feedback_queue : queue.Queue = py_trees.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
+        # feedback_queue.queue.clear()
 
     def send_result(self, result):
         self._result.res = result
@@ -193,11 +228,24 @@ class QueryActionServer(object):
         rate = rospy.Rate(50)  # in hz
 
         # Wait until the QueryAnnotator has called start_processing on the AS.
+        rk_logger.info(f"Begin waiting for new_query")
         while self.new_query is not None:
             rate.sleep()
 
+        feedback_queue: queue.Queue = py_trees.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
+
+        rk_logger.info(f"Start watching")
         while True:
+            # Check if preempt is ready to be completed
+            preempted_acknowledged = py_trees.Blackboard().get(BBIdentifier.QUERY_PREEMPT_ACK)
+            if preempted_acknowledged is True:
+                self.reset_bookkeeping_vars()
+                self._as.set_preempted()
+                return
+
+            # Check for errors
             if robokudo.utils.error_handling.get_blackboard_exception() is not None:
+                rk_logger.info(f"QI catched error")
                 # Atleast one of the annotators failed - Abort and reset exception conditions
                 self.reset_bookkeeping_vars()
 
@@ -206,10 +254,26 @@ class QueryActionServer(object):
                 self._as.set_aborted(text=exception_text)
                 return
 
+            # Check for preempt request and put request info on the Tree
+            # Atleast one of the Annotators/Behaviors have to acknowledge in order
+            # finish the preemption
+            if self._as.is_preempt_requested() and not self.preempt_message_printed:
+                rk_logger.info(f"Query Interface received preempt request")
+                self.preempt_message_printed = True
+                py_trees.Blackboard().set(BBIdentifier.QUERY_PREEMPT_REQUESTED, True)
+                continue
+
+            # Check for feedback messages to be sent
+            try:
+                self._feedback.status = feedback_queue.get_nowait()
+                self._as.publish_feedback(self._feedback)
+            except queue.Empty:
+                pass
+
             answer = py_trees.Blackboard().get(BBIdentifier.QUERY_ANSWER)
             if answer is not None:
                 break
 
             rate.sleep()
-
+        rk_logger.info(f"Send: {answer}")
         self.send_result(answer)
