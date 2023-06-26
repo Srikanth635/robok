@@ -18,8 +18,8 @@ class CameraConfig:
     topic_depth = "/camera/aligned_depth_to_color/image_raw/compressedDepth"
     topic_color = "/camera/color/image_raw/compressed"
     topic_cam_info = "/camera/color/camera_info"
-    depthHints = "compressedDepth"
-    colorHints = "compressed"
+    depth_hints = "compressedDepth"
+    color_hints = "compressed"
 
     # tf
     tf_from = "/camera_color_optical_frame"

@@ -16,8 +16,8 @@ class CameraConfig:
     topic_depth = "/xtion/depth_registered/image_raw/compressedDepth"
     topic_color = "/xtion/rgb/image_raw/compressed"
     topic_cam_info = "/xtion/rgb/camera_info"
-    depthHints = "compressedDepth"
-    colorHints = "compressed"
+    depth_hints = "compressedDepth"
+    color_hints = "compressed"
 
     # tf
     tf_from = "/xtion_rgb_optical_frame"
