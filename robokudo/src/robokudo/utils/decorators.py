@@ -6,14 +6,31 @@ import timeit
 
 
 def timer_decorator(func):
-    """Decorator that prints the execution time of a function."""
+    """Decorator that logs the execution time of a function.
+    In case rk_logger is available, the execution time is logged to the logger,
+    otherwise it is printed to the console.
+    """
 
     def wrapper(*args, **kwargs):
+        if len(args) > 0 and hasattr(args[0], "rk_logger"):
+            logger = args[0].rk_logger
+        elif "self" in kwargs and hasattr(kwargs["self"], "rk_logger"):
+            logger = kwargs["self"].rk_logger
+        else:
+            logger = None
+
         start_time = timeit.default_timer()
         result = func(*args, **kwargs)
         end_time = timeit.default_timer()
         processing_time = end_time - start_time
-        print(f"Function '{func.__name__}' took {processing_time:.3f} seconds to execute.")
+
+        log_msg = f"Function '{func.__name__}' took {processing_time:.3f} seconds to execute."
+
+        if logger is not None:
+            logger.info(log_msg)
+        else:
+            print(log_msg)
+
         return result
 
     return wrapper
