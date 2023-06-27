@@ -15,7 +15,7 @@ class SharedROSVisualizer(Visualizer, Visualizer.Observer):
         super().__init__(*args, **kwargs)
         # This Visualizer works with a shared state and needs notifications
         self.shared_visualizer_state.register_observer(self)
-        self.ros_image_publisher = rospy.Publisher(f"/{robokudo.defs.NAME}/{self.pipeline.name}/output_image",
+        self.ros_image_publisher = rospy.Publisher(f"~{self.pipeline.name}/output_image",
                                                    sensor_msgs.msg.Image, queue_size=10)
         self.ros_image_cv_bridge = CvBridge()
 
@@ -60,7 +60,7 @@ class AllAnnotatorROSVisualizer(Visualizer):
         for annotator in annotator_list:
             if annotator.name not in self.ros_image_publishers:
                 self.ros_image_publishers[annotator.name] = rospy.Publisher(
-                    f"/{robokudo.defs.NAME}/{self.pipeline.name}/{annotator.name}/output_image",
+                    f"~{self.pipeline.name}/{annotator.name}/output_image",
                     sensor_msgs.msg.Image, queue_size=10)
 
         # TODO Remove publishers of non-existing annotators? Might not be worth the cost of re-instantiation is
