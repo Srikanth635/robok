@@ -26,7 +26,6 @@ class CameraConfig:
     # topic_depth = "hsrb/head_rgbd_sensor/depth_registered/image_raw"
     topic_depth = "hsrb/head_rgbd_sensor/depth_registered/image/compressedDepth"
     topic_color = "hsrb/head_rgbd_sensor/rgb/image_raw/compressed"
-    # topic_color = "/hsrb/head_rgbd_sensor/depth_registered/image_rect_color"
     topic_cam_info = "hsrb/head_rgbd_sensor/rgb/camera_info"
     # depth_hints = "raw"
     depth_hints = "compressedDepth"
