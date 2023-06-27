@@ -12,21 +12,26 @@ def timer_decorator(func):
     """
 
     def wrapper(*args, **kwargs):
-        if len(args) > 0 and hasattr(args[0], "rk_logger"):
+        logger = None
+        class_name = None
+
+        if args and hasattr(args[0], "rk_logger"):
             logger = args[0].rk_logger
         elif "self" in kwargs and hasattr(kwargs["self"], "rk_logger"):
             logger = kwargs["self"].rk_logger
-        else:
-            logger = None
+            class_name = kwargs["self"].__class__
 
         start_time = timeit.default_timer()
         result = func(*args, **kwargs)
         end_time = timeit.default_timer()
         processing_time = end_time - start_time
 
-        log_msg = f"Function '{func.__name__}' took {processing_time:.3f} seconds to execute."
+        if class_name:
+            log_msg = f"Function '{class_name}.{func.__name__}' took {processing_time:.3f} seconds to execute."
+        else:
+            log_msg = f"Function '{func.__name__}' took {processing_time:.3f} seconds to execute."
 
-        if logger is not None:
+        if logger:
             logger.info(log_msg)
         else:
             print(log_msg)
