@@ -40,7 +40,7 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                 self.world_frame_name = "map"
                 self.semantic_map_ros_package = "robokudo"
                 self.semantic_map_name = "semantic_map_iai_kitchen"  # should be in descriptors/semantic_maps/
-                self.desired_regions = ["A","B"]  # Regions to be considered
+                self.desired_regions = ["kitchen_island"]  # Considered region from semantic_maps list
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -62,7 +62,6 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
 
         start_timer = default_timer()
-        cloud = self.get_cas().get(CASViews.CLOUD)
         self.load_semantic_map()
         self.semantic_map.publish_visualization_markers()
 
