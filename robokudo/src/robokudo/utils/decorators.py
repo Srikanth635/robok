@@ -4,6 +4,8 @@ of your Annotators.
 """
 import timeit
 
+import robokudo.annotators.core
+
 
 def timer_decorator(func):
     """Decorator that logs the execution time of a function.
@@ -38,4 +40,15 @@ def timer_decorator(func):
 
         return result
 
+    return wrapper
+
+
+def publish_variables(func):
+    """Decorator which is used to publish all collected variable outputs with the standard mechanism"""
+
+    def wrapper(*args, **kwargs):
+        result = func(*args, **kwargs)
+        assert(args[0], robokudo.annotators.core.BaseAnnotator)
+        args[0].publish_variables()
+        return result
     return wrapper
