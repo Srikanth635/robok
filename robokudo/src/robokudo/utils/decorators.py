@@ -48,7 +48,7 @@ def publish_variables(func):
 
     def wrapper(*args, **kwargs):
         result = func(*args, **kwargs)
-        assert(args[0], robokudo.annotators.core.BaseAnnotator)
+        assert(isinstance(args[0], robokudo.annotators.core.BaseAnnotator))
         args[0].publish_variables()
         return result
     return wrapper
