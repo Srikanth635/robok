@@ -1,4 +1,5 @@
 import copy
+import logging
 import struct
 import threading
 
@@ -23,6 +24,7 @@ class CameraInterface(object):
     def __init__(self, camera_config):
         self._has_new_data = False
         self.camera_config = camera_config
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
 
     def has_new_data(self):
         return self._has_new_data
@@ -143,6 +145,11 @@ class KinectCameraInterface(ROSCameraInterface):
             queue_size=10, slop=0.4)
         # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber],
         ts.registerCallback(self.callback)
+
+        self.rk_logger.info("Subscribed to: ")
+        self.rk_logger.info(f"  {camera_config.topic_color}")
+        self.rk_logger.info(f"  {camera_config.topic_depth}")
+        self.rk_logger.info(f"  {camera_config.topic_cam_info}")
 
         self.color = None
         # self.color_timestamp = None
