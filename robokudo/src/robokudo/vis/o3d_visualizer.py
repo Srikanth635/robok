@@ -30,7 +30,15 @@ class O3DVisualizer(Visualizer, Visualizer.Observer):
 
         if self.update_output:
             self.update_output = False
-            geometries = annotator_outputs.outputs[active_annotator_instance.name].geometries
+
+            geometries = None
+            # We might not yet have visual output set up for this annotator
+            # This might happen in dynamic perception pipelines, where annotators have not been set up
+            # during construction of the tree AND don't generate cloud outputs.
+            # => Fetch geometry if present
+            if active_annotator_instance.name in annotator_outputs.outputs:
+                geometries = annotator_outputs.outputs[active_annotator_instance.name].geometries
+
             self.viewer3d.update_cloud(geometries)
 
         tick_result = self.viewer3d.tick()  # right now, this is the last update call. if that's true, the GUI is happy.
