@@ -22,7 +22,7 @@ class SemanticColor(robokudo.types.core.Annotation):
 class LocationAnnotation(robokudo.types.core.Annotation):
     def __init__(self):
         super().__init__()
-        self.L = str("")
+        self.name = str("")
 
 
 class Plane(robokudo.types.core.Annotation):
