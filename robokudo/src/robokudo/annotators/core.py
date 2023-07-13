@@ -225,6 +225,9 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         Publish all the collected variable updates at once.
 
+        Use this function as a decorator (i.e. @robokudo.utils.decorators.publish_variables) on your update or
+        compute method to automatically publish variables whenever the method is returning.
+
         This method will only work if you've set self.publish_variables = True in the Descriptor of your Annotator
 
         :return: None
