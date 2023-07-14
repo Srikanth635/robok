@@ -43,7 +43,9 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         self.semantic_map = module_loader.load_semantic_map(self.descriptor.parameters.semantic_map_ros_package,
                                                             self.descriptor.parameters.semantic_map_name)
 
-    def add_location_in_object_hypotheses(self, key, region, world_to_cam_transform_matrix, object_hypotheses) -> None:
+    def add_location_in_object_hypotheses(self, region_name: str, region,
+                                          world_to_cam_transform_matrix,
+                                          object_hypotheses) -> None:
         obb = get_obb_from_semantic_map_region_in_cam_coordinates(region, self.descriptor.parameters.world_frame_name,
                                                                   world_to_cam_transform_matrix)
         for object_hypothesis in object_hypotheses:
@@ -57,7 +59,7 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                 # Create a location annotation object
                 location_annotation = robokudo.types.annotation.LocationAnnotation()
                 # Insert the region name to the location annotation
-                location_annotation.name = key
+                location_annotation.name = region_name
                 object_hypothesis.annotations.append(location_annotation)
 
     @ robokudo.utils.error_handling.catch_and_raise_to_blackboard
@@ -79,14 +81,14 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         world_to_cam_transform_matrix = numpy.linalg.inv(cam_to_world_transform_matrix)
         object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
 
-        for key, region in active_regions.items():
+        for region_name, region in active_regions.items():
 
             if len(self.descriptor.parameters.desired_regions) == 0:
-                self.add_location_in_object_hypotheses(key, region, world_to_cam_transform_matrix, object_hypotheses)
+                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix, object_hypotheses)
 
-            elif key in self.descriptor.parameters.desired_regions:
+            elif region_name in self.descriptor.parameters.desired_regions:
                 assert (isinstance(region, robokudo.semantic_map.SemanticMapEntry))
-                self.add_location_in_object_hypotheses(key, region, world_to_cam_transform_matrix, object_hypotheses)
+                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix, object_hypotheses)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
