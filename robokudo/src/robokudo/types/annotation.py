@@ -17,6 +17,12 @@ class SemanticColor(robokudo.types.core.Annotation):
         super().__init__()
         self.color = str("")
         self.ratio = 0.0
+        
+        
+class LocationAnnotation(robokudo.types.core.Annotation):
+    def __init__(self):
+        super().__init__()
+        self.name = str("")
 
 
 class Plane(robokudo.types.core.Annotation):
