@@ -62,7 +62,7 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                 location_annotation.name = region_name
                 object_hypothesis.annotations.append(location_annotation)
 
-    @ robokudo.utils.error_handling.catch_and_raise_to_blackboard
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
         start_timer = default_timer()
         self.load_semantic_map()
