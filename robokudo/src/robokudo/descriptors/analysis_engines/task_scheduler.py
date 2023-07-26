@@ -10,7 +10,7 @@ import robokudo.descriptors.camera_configs.config_kinect_robot
 
 import robokudo.io.camera_interface
 
-import robokudo.tree_components.job_scheduler
+import robokudo.tree_components.task_scheduler
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -49,14 +49,14 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         # Pipeline creation
         seq = robokudo.pipeline.Pipeline("Pipeline")
         # The Job Scheduler needs to be the first child of a Sequence
-        job_scheduling = py_trees.Sequence("Job Scheduling")
-        job_scheduling.add_child(
-            robokudo.tree_components.job_scheduler.IterativeJobScheduler(tree_list=[tree1, tree2]))
+        task_scheduling = py_trees.Sequence("Task Scheduling")
+        task_scheduling.add_child(
+            robokudo.tree_components.task_scheduler.IterativeTaskScheduler(tree_list=[tree1, tree2]))
 
         seq.add_children([
             robokudo.annotators.outputs.ClearAnnotatorOutputs(),
             EmptyAnnotator(),
-            job_scheduling,
+            task_scheduling,
         ])
 
         return seq

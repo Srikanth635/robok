@@ -6,7 +6,7 @@ import py_trees
 import robokudo.utils.tree
 
 
-class JobSchedulerBase(py_trees.behaviour.Behaviour):
+class TaskSchedulerBase(py_trees.behaviour.Behaviour):
     """
     This Behaviour enables a dynamic arrangement of known Behaviours.
     It assumes that it is placed in a certain configuration in a behaviour tree:
@@ -23,7 +23,7 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
     In order to use this class, please use one of the deriving classes.
     """
 
-    def __init__(self, name="JobScheduler"):
+    def __init__(self, name="TaskSchedulerBase"):
         super().__init__(name)
         self.logger = logging.getLogger(__name__)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
@@ -78,52 +78,25 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS
 
 
-class TaskbasedScheduler(JobSchedulerBase):
-    def __init__(self, name="TaskbasedScheduler", tasks=dict()):
-        """
-        tasks should be a dict with key='task-identifier' and value a py_trees.Behaviour)
-        """
-        super().__init__(name)
-        self.tasks = tasks
-
-    def initialise(self):
-        """
-        Called when first tick is received and anytime status is not running after.
-        """
-        super().initialise()  # initialize the Job Scheduler
-
-    def plan_new_job(self) -> Optional[py_trees.Sequence]:
-        parent = self.parent
-        assert (isinstance(parent, py_trees.composites.Sequence))
-
-        new_job = py_trees.Sequence("Job")
-
-        if len(self.belief.belief.items()) == 0:
-            task = "detect"
-        else:
-            task = "track"
-
-        if task in self.tasks:
-            job_elements = self.tasks[task]
-            new_job.add_child(job_elements)
-        else:
-            self.logger.debug(f"Can't find task pipeline for '{task}'")
-
-        return new_job
-
-
-class IterativeJobScheduler(JobSchedulerBase):
+class IterativeTaskScheduler(TaskSchedulerBase):
     """
-    A Job Scheduler that cycles iteratively through a list of given subtrees.
+    A Task Scheduler that cycles iteratively through a list of given subtrees.
     Repeats from the beginning after the end of the list is reached.
     """
 
-    def __init__(self, name="IterativeJobScheduler", tree_list=[]):
+    def __init__(self, name="IterativeTaskScheduler", tree_list=[]):
         super().__init__(name)
         self.tree_list = tree_list
 
         # Save a reference to the initial job with all the possible sub-behaviours
         self.idx = 0
+
+    def setup(self, timeout):
+        # TODO Since we might have the same node in multiple trees, we might call setup multiple times
+        #   => Find a way to get around this
+        for tree in self.tree_list:
+            robokudo.utils.tree.setup_with_descendants_on_behavior(tree)
+        return True
 
     def plan_new_job(self) -> Optional[py_trees.Sequence]:
         parent = self.parent
@@ -131,7 +104,7 @@ class IterativeJobScheduler(JobSchedulerBase):
 
         assert (len(self.tree_list) > 0)
 
-        new_job = py_trees.Sequence("Job")
+        new_job = py_trees.Sequence("Task")
         new_subtree = self.tree_list[self.idx]
         new_job.add_child(new_subtree)
 
