@@ -1,8 +1,9 @@
+import logging
 from typing import Optional
 
 import py_trees
 
-from robokudo.utils.tree import find_children_with_name
+import robokudo.utils.tree
 
 
 class JobSchedulerBase(py_trees.behaviour.Behaviour):
@@ -23,40 +24,19 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
     """
 
     def __init__(self, name="JobScheduler"):
-        """
-        Default construction. Minimal one-time init!
-        """
         super().__init__(name)
-        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
-
-        # Save a reference to the initial job with all the possible sub-behaviours
-        self.job_behaviour = None
-
-    def setup(self, timeout):
-        """
-        Delayed initialisation. For example ROS pub/sub, drivers,
-        """
-        self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
-        return True
+        self.logger = logging.getLogger(__name__)
+        self.logger.debug("%s.__init__()" % self.__class__.__name__)
+        self.fix_parent_relationships_after_plan = True
 
     def initialise(self):
-        """
-        Called when first tick is received and anytime status is not running after.
-        """
-        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
+        self.logger.debug("%s.initialise()" % self.__class__.__name__)
 
         # Make sanity checks that we are in a correctly configured environment
         parent = self.parent
         assert (isinstance(parent, py_trees.Sequence))
 
         assert (parent.children[0] == self)
-        assert (len(parent.children) == 2)
-
-        assert (isinstance(parent.children[1], py_trees.Sequence))
-
-        # Save the original job behaviour on the first run
-        if self.job_behaviour is None:
-            self.job_behaviour = parent.children[1]
 
     def plan_new_job(self) -> Optional[py_trees.Sequence]:
         """
@@ -84,32 +64,27 @@ class JobSchedulerBase(py_trees.behaviour.Behaviour):
         new_job = self.plan_new_job()
 
         if new_job is None:
-            self.rk_logger.debug("Couldn't find solution for Job Scheduling. Aborting...")
+            self.logger.debug("Couldn't find solution for Job Scheduling. Aborting...")
             self.feedback_message = "Couldn't find solution for Job Scheduling. Aborting..."
             return py_trees.common.Status.FAILURE
 
-        parent.remove_child(parent.children[1])  # remove the job
+        if len(parent.children) > 1:
+            parent.remove_child(parent.children[1])  # remove the old job, if existing
+
+        if self.fix_parent_relationships_after_plan:
+            robokudo.utils.tree.fix_parent_relationship_of_childs(new_job)
         parent.add_child(new_job)  # add new job with instances from the original one
 
         return py_trees.common.Status.SUCCESS
 
-    def terminate(self, new_status):
-        """
-        Called whenever behavior switches to !RUNNING state.
-        new_status can be SUCCESS, FAILURE or INVALID
-        """
-        self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
-
-class TogglingJobScheduler(JobSchedulerBase):
-    def __init__(self, name="TogglingJobScheduler"):
+class TaskbasedScheduler(JobSchedulerBase):
+    def __init__(self, name="TaskbasedScheduler", tasks=dict()):
         """
-        Default construction. Minimal one-time init!
+        tasks should be a dict with key='task-identifier' and value a py_trees.Behaviour)
         """
         super().__init__(name)
-
-        # Save a reference to the initial job with all the possible sub-behaviours
-        self.count = 0
+        self.tasks = tasks
 
     def initialise(self):
         """
@@ -123,27 +98,46 @@ class TogglingJobScheduler(JobSchedulerBase):
 
         new_job = py_trees.Sequence("Job")
 
-        if self.count == 0:
-            self.rk_logger.debug("Setting the original job")
-            # parent.add_child(self.job_behaviour)  # Please note that this will not work,
-            #                                         because add_child for the individual annotators
-            #                                         will set the parent attribute on the child to the new job sequence
-            #                                         and therefore the parent reference in the childs might not point
-            #                                         to the original job_behavior anymore.
-            new_job.add_child(find_children_with_name(self.job_behaviour, "CollectionReader"))
-            new_job.add_child(find_children_with_name(self.job_behaviour, "ImagePreprocessor"))
-            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow1"))
-            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow2"))
-            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow3"))
-
-            self.count = 1
+        if len(self.belief.belief.items()) == 0:
+            task = "detect"
         else:
-            self.rk_logger.debug("Setting the new job")
-            new_job.add_child(find_children_with_name(self.job_behaviour, "CollectionReader"))
-            new_job.add_child(find_children_with_name(self.job_behaviour, "ImagePreprocessor"))
-            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow3"))
-            new_job.add_child(find_children_with_name(self.job_behaviour, "Slow1"))
+            task = "track"
 
-            self.count = 0
+        if task in self.tasks:
+            job_elements = self.tasks[task]
+            new_job.add_child(job_elements)
+        else:
+            self.logger.debug(f"Can't find task pipeline for '{task}'")
+
+        return new_job
+
+
+class IterativeJobScheduler(JobSchedulerBase):
+    """
+    A Job Scheduler that cycles iteratively through a list of given subtrees.
+    Repeats from the beginning after the end of the list is reached.
+    """
+
+    def __init__(self, name="IterativeJobScheduler", tree_list=[]):
+        super().__init__(name)
+        self.tree_list = tree_list
+
+        # Save a reference to the initial job with all the possible sub-behaviours
+        self.idx = 0
+
+    def plan_new_job(self) -> Optional[py_trees.Sequence]:
+        parent = self.parent
+        assert (isinstance(parent, py_trees.composites.Sequence))
+
+        assert (len(self.tree_list) > 0)
+
+        new_job = py_trees.Sequence("Job")
+        new_subtree = self.tree_list[self.idx]
+        new_job.add_child(new_subtree)
+
+        if self.idx < len(self.tree_list) - 1:
+            self.idx += 1
+        else:
+            self.idx = 0
 
         return new_job

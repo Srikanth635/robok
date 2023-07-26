@@ -4,11 +4,13 @@ import robokudo.analysis_engine
 
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
-from robokudo.annotators.testing import SlowAnnotator
+from robokudo.annotators.testing import SlowAnnotator, EmptyAnnotator
 
 import robokudo.descriptors.camera_configs.config_kinect_robot
 
 import robokudo.io.camera_interface
+
+import robokudo.tree_components.job_scheduler
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -17,33 +19,43 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
     def implementation(self):
         """
-        Create a pipeline which can schedule different perception tasks
+        Create a pipeline which can schedule different perception tasks in a basic way
         """
         kinect_camera_config = robokudo.descriptors.camera_configs.config_kinect_robot.CameraConfig()
         kinect_config = CollectionReaderAnnotator.Descriptor(
             camera_config=kinect_camera_config,
             camera_interface=robokudo.io.camera_interface.KinectCameraInterface(kinect_camera_config))
 
-        seq = robokudo.pipeline.Pipeline("RWPipeline")
+        # Annotator definition
+        collection_reader = CollectionReaderAnnotator(descriptor=kinect_config)
+        image_preprocessor = ImagePreprocessorAnnotator()
+        slow1 = SlowAnnotator("Slow1")
+        slow2 = SlowAnnotator("Slow2")
 
+        # Subtree construction
+        # A subtree is tailored towards solving a specific perception task
+        #
+        # Please note that the same instance of annotators might be used in multiple trees.
+        # The scheduler/planning will take care of maintaining the correct relationships for dynamic trees.
+        tree1 = py_trees.Sequence("Tree1")
+        tree2 = py_trees.Sequence("Tree1")
+        tree1.add_children(
+            [collection_reader, image_preprocessor, slow1, slow2],
+        )
+        tree2.add_children(
+            [collection_reader, image_preprocessor, slow1],
+        )
+
+        # Pipeline creation
+        seq = robokudo.pipeline.Pipeline("Pipeline")
+        # The Job Scheduler needs to be the first child of a Sequence
         job_scheduling = py_trees.Sequence("Job Scheduling")
-        job_scheduling.add_child(robokudo.tree_components.job_scheduler.TogglingJobScheduler())
-
-        # Create the default job with all possible annotators to get a reference in the JobScheduler
-        # to all the instances
-        job = py_trees.Sequence("Job")
-        job.add_children([
-            CollectionReaderAnnotator(descriptor=kinect_config),
-            ImagePreprocessorAnnotator(),
-            SlowAnnotator("Slow1"),
-            SlowAnnotator("Slow2"),
-            SlowAnnotator("Slow3"),
-        ])
-
-        job_scheduling.add_child(job)
+        job_scheduling.add_child(
+            robokudo.tree_components.job_scheduler.IterativeJobScheduler(tree_list=[tree1, tree2]))
 
         seq.add_children([
             robokudo.annotators.outputs.ClearAnnotatorOutputs(),
+            EmptyAnnotator(),
             job_scheduling,
         ])
 
