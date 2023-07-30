@@ -50,8 +50,15 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         return py_trees.Status.SUCCESS
 
     def cluster_statistical_outlierremoval_pcd(self):
+        """
+        Perform outlier removal and clustering on each object hypothesis.
+
+        :return: True, if atleast one of the object hypotheses could be optimized. False otherwise.
+        """
         annotations = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
         vis_geometries = []
+
+        optimized_one_cluster = False
 
         for annotation in annotations:
             if annotation.points is None:
@@ -79,14 +86,22 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
                     cluster_sizes.append(np.where(labels == val)[0].shape[0])
                 best_cluster = np.argmax(np.asarray(cluster_sizes))
 
-            except ValueError:
-                return False
+            except ValueError as e:
+                # We couldn't optimize THIS object hypothesis, but maybe there are other ones that already have been
+                # optimized in previous iterations or we will find optimizables ones next
+                continue
+                # return False
+
+            optimized_one_cluster = True
 
             cluster_indices = np.where(labels == best_cluster)[0]
             clustered_pcd = pcd.select_by_index(cluster_indices)
             # Replace old state with clustered point cloud
             annotation.points = clustered_pcd
             vis_geometries.append(clustered_pcd)
+
+        if not optimized_one_cluster:
+            return False
 
         visualization_img = self.get_cas().get(CASViews.COLOR_IMAGE)
         self.get_annotator_output_struct().set_image(visualization_img)
