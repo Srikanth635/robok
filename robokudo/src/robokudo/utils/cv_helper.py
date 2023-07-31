@@ -80,3 +80,25 @@ def get_hsv_for_rgb_color(rgb: tuple) -> npt.NDArray:
 
 def get_hsv_for_bgr_color(bgr: tuple) -> npt.NDArray:
     return cv2.cvtColor(numpy.uint8([[list(bgr)]]), cv2.COLOR_BGR2HSV_FULL)
+
+
+def draw_rectangle_around_center(binary_image: npt.NDArray, x: int, y: int, width: int, height: int,
+                                 value=255) -> npt.NDArray:
+    """
+
+    :param binary_image: a uint8 dtyped image
+    :param x: target coordinate x for center point
+    :param y: target coordinate y for center point
+    :param width: width of the rectangle
+    :param height: height of the rectangle
+    :param value: Numerical value that shall be written to the rectangular area. Default=255
+    """
+    # Consider x and y as the center point of the interest and draw rectangle around it
+
+    # Cast to int for safety
+    center = (int(x), int(y))
+
+    pt1 = (center[0] - width // 2, center[1] - height // 2)
+    pt2 = (center[0] + width // 2, center[1] + height // 2)
+
+    return cv2.rectangle(img=binary_image, pt1=pt1, pt2=pt2, color=value, thickness=cv2.FILLED)
