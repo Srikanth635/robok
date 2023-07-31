@@ -151,3 +151,21 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
                                                                     depth_trunc=9.0)
 
     return o3d.geometry.PointCloud.create_from_rgbd_image(rgbd_image, cam_intrinsics)
+
+
+def create_line_for_visualization(origin: list, target: list, color: list) -> o3d.geometry.LineSet:
+    """
+    Create a LineSet that you can use to visualize a line between two points
+
+    :param origin: 3 element list: [x,y,z]
+    :param target: 3 element list: [x,y,z]
+    :param color: 3 element list: [r,g,b]
+    :return: o3d.geometry.LineSet
+    """
+    o3d_pointing_points = [origin, target]
+    o3d_pointing_lines = [[0, 1]]
+    line_set = o3d.geometry.LineSet()
+    line_set.points = o3d.utility.Vector3dVector(o3d_pointing_points)
+    line_set.lines = o3d.utility.Vector2iVector(o3d_pointing_lines)
+    line_set.colors = o3d.utility.Vector3dVector([color])
+    return line_set
