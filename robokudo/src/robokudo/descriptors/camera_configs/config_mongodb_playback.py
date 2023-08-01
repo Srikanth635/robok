@@ -8,6 +8,6 @@ class CameraConfig:
 
     # mongo
     loop = True
-
+    db_name = 'rk_scenes'  # database name
     # tf
     semantic_map = "semantic_map_iai_kitchen.yaml"

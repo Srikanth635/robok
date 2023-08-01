@@ -13,8 +13,8 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
 
     def __init__(self, camera_config):
         super().__init__(camera_config)
-        self.storage = robokudo.io.storage.Storage()
-        self.reader = self.storage.ListReader()
+        self.storage = robokudo.io.storage.Storage(camera_config.db_name)
+        self.reader = self.storage.ListReader(camera_config.db_name)
 
     def has_new_data(self):
         # Check if we have to reinitialize the cursor after we hit the end of the recorded data

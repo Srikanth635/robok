@@ -8,7 +8,7 @@ import numpy
 import robokudo.cas
 
 import rospy_message_converter.message_converter
-
+import robokudo.analysis_engine
 
 class Storage:
     """
@@ -20,9 +20,9 @@ class Storage:
 
     @DeprecationWarning  # Use ListReader instead for better pymongo compatibility across versions
     class Reader:
-        def __init__(self):
+        def __init__(self, db_name):
             client = MongoClient()
-            self.db_reader = client.rk_scenes
+            self.db_reader = client[db_name]
             self.reset_cursor()
 
         def reset_cursor(self):
@@ -47,9 +47,9 @@ class Storage:
         is checking for new data.
         """
 
-        def __init__(self):
+        def __init__(self, db_name):
             client = MongoClient()
-            self.db_reader = client.rk_scenes
+            self.db_reader = client[db_name]
             self.index = None
             self.data = []
 
@@ -77,12 +77,13 @@ class Storage:
 
             return data
 
-    def __init__(self):
+    def __init__(self, db_name):
+        self.db_name = db_name
         self.client = MongoClient()
-        self.db = self.client.rk_scenes
+        self.db = self.client[db_name]
 
     def drop_database(self):
-        self.client.drop_database('rk_scenes')
+        self.client.drop_database(self.db_name)
 
     def nd_array_to_numpy_binary(arr):
         memfile = io.BytesIO()
