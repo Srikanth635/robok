@@ -68,6 +68,7 @@
   <depend>rospy_message_converter</depend>
   <depend>ddynamic_reconfigure_python</depend>
   <depend>tf</depend>
+  <depend>sensor_msgs</depend>
 
 
 

@@ -123,3 +123,31 @@ def concatenate_clouds(clouds: list) -> o3d.geometry.PointCloud:
     visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
 
     return visualization_cloud
+
+
+def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.NDArray,
+                                      mask: npt.NDArray,
+                                      cam_intrinsics: o3d.camera.PinholeCameraIntrinsic) -> o3d.geometry.PointCloud:
+    """
+    Generate a pointcloud from an object mask, rgb and depth image.
+    Important: The depth_image will be changed when executing this function. Provide a copy if necessary.
+
+    Constraints:
+      - RGB, Depth image and Mask must be of the same resolution.
+
+
+    :param rgb_image: An image in RGB order. Please note, that cv2 normally uses BGR order. So you have to convert first.
+    :param depth_image: A depth image
+    :param mask: a numpy array of dtype np.uint8
+    :param cam_intrinsics: Camera intrinsics for the rgb and depth image
+    """
+    # Generate a new depth image by keeping all values of the depth image where the mask is 255.
+    # The rest will be set to 0
+    depth_image = np.where(mask == 255, depth_image, 0)
+    o3d_color = o3d.geometry.Image(rgb_image)
+    o3d_depth = o3d.geometry.Image(depth_image)
+    rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
+                                                                    convert_rgb_to_intensity=False,
+                                                                    depth_trunc=9.0)
+
+    return o3d.geometry.PointCloud.create_from_rgbd_image(rgbd_image, cam_intrinsics)

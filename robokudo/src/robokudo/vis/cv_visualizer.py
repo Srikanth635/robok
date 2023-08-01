@@ -2,6 +2,7 @@ import subprocess
 import sys
 
 import cv2
+import numpy
 import py_trees
 
 from robokudo.annotators.core import BaseAnnotator
@@ -28,7 +29,17 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
         if self.update_output:
             self.update_output = False
             # 2D imshow output
-            img = annotator_outputs.outputs[active_annotator_instance.name].image
+
+            img = None
+            if active_annotator_instance.name not in annotator_outputs.outputs:
+                # We do not yet have visual output set up for this annotator
+                # This might happen in dynamic perception pipelines, where annotators have not been set up
+                # during construction of the tree AND don't generate image outputs.
+                # Create an empty image to show in the visualizer
+                img = numpy.zeros((640, 480, 3), dtype="uint8")
+            else:
+                img = annotator_outputs.outputs[active_annotator_instance.name].image
+
             img_with_annotator_text = cv2.putText(img,
                                                   active_annotator_instance.name,
                                                   (15, 15),
@@ -41,10 +52,9 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
             cv2.setMouseCallback(window_title, self.mouse_callback_cv)
             cv2.imshow(window_title, img_with_annotator_text)
 
-    def mouse_callback_cv(self, event, x,y, flags, param):
+    def mouse_callback_cv(self, event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDBLCLK:
             print(f"2D Visualizer double-clicked at ({x},{y})")
-
 
     def window_title(self):
         window_name = "RoboKudo/" + self.pipeline.name

@@ -78,3 +78,16 @@ class AbortGoal(py_trees.Behaviour):
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
         raise Exception(self.msg)
+
+
+class RunningUntilExceptionHandled(py_trees.Behaviour):
+    def __init__(self, name="RunningUntilExceptionHandled", msg="Running Until Exception Handled"):
+        super().__init__(name=name)
+        self.msg = msg
+
+    def update(self):
+        if robokudo.utils.error_handling.get_blackboard_exception() is None:
+            return py_trees.Status.SUCCESS
+
+        self.feedback_message = "Waiting for exception handling"
+        return py_trees.Status.RUNNING

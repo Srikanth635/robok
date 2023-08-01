@@ -1,4 +1,5 @@
 import cv2
+import numpy
 import rospy
 import sensor_msgs
 
@@ -32,7 +33,15 @@ class SharedROSVisualizer(Visualizer, Visualizer.Observer):
         if self.update_output:
             self.update_output = False
             # 2D imshow output
-            img = annotator_outputs.outputs[active_annotator_instance.name].image
+            img = None
+            if active_annotator_instance.name not in annotator_outputs.outputs:
+                # We do not yet have visual output set up for this annotator
+                # This might happen in dynamic perception pipelines, where annotators have not been set up
+                # during construction of the tree AND don't generate image outputs.
+                # Create an empty image to show in the visualizer
+                img = numpy.zeros((640, 480, 3), dtype="uint8")
+            else:
+                img = annotator_outputs.outputs[active_annotator_instance.name].image
             img_with_annotator_text = cv2.putText(img,
                                                   active_annotator_instance.name,
                                                   (15, 15),

@@ -1,3 +1,5 @@
+# import logging
+
 import py_trees
 from py_trees import Blackboard
 
@@ -6,6 +8,8 @@ from robokudo.identifier import BBIdentifier
 from functools import wraps
 import traceback
 
+# rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+
 
 def raise_to_blackboard(exception):
     Blackboard().set(BBIdentifier.BLACKBOARD_EXCEPTION_NAME, exception)
@@ -13,7 +17,7 @@ def raise_to_blackboard(exception):
 
 def has_blackboard_exception():
     return hasattr(Blackboard(), BBIdentifier.BLACKBOARD_EXCEPTION_NAME) \
-           and getattr(Blackboard(), BBIdentifier.BLACKBOARD_EXCEPTION_NAME) is not None
+        and getattr(Blackboard(), BBIdentifier.BLACKBOARD_EXCEPTION_NAME) is not None
 
 
 def get_blackboard_exception():
