@@ -1,13 +1,13 @@
 import copy
 import time
-from queue import Queue
 
 import cv2
+import numpy
 import py_trees
 
 import robokudo
-from robokudo.cas import CASViews
 import robokudo.types.scene
+from robokudo.cas import CASViews
 from robokudo.utils.error_handling import catch_and_raise_to_blackboard
 
 
@@ -44,6 +44,20 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
         self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
         self.feedback_message = "SlowAnnotator was successful."
+
+        return py_trees.Status.SUCCESS
+
+
+class EmptyAnnotator(robokudo.annotators.core.BaseAnnotator):
+    def __init__(self, name="EmptyAnnotator", sleep_in_s=1):
+        super().__init__(name)
+
+    def update(self):
+        """
+        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        """
+        vis = numpy.zeros((640, 480, 3), dtype="uint8")
+        self.get_annotator_output_struct().set_image(vis)
 
         return py_trees.Status.SUCCESS
 

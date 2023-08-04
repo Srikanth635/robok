@@ -1,4 +1,5 @@
 import copy
+import logging
 import struct
 import threading
 
@@ -23,6 +24,7 @@ class CameraInterface(object):
     def __init__(self, camera_config):
         self._has_new_data = False
         self.camera_config = camera_config
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
 
     def has_new_data(self):
         return self._has_new_data
@@ -131,7 +133,11 @@ class KinectCameraInterface(ROSCameraInterface):
 
         # TODO Handle type hints like 'compressed', 'compressedDepth' and 'raw'
         self.color_subscriber = message_filters.Subscriber(camera_config.topic_color, CompressedImage)
-        self.depth_subscriber = message_filters.Subscriber(camera_config.topic_depth, CompressedImage)
+
+        if self.compressed_depth_configured():
+            self.depth_subscriber = message_filters.Subscriber(camera_config.topic_depth, CompressedImage)
+        else:
+            self.depth_subscriber = message_filters.Subscriber(camera_config.topic_depth, Image)
         self.cam_info_subscriber = message_filters.Subscriber(camera_config.topic_cam_info, CameraInfo)
 
         ts = message_filters.ApproximateTimeSynchronizer(
@@ -139,6 +145,11 @@ class KinectCameraInterface(ROSCameraInterface):
             queue_size=10, slop=0.4)
         # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber],
         ts.registerCallback(self.callback)
+
+        self.rk_logger.info("Subscribed to: ")
+        self.rk_logger.info(f"  {camera_config.topic_color}")
+        self.rk_logger.info(f"  {camera_config.topic_depth}")
+        self.rk_logger.info(f"  {camera_config.topic_cam_info}")
 
         self.color = None
         # self.color_timestamp = None
@@ -153,6 +164,9 @@ class KinectCameraInterface(ROSCameraInterface):
 
         print("KinectCameraInterface initialized")
 
+    def compressed_depth_configured(self):
+        return hasattr(self.camera_config, "depth_hints") and self.camera_config.depth_hints == "compressedDepth"
+
     def callback(self, color_data, depth_data=None, cam_info=None):
         '''
         TODO make this generic. handle the encoding and order properly.
@@ -165,8 +179,14 @@ class KinectCameraInterface(ROSCameraInterface):
         self.lock.acquire()
         self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
         self.timestamp = color_data.header.stamp
-        # Conversion workaround for compressed depth images.
-        self.depth = depth_convert_workaround(depth_data)
+
+        if self.compressed_depth_configured():
+            # Conversion workaround for compressed depth images.
+            self.depth = depth_convert_workaround(depth_data)
+        else:
+            bridge = CvBridge()
+            self.depth = bridge.imgmsg_to_cv2(depth_data)
+
         self.cam_info = cam_info
 
         if not self.lookup_transform():

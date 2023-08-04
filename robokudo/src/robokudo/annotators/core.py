@@ -9,6 +9,7 @@ import time
 import actionlib
 import py_trees
 import rospy
+import sensor_msgs
 
 from robokudo.utils.module_loader import ModuleLoader
 import robokudo.pipeline
@@ -176,6 +177,79 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
                 f"Result list after scope look up is empty. Can't continue processing.Input was: {analysis_scope}")
 
         return result
+
+    #########################################################
+    # Data publishing handling                               #
+    #                                                        #
+    # Collect float variables in your Annotators             #
+    # that you want to analyze with external tools.          #
+    # The following methods handle to publish these via ROS. #
+    ##########################################################
+
+    def shall_publish_variables(self) -> bool:
+        """
+        Is the descriptor of this Annotator suggesting to publish data?
+        :return: True if variables shall be published, false otherwise
+        """
+        return hasattr(self.descriptor.parameters, "publish_variables") and \
+               self.descriptor.parameters.publish_variables
+
+    def setup_published_variables(self) -> None:
+        """
+        Setup the ROS Publisher and internal data structure if data shall be published
+
+        :return: None
+        """
+        if self.shall_publish_variables():
+            # TODO Rewrite so that the pipeline name is also included and updated on-the-fly
+            self.variable_publisher = rospy.Publisher(f'~{self.name}/published_variables', sensor_msgs.msg.JointState,
+                                                      queue_size=10)
+            self.published_variables = dict()
+
+    def update_published_variable(self, name: str, value: float) -> None:
+        """
+        Store a value that shall be published whenever self.publish_variables() is called.
+
+        :param name: identifier of the variable
+        :param value: the actual value. *Must* be a float.
+        """
+        try:
+            self.published_variables[name] = value
+        except Exception as e:
+            pass
+
+    def setup_done_for_published_variables(self) -> bool:
+        return hasattr(self, "published_variables") and isinstance(self.published_variables, dict)
+
+    def publish_variables(self) -> None:
+        """
+        Publish all the collected variable updates at once.
+
+        Use this function as a decorator (i.e. @robokudo.utils.decorators.publish_variables) on your update or
+        compute method to automatically publish variables whenever the method is returning.
+
+        This method will only work if you've set self.publish_variables = True in the Descriptor of your Annotator
+
+        :return: None
+        """
+        if self.shall_publish_variables():
+            if not self.setup_done_for_published_variables():
+                self.setup_published_variables()
+
+            # Create a joint state message to have a common data structure for all values
+            msg = sensor_msgs.msg.JointState()
+            msg.header.stamp = self.get_cas().get(
+                robokudo.cas.CASViews.CAM_INFO).header.stamp  # This is always the time of recording the data.
+
+            # msg.header.stamp = rospy.Time(self.get_cas().timestamp) # This might be the current time!
+            for key, value in self.published_variables.items():
+                msg.name.append(key)
+                msg.position.append(value)
+
+            try:
+                self.variable_publisher.publish(msg)
+            except Exception as e:
+                self.rk_logger.warning(f"Caught exception {e} while publish_variables")
 
 
 # This class is based on https://stackoverflow.com/a/32913813

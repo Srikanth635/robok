@@ -97,3 +97,16 @@ def setup_with_descendants_on_behavior(tree: py_trees.Behaviour, setup_timeout=0
         for node in child.iterate():
             node.setup(setup_timeout)
     tree.setup(setup_timeout)
+
+
+def fix_parent_relationship_of_childs(behavior: py_trees.behaviour.Behaviour):
+    """
+    Iterate top-down over this tree and reset the parent relationship for all childs.
+    This may be required if you dynamically assign the same instance of a Behavior Tree node
+    into different parts of the BT or also have the same instance in multiple individual Behavior Trees.
+
+    :param behavior: The behavior to start with. This is typically the root node of the tree you need to "repair"
+    """
+    for child in behavior.children:
+        child.parent = behavior
+        fix_parent_relationship_of_childs(child)

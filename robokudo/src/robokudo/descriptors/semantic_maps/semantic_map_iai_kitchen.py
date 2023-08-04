@@ -15,3 +15,4 @@ class SemanticMap(BaseSemanticMap):
         # SEMANTIC MAP ENTRIES END
 
         self.add_entries(semantic_map_entries)
+

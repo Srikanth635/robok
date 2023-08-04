@@ -34,6 +34,8 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         self.collection_readers = [descriptor]
         self.start_timer = None
+        self.iterations_since_last_data = 0
+        self.iterations_since_last_data_warn_threshold = 40
 
     def setup(self, timeout):
         self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
@@ -71,6 +73,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             all_crs_have_data = all_crs_have_data & collection_reader.parameters.camera_interface.has_new_data()
 
         if all_crs_have_data:
+            self.iterations_since_last_data = 0
             self.rk_logger.debug("%s.update(): All CRs have new data! Creating a new CAS." % self.__class__.__name__)
             end_timer = timer()
             time_difference = (end_timer - self.start_timer)
@@ -97,7 +100,15 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.feedback_message = f"Got sensor data... Waited for {time_difference} seconds"
             return py_trees.Status.SUCCESS
         else:
+            self.iterations_since_last_data += 1
             self.feedback_message = "Waiting for incoming sensor data ..."
+            if self.iterations_since_last_data >= self.iterations_since_last_data_warn_threshold:
+                self.rk_logger.warning(
+                    f"Didn't receive sensor data since {self.iterations_since_last_data} iterations.")
+                for collection_reader in self.collection_readers:
+                    self.rk_logger.warning(
+                        f"  CR data available?: {collection_reader.parameters.camera_interface.has_new_data()}")
+                self.iterations_since_last_data = 0
             return py_trees.Status.RUNNING
 
     def terminate(self, new_status):

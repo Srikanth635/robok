@@ -2,6 +2,7 @@ import copy
 from timeit import default_timer
 
 import cv2
+import numpy
 import open3d as o3d
 import py_trees
 
@@ -64,7 +65,13 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
         # o3d expects color images in RGB order
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
         o3d_color = o3d.geometry.Image(color_rgb)
-        o3d_depth = o3d.geometry.Image(self.depth)  # Please note that depth values should be in mm
+        o3d_depth = None
+        try:
+            o3d_depth = o3d.geometry.Image(self.depth)  # Please note that depth values should be in mm
+        except RuntimeError:
+            # Even though you might have a uint16 already, it might be required to explicitly cast to uint16
+            # (Note: the byteorder field might be different after the cast to make o3d happy)
+            o3d_depth = o3d.geometry.Image(self.depth.astype(numpy.uint16))
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                         convert_rgb_to_intensity=False,
                                                                         depth_trunc=self.descriptor.parameters.depth_trunc)

@@ -1,4 +1,5 @@
 import cv2
+import numpy
 import rospy
 import sensor_msgs
 
@@ -15,7 +16,7 @@ class SharedROSVisualizer(Visualizer, Visualizer.Observer):
         super().__init__(*args, **kwargs)
         # This Visualizer works with a shared state and needs notifications
         self.shared_visualizer_state.register_observer(self)
-        self.ros_image_publisher = rospy.Publisher(f"/{robokudo.defs.NAME}/{self.pipeline.name}/output_image",
+        self.ros_image_publisher = rospy.Publisher(f"~{self.pipeline.name}/output_image",
                                                    sensor_msgs.msg.Image, queue_size=10)
         self.ros_image_cv_bridge = CvBridge()
 
@@ -32,7 +33,15 @@ class SharedROSVisualizer(Visualizer, Visualizer.Observer):
         if self.update_output:
             self.update_output = False
             # 2D imshow output
-            img = annotator_outputs.outputs[active_annotator_instance.name].image
+            img = None
+            if active_annotator_instance.name not in annotator_outputs.outputs:
+                # We do not yet have visual output set up for this annotator
+                # This might happen in dynamic perception pipelines, where annotators have not been set up
+                # during construction of the tree AND don't generate image outputs.
+                # Create an empty image to show in the visualizer
+                img = numpy.zeros((640, 480, 3), dtype="uint8")
+            else:
+                img = annotator_outputs.outputs[active_annotator_instance.name].image
             img_with_annotator_text = cv2.putText(img,
                                                   active_annotator_instance.name,
                                                   (15, 15),
@@ -60,7 +69,7 @@ class AllAnnotatorROSVisualizer(Visualizer):
         for annotator in annotator_list:
             if annotator.name not in self.ros_image_publishers:
                 self.ros_image_publishers[annotator.name] = rospy.Publisher(
-                    f"/{robokudo.defs.NAME}/{self.pipeline.name}/{annotator.name}/output_image",
+                    f"~{self.pipeline.name}/{annotator.name}/output_image",
                     sensor_msgs.msg.Image, queue_size=10)
 
         # TODO Remove publishers of non-existing annotators? Might not be worth the cost of re-instantiation is
