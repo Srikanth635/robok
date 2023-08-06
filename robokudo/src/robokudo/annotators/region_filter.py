@@ -43,7 +43,10 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
     def compute(self):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
-        query = self.get_cas().get(CASViews.QUERY)
+
+        query = None
+        if self.get_cas().contains(CASViews.QUERY):
+            query = self.get_cas().get(CASViews.QUERY)
 
         self.load_semantic_map()
         self.semantic_map.publish_visualization_markers()
