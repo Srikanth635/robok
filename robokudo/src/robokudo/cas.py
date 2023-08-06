@@ -59,6 +59,9 @@ class CAS:
     def get(self, view_name: str):
         return self.views[view_name]
 
+    def contains(self, view_name: str):
+        return view_name in self.views
+
     def get_copy(self, view_name: str):
         return copy.deepcopy(self.views[view_name])
 
