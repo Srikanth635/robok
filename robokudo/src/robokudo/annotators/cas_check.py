@@ -30,6 +30,8 @@ class CASCheckFunc(robokudo.annotators.core.BaseAnnotator):
                This is useful, if your condition should terminate a query-execution and inform the caller about it.
         """
         super(CASCheckFunc, self).__init__(name=name)
+        if func is None:
+            raise Exception("CASCheckFunc needs a function to work properly. Please pass 'func'.")
         self.func = func
         self.raise_with_str = raise_with_str
 
