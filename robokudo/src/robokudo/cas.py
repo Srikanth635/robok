@@ -1,8 +1,6 @@
 import copy
-import time
 import datetime
-
-import numpy as np
+import time
 
 
 class CASViews:
