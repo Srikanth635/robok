@@ -169,3 +169,18 @@ def create_line_for_visualization(origin: list, target: list, color: list) -> o3
     line_set.lines = o3d.utility.Vector2iVector(o3d_pointing_lines)
     line_set.colors = o3d.utility.Vector3dVector([color])
     return line_set
+
+
+def create_sphere_from_translation(origin: numpy.ndarray, color: list, radius: float):
+    """
+    Create an o3d sphere for visualization.
+
+    :param origin: 3d translation vector
+    :param color: 3 element list with entries 0-1 for RGB
+    :param radius: radius of sphere in meters
+    :return: o3d sphere
+    """
+    sphere = o3d.geometry.TriangleMesh.create_sphere(radius=radius)
+    sphere.paint_uniform_color(color)
+    sphere.translate(origin)
+    return sphere
