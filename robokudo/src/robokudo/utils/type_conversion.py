@@ -25,3 +25,15 @@ def get_geometry_msgs_pose_from_pose_annotation(pose_annotation: robokudo.types.
     pose.orientation.z = pose_annotation.rotation[2]
     pose.orientation.w = pose_annotation.rotation[3]
     return pose
+
+
+def get_geometry_msgs_pose_stamped_from_pose_annotation(pose_annotation: robokudo.types.annotation.PoseAnnotation,
+                                                        header):
+    pose_stamped = geometry_msgs.msg.PoseStamped()
+
+    pose = get_geometry_msgs_pose_from_pose_annotation(pose_annotation)
+
+    pose_stamped.pose = pose
+    pose_stamped.header = header
+
+    return pose_stamped
