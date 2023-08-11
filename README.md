@@ -1,8 +1,8 @@
 ![RoboKudo Logo](https://user.informatik.uni-bremen.de/pmania/rk_logov1.png)
 
 [RoboKudo](https://robokudo.ai.uni-bremen.de/) is a perception framework targeted for robot manipulation tasks.
-It extends [RoboSherlock](http://robosherlock.org) and its key ideas by a flexible flow control based on behavior trees.
 It is a multi-expert approach to analyze unstructured sensor data and annotate particular regions of the data given the expertise of specific computer vision algorithms.
+One of the key ideas is that it provides flexible flow control based on behavior trees and can therefore adapt to different perception tasks on the fly.
 
 In RoboKudo, perception tasks are formulated as pipelines, which are specialized variants of Sequences in behavior trees that allow for typical execution scenarios of perception approaches including access to a common analysis data structure (CAS) and attached visualizations for debugging.
 This concept allows us to combine the strength of behavior trees for flow control with integration and automatic selection for computer vision algorithms.
