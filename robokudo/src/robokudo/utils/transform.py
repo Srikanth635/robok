@@ -79,6 +79,17 @@ def get_transform_matrix(rotation: npt.NDArray, translation: npt.NDArray) -> npt
     return T
 
 
+def get_transform_matrix_from_translation(translation: npt.NDArray) -> npt.NDArray:
+    """
+    translation 3dim vector
+
+    returns 4x4 transformation matrix
+    """
+    T = np.eye(4)
+    T[:3, 3] = translation
+    return T
+
+
 def get_transform_matrix_for_rotation_around_axis(angle: float, axis: tuple) -> npt.NDArray:
     return get_transform_matrix_from_q(transformations.quaternion_about_axis(angle, axis),
                                        numpy.asarray([0, 0, 0]))
