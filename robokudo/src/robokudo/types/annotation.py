@@ -92,3 +92,5 @@ class Encoding(robokudo.types.core.Annotation):
 class BoundingBox3DAnnotation(robokudo.types.cv.BoundingBox3D, robokudo.types.core.Annotation):
     pass
 
+class CloudAnnotation(robokudo.types.cv.Points3D, robokudo.types.core.Annotation):
+    pass
