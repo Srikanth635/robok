@@ -127,7 +127,8 @@ def concatenate_clouds(clouds: list) -> o3d.geometry.PointCloud:
 
 def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.NDArray,
                                       mask: npt.NDArray,
-                                      cam_intrinsics: o3d.camera.PinholeCameraIntrinsic) -> o3d.geometry.PointCloud:
+                                      cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
+                                      depth_truncate: float = 9.0) -> o3d.geometry.PointCloud:
     """
     Generate a pointcloud from an object mask, rgb and depth image.
     Important: The depth_image will be changed when executing this function. Provide a copy if necessary.
@@ -140,6 +141,7 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
     :param depth_image: A depth image
     :param mask: a numpy array of dtype np.uint8
     :param cam_intrinsics: Camera intrinsics for the rgb and depth image
+    :param depth_truncate: During cloud creation, ignore points beyond this many meters
     """
     # Generate a new depth image by keeping all values of the depth image where the mask is 255.
     # The rest will be set to 0
@@ -148,7 +150,7 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
     o3d_depth = o3d.geometry.Image(depth_image)
     rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                     convert_rgb_to_intensity=False,
-                                                                    depth_trunc=9.0)
+                                                                    depth_trunc=depth_truncate)
 
     return o3d.geometry.PointCloud.create_from_rgbd_image(rgbd_image, cam_intrinsics)
 
