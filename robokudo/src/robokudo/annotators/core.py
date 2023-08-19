@@ -2,6 +2,7 @@ import logging
 import threading
 import time
 from abc import abstractmethod
+from collections import defaultdict
 from typing import Optional, Any
 from concurrent.futures import Future
 import time
@@ -177,6 +178,14 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
                 f"Result list after scope look up is empty. Can't continue processing.Input was: {analysis_scope}")
 
         return result
+
+    def init_time_recording(self):
+        if not hasattr(self, '__times'):
+            setattr(self, '__times', defaultdict(list))
+
+    def set_time_recording(self, value, func="update"):
+        timing_dict = getattr(self, "__times")
+        timing_dict[func] = value
 
     #########################################################
     # Data publishing handling                               #
