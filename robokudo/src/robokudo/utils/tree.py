@@ -110,3 +110,20 @@ def fix_parent_relationship_of_childs(behavior: py_trees.behaviour.Behaviour):
     for child in behavior.children:
         child.parent = behavior
         fix_parent_relationship_of_childs(child)
+
+
+def find_root(behavior: py_trees.Behaviour) -> Optional[py_trees.Behaviour]:
+    """
+    Find the root of this behavior tree
+
+    :param behavior:
+    :return: A py_trees.Behaviour or None
+    """
+    current_parent = behavior.parent
+    previous_node = behavior
+
+    while current_parent is not None:
+        previous_node = current_parent
+        current_parent = current_parent.parent
+
+    return previous_node
