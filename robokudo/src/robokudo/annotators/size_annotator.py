@@ -33,6 +33,7 @@ Processing steps of annotator:
 
 """
 
+
 class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
     def __init__(self, name="SizeAnnotatorBB"):
         """
@@ -113,6 +114,7 @@ class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
                                                            R=cluster_rotation_in_cam,
                                                            extent=np.array([bb_size[0], bb_size[1], max_z - min_z]))
 
+            # Compute euclidean distance for x,y,z lengths
             min_bound = cluster_obb.get_min_bound().reshape(3, 1)
             max_bound = cluster_obb.get_max_bound().reshape(3, 1)
             x, y, z = np.linalg.norm(max_bound - min_bound, axis=1)
