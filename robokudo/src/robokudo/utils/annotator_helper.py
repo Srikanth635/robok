@@ -94,6 +94,22 @@ def transform_cloud_from_world_to_cam(cas: robokudo.cas.CAS, cloud: o3d.geometry
     return deepcopy(cloud).transform(t)
 
 
+def get_cam_to_world_transform_matrix(cas: robokudo.cas.CAS):
+    cam_to_world = cas.get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
+
+    cam_to_world_transform = robokudo.utils.transform.get_transform_matrix_from_q(
+        cam_to_world.rotation,
+        cam_to_world.translation)
+
+    return cam_to_world_transform
+
+
+def get_world_to_cam_transform_matrix(cas: robokudo.cas.CAS):
+    world_to_cam_transform = numpy.linalg.inv(get_cam_to_world_transform_matrix(cas))
+
+    return world_to_cam_transform
+
+
 def draw_bounding_boxes_from_object_hypotheses(img: npt.NDArray, object_hypotheses: list, text_function: Callable):
     """
     Draw BoundingBoxes to an input image based on existing Object Hypotheses.

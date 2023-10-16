@@ -1,4 +1,5 @@
 import robokudo.types.core
+import robokudo.types.tf
 
 
 class Point2D(robokudo.types.core.Type):
@@ -35,3 +36,5 @@ class BoundingBox3D(robokudo.types.core.Type):
         self.x_length = 0.0
         self.y_length = 0.0
         self.z_length = 0.0
+
+        self.pose = robokudo.types.tf.Pose()

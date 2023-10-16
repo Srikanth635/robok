@@ -1,8 +1,6 @@
 import copy
-import time
 import datetime
-
-import numpy as np
+import time
 
 
 class CASViews:
@@ -58,6 +56,9 @@ class CAS:
     # TODO Revisit this later on to check if we rename this to get_ref and get to be complied with set
     def get(self, view_name: str):
         return self.views[view_name]
+
+    def contains(self, view_name: str):
+        return view_name in self.views
 
     def get_copy(self, view_name: str):
         return copy.deepcopy(self.views[view_name])

@@ -6,6 +6,7 @@ import py_trees
 
 import robokudo.annotators.core
 import robokudo.semantic_map
+import robokudo.utils.error_handling
 import robokudo.utils.transform
 from robokudo.cas import CASViews
 from robokudo.utils.module_loader import ModuleLoader
@@ -38,17 +39,30 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
         self.semantic_map = module_loader.load_semantic_map(self.descriptor.parameters.semantic_map_ros_package,
                                                             self.descriptor.parameters.semantic_map_name)
 
+    @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
+
+        query = None
+        if self.get_cas().contains(CASViews.QUERY):
+            query = self.get_cas().get(CASViews.QUERY)
 
         self.load_semantic_map()
         self.semantic_map.publish_visualization_markers()
 
         active_regions = self.semantic_map.entries
-        # TODO Filter active regions by either:
-        #  - QUERY
-        #  - FRUSTUM CULLING
+
+        # Overwrite active_regions, if location is explicitly mentioned
+        if query is not None:
+            queried_location = query.obj.location
+            if queried_location != "":
+                self.rk_logger.info(f"Setting region filter to check for location '{queried_location}'")
+                active_regions = dict()
+                try:
+                    active_regions[queried_location] = self.semantic_map.entries[queried_location]
+                except KeyError as ke:
+                    raise Exception(f"Couldn't find requested location {queried_location} in semantic map")
 
         cam_to_world_transform = self.get_cas().get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
 

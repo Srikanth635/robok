@@ -127,7 +127,8 @@ def concatenate_clouds(clouds: list) -> o3d.geometry.PointCloud:
 
 def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.NDArray,
                                       mask: npt.NDArray,
-                                      cam_intrinsics: o3d.camera.PinholeCameraIntrinsic) -> o3d.geometry.PointCloud:
+                                      cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
+                                      depth_truncate: float = 9.0) -> o3d.geometry.PointCloud:
     """
     Generate a pointcloud from an object mask, rgb and depth image.
     Important: The depth_image will be changed when executing this function. Provide a copy if necessary.
@@ -140,6 +141,7 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
     :param depth_image: A depth image
     :param mask: a numpy array of dtype np.uint8
     :param cam_intrinsics: Camera intrinsics for the rgb and depth image
+    :param depth_truncate: During cloud creation, ignore points beyond this many meters
     """
     # Generate a new depth image by keeping all values of the depth image where the mask is 255.
     # The rest will be set to 0
@@ -148,6 +150,39 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
     o3d_depth = o3d.geometry.Image(depth_image)
     rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                     convert_rgb_to_intensity=False,
-                                                                    depth_trunc=9.0)
+                                                                    depth_trunc=depth_truncate)
 
     return o3d.geometry.PointCloud.create_from_rgbd_image(rgbd_image, cam_intrinsics)
+
+
+def create_line_for_visualization(origin: list, target: list, color: list) -> o3d.geometry.LineSet:
+    """
+    Create a LineSet that you can use to visualize a line between two points
+
+    :param origin: 3 element list: [x,y,z]
+    :param target: 3 element list: [x,y,z]
+    :param color: 3 element list: [r,g,b]
+    :return: o3d.geometry.LineSet
+    """
+    o3d_pointing_points = [origin, target]
+    o3d_pointing_lines = [[0, 1]]
+    line_set = o3d.geometry.LineSet()
+    line_set.points = o3d.utility.Vector3dVector(o3d_pointing_points)
+    line_set.lines = o3d.utility.Vector2iVector(o3d_pointing_lines)
+    line_set.colors = o3d.utility.Vector3dVector([color])
+    return line_set
+
+
+def create_sphere_from_translation(origin: numpy.ndarray, color: list, radius: float):
+    """
+    Create an o3d sphere for visualization.
+
+    :param origin: 3d translation vector
+    :param color: 3 element list with entries 0-1 for RGB
+    :param radius: radius of sphere in meters
+    :return: o3d sphere
+    """
+    sphere = o3d.geometry.TriangleMesh.create_sphere(radius=radius)
+    sphere.paint_uniform_color(color)
+    sphere.translate(origin)
+    return sphere

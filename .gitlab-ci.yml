@@ -18,41 +18,41 @@ cache:
     - .cache/pip
     - venv/
 
+stages:
+  - build
+  - stats
+
+
 #on:
 #  push:
 #    branches: [master]
 #  pull_request:
 #    branches: [master]
 # jobs keyword required
-
-before_script:
-  - python3 -v
-  - pwd
-  - find .
-  - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip ros-noetic-ddynamic-reconfigure-python ros-noetic-cv-bridge ros-noetic-py-trees-ros git git-lfs ros-noetic-tf
-  - git lfs install
-  - source /opt/ros/noetic/setup.bash
-  - mkdir -p ~/robokudo_ws/src
-  - cd ~/robokudo_ws/
-  - catkin build
-  - source ~/robokudo_ws/devel/setup.bash
-  - cd ~/robokudo_ws/src/
-  - ln -s /builds/robokudo/robokudo
-  - sudo apt update && rosdep update && rosdep install -y --from-path . --ignore-src # rosdep can't install ddynamic-reconfigure unfortunately
-  - cd ~/robokudo_ws/src/robokudo
-  - git submodule init
-  - git submodule update
-  - ls -hal
-  - python3 -m pip install --upgrade pip
-  - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
-  - cd ~/robokudo_ws/src/; git clone https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
-  - source ~/robokudo_ws/devel/setup.bash; catkin build
-#  - echo "source ~/robokudo_ws/devel/setup.bash" >> ~/.bashrc
-#  - echo "export RK_CI_RUN=true" >> ~/.bashrc
-#  - sed -i '1s/^/echo bashrc\n/' ~/.bashrc # Add text in first line 
-#  - sed -i '1,3d' ~/.bashrc  # Delete first three lines
-  
 run:
+  stage: build
+  before_script:
+    - python3 -v
+    - pwd
+    - find .
+    - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-catkin-tools python3-catkin-pkg python3-rosdep python3-wstool ros-noetic-rqt-py-trees apt-utils curl python3-pip ros-noetic-ddynamic-reconfigure-python ros-noetic-cv-bridge ros-noetic-py-trees-ros git git-lfs ros-noetic-tf cloc
+    - git lfs install
+    - source /opt/ros/noetic/setup.bash
+    - mkdir -p ~/robokudo_ws/src
+    - cd ~/robokudo_ws/
+    - catkin build
+    - source ~/robokudo_ws/devel/setup.bash
+    - cd ~/robokudo_ws/src/
+    - ln -s /builds/robokudo/robokudo
+    - sudo apt update && rosdep update && rosdep install -y --from-path . --ignore-src # rosdep can't install ddynamic-reconfigure unfortunately
+    - cd ~/robokudo_ws/src/robokudo
+    - git submodule init
+    - git submodule update
+    - ls -hal
+    - python3 -m pip install --upgrade pip
+    - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
+    - cd ~/robokudo_ws/src/; git clone https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
+    - source ~/robokudo_ws/devel/setup.bash; catkin build
   script:
     - cd ~
     - ls -hal 
@@ -67,3 +67,36 @@ run:
     - source ~/robokudo_ws/devel/setup.bash; roscore &
     - source ~/robokudo_ws/devel/setup.bash; python3 -m pytest
     - date
+
+calculate-loc:
+  stage: stats
+  before_script:
+    - apt-get update -y
+    - apt-get install -y cloc
+  script:
+    - LOC=$(cloc --include-lang="Python" --csv . | tail -n 1 | awk -F, '{print $5}')
+    - echo '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="20">' > loc_badge.svg
+    - echo '<linearGradient id="smooth" x2="0" y2="100%">' >> loc_badge.svg
+    - echo '<stop offset="0" stop-color="#bbb" stop-opacity=".1"/>' >> loc_badge.svg
+    - echo '<stop offset="1" stop-opacity=".1"/>' >> loc_badge.svg
+    - echo '</linearGradient>' >> loc_badge.svg
+    - echo '<clipPath id="round">' >> loc_badge.svg
+    - echo '<rect width="100" height="20" rx="3" ry="3"/>' >> loc_badge.svg
+    - echo '</clipPath>' >> loc_badge.svg
+    - echo '<g clip-path="url(#round)">' >> loc_badge.svg
+    - echo '<rect width="55" height="20" fill="#555"/>' >> loc_badge.svg
+    - echo '<rect x="55" width="45" height="20" fill="#4c1"/>' >> loc_badge.svg
+    - echo '<rect width="100" height="20" fill="url(#smooth)"/>' >> loc_badge.svg
+    - echo '</g>' >> loc_badge.svg
+    - echo '<g fill="#fff" text-anchor="middle" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">' >> loc_badge.svg
+    - echo "<text x=\"27.5\" y=\"15\" fill=\"#010101\" fill-opacity=\".3\">LOC</text>" >> loc_badge.svg
+    - echo "<text x=\"27.5\" y=\"14\">LOC</text>" >> loc_badge.svg
+    - echo "<text x=\"77.5\" y=\"15\" fill=\"#010101\" fill-opacity=\".3\">$LOC</text>" >> loc_badge.svg
+    - echo "<text x=\"77.5\" y=\"14\">$LOC</text>" >> loc_badge.svg
+    - echo '</g>' >> loc_badge.svg
+    - echo '</svg>' >> loc_badge.svg
+  artifacts:
+    paths:
+      - loc_badge.svg
+  only:
+    - main

@@ -118,6 +118,17 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             cluster_obb = o3d.geometry.OrientedBoundingBox(center=cluster_translation_in_cam,
                                                            R=cluster_rotation_in_cam,
                                                            extent=numpy.array([bb_size[0], bb_size[1], max_z - min_z]))
+
+            rk_bb = robokudo.types.annotation.BoundingBox3DAnnotation()
+            rk_bb.x_length = bb_size[0]
+            rk_bb.y_length = bb_size[1]
+            rk_bb.z_length = max_z - min_z
+            rk_bb.pose.translation = cluster_translation_in_cam
+            rk_bb.pose.rotation = pose_annotation.rotation
+            rk_bb.source = type(self).__name__
+
+            object_hypothesis.annotations.append(rk_bb)
+
             geometries_to_visualize.append(cluster_obb)
 
         # Visualization

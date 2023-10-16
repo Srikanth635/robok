@@ -45,6 +45,7 @@ class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerB
         query = self.get_cas().get(CASViews.QUERY)
 
         task_key = self.filter_fn(query)
+        self.logger.info(f"Running perception task: {task_key}")
 
         if task_key in self.tasks.keys():
             job_elements = self.tasks[task_key]

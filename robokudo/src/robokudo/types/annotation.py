@@ -1,6 +1,8 @@
-import robokudo.types.core
-import robokudo.types.tf
 import numpy as np
+
+import robokudo.types.core
+import robokudo.types.cv
+import robokudo.types.tf
 
 
 class Classification(robokudo.types.core.Annotation):
@@ -86,3 +88,9 @@ class Encoding(robokudo.types.core.Annotation):
     def __init__(self):
         super().__init__()
         self.encoding = None
+
+class BoundingBox3DAnnotation(robokudo.types.cv.BoundingBox3D, robokudo.types.core.Annotation):
+    pass
+
+class CloudAnnotation(robokudo.types.cv.Points3D, robokudo.types.core.Annotation):
+    pass

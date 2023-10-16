@@ -3,6 +3,7 @@ This module contains Python decorators that can be used to easily extend the fun
 of your Annotators.
 """
 import timeit
+from collections import defaultdict
 
 import robokudo.annotators.core
 
@@ -38,6 +39,27 @@ def timer_decorator(func):
         else:
             print(log_msg)
 
+        return result
+
+    return wrapper
+
+
+def record_time(func):
+    """Decorator that logs the execution time of a function.
+    Assumes to be only called on a member function of an Annotator.
+    """
+    function_name = func.__name__
+
+    def wrapper(*args, **kwargs):
+        self = args[0]
+        if not hasattr(self, '__times'):
+            setattr(self, '__times', defaultdict(list))
+        start_time = timeit.default_timer()
+        result = func(*args, **kwargs)
+        end_time = timeit.default_timer()
+        processing_time = end_time - start_time
+        # self.__times[function_name].append(processing_time)
+        self.__times[function_name] = processing_time
         return result
 
     return wrapper
