@@ -10,18 +10,26 @@ class StorageWriter(robokudo.annotators.core.BaseAnnotator):
     This module provides methods to store sensor data into a mongo db.
     This way you can work on recorded data without having to use bag files.
     """
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.db_name = "rk_scenes"  # database name
+                self.drop_database_on_storage = True  # True or False to wipe the database completely before
+                # recording data
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
-    def __init__(self, name="StorageWriter"):
+    def __init__(self, name="StorageWriter", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
-        super().__init__(name)
+        super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
-        self.storage = robokudo.io.storage.Storage()
+        self.storage = robokudo.io.storage.Storage(self.descriptor.parameters.db_name)
 
         # Wipe the database completely before recording data
         # TODO Make this a parameter(on/off) in the descriptor
-        self.storage.drop_database()
+        if self.descriptor.parameters.drop_database_on_storage:
+            self.storage.drop_database()
 
     def update(self):
         start_timer = default_timer()
