@@ -47,14 +47,24 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
                                                   0.5,
                                                   (0, 255, 0),
                                                   2)
+            
+
             window_title = self.window_title()
             cv2.namedWindow(window_title)
             cv2.setMouseCallback(window_title, self.mouse_callback_cv)
             cv2.imshow(window_title, img_with_annotator_text)
 
     def mouse_callback_cv(self, event, x, y, flags, param):
+        """
+        Mouse callback for the 2D Visualizer.
+        Prints double click events and forwards every event to the active annotator.
+        """
         if event == cv2.EVENT_LBUTTONDBLCLK:
             print(f"2D Visualizer double-clicked at ({x},{y})")
+        
+        vis_state: Visualizer.SharedState = self.shared_visualizer_state
+        active_annotator_instance: BaseAnnotator = vis_state.active_annotator
+        active_annotator_instance.mouse_callback(event, x, y, flags, param)
 
     def window_title(self):
         window_name = "RoboKudo/" + self.pipeline.name
@@ -108,9 +118,8 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
         :param key: An ASCII char
         :return: false if GUI reports abort (right now this only happens when ESC is pressed)
         """
-        vis_state = self.shared_visualizer_state  # type: Visualizer.SharedState
-
-        active_annotator_instance = vis_state.active_annotator  # type: BaseAnnotator
+        vis_state: Visualizer.SharedState = self.shared_visualizer_state
+        active_annotator_instance: BaseAnnotator = vis_state.active_annotator
         annotator_list = self.pipeline.get_annotators()
 
         if key == 27:  # ESC

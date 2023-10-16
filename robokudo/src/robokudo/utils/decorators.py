@@ -20,6 +20,7 @@ def timer_decorator(func):
 
         if args and hasattr(args[0], "rk_logger"):
             logger = args[0].rk_logger
+            class_name = args[0].__class__
         elif "self" in kwargs and hasattr(kwargs["self"], "rk_logger"):
             logger = kwargs["self"].rk_logger
             class_name = kwargs["self"].__class__
