@@ -85,6 +85,18 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
     def key_callback(self, key):
         self.rk_logger.debug("%s.keyCallback() got %i" % (self.__class__.__name__, key))
 
+    def mouse_callback(self, event, x, y, flags, param):
+        """
+        This method is called whenever the mouse is interacting with the visualizer window.
+
+        :param event: The event type. See cv2.EVENT_* constants.
+        :param x: The x coordinate of the mouse click
+        :param y: The y coordinate of the mouse click
+        :param flags: Flags passed by OpenCV
+        :param param: Parameters passed by OpenCV
+        """
+        self.rk_logger.debug("%s.mouseCallback() got %i at (%i,%i)" % (self.__class__.__name__, event, x, y))
+
     def get_cas(self) -> Optional[robokudo.cas.CAS]:
         """
         Get the CAS that is in the parent Robokudo pipeline.
