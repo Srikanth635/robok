@@ -57,7 +57,7 @@ There is also basic support for key callbacks so that you can press the key in t
 
 
 # Setup for development
-There is extensive documentation [about the setup here.](/doc/install.md)
+There is extensive documentation [about the setup here.](https://robokudo.ai.uni-bremen.de/installation.html)
 Please also refer to our [coding style](/doc/coding_style.md)
 
 # Contributing
