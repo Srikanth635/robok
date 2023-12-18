@@ -237,7 +237,7 @@ class QueryActionServer(object):
         feedback_queue: queue.Queue = py_trees.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
 
         rk_logger.info(f"Start watching")
-        while True:
+        while not rospy.is_shutdown():
             # Check if preempt is ready to be completed
             preempted_acknowledged = py_trees.Blackboard().get(BBIdentifier.QUERY_PREEMPT_ACK)
             if preempted_acknowledged is True:
