@@ -10,9 +10,12 @@ import numpy
 import open3d as o3d
 
 import robokudo
+import robokudo_msgs.msg
+
 import robokudo.annotators.core
 import robokudo.utils.error_handling
 from robokudo.cas import CASViews
+
 
 from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
 
@@ -45,10 +48,13 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                     'hsv_min': (215, 150, 95),
                     'hsv_max': (280, 255, 255)
                 }
-
+               
+                
                 self.outlier_removal = True
                 self.outlier_removal_nb_neighbors = 20
                 self.outlier_removal_std_ratio = 2.0
+                self.num_of_objects=2
+                self.min_points_threshold = 62
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -58,6 +64,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.descriptor.parameters.hsv_max = (config['h_max'], config['s_max'], config['v_max'])
         self.descriptor.parameters.erosion_iterations = config['erosion_iterations']
         self.descriptor.parameters.contour_min_size = config['contour_min_size']
+        self.descriptor.parameters.num_of_objects=config['num_of_objects']
+        self.descriptor.parameters.min_points_threshold=config['min_points_threshold']
         return config
 
     def __init__(self, name="ImageClusterExtractor", descriptor=Descriptor()):
@@ -84,6 +92,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.ddynrec.add_variable("contour_min_size", "Threshold for contour region",
                                   # Contours with a lower region are not considered
                                   self.descriptor.parameters.contour_min_size, 0, 20000)
+        self.ddynrec.add_variable("num_of_objects", "number of objects to detect ",self.descriptor.parameters.num_of_objects, 1, 6)
+        self.ddynrec.add_variable("min_points_threshold", "Threshold for point clouds ",self.descriptor.parameters.min_points_threshold, 0, 100)
         self.ddynrec.start(self.dyn_rec_callback)
 
         self.display_mode = self.ViewMode.masked_object
@@ -156,12 +166,12 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
 
         # Calculate the areas spanned by the Contours in order to find the largest ones
         contour_areas = numpy.asarray([cv2.contourArea(c) for c in contours])
+        filtered_contour_areas = [area for area in contour_areas if area > self.descriptor.parameters.contour_min_size]
+        sorted_areas = sorted(filtered_contour_areas, reverse=True)
+        largest_elements = sorted_areas[:self.descriptor.parameters.num_of_objects]
+        contours_3 = [contours[i] for i, area in enumerate(contour_areas) if area in largest_elements]
+        self.rk_logger.info(f"Largest clusters {largest_elements}")
 
-        contour_idx_with_largest_area = contour_areas.argmax()
-
-        if contour_areas[contour_idx_with_largest_area] < self.descriptor.parameters.contour_min_size:
-            self.rk_logger.info(f"Largest cluster is not over threshold {self.descriptor.parameters.contour_min_size}")
-            raise Exception(f"Largest cluster is not over threshold {self.descriptor.parameters.contour_min_size}")
             # self.send_empty_query_answer()
             # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
@@ -180,7 +190,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         # Draw a 'mask' based on the contours
         # This will completly mask out the area inside a contour instead of just drawing contour points
         biggest_contour_mask = np.zeros_like(self.depth, dtype=numpy.uint8)
-        cv2.drawContours(image=biggest_contour_mask, contours=contours, contourIdx=contour_idx_with_largest_area,
+        cv2.drawContours(image=biggest_contour_mask, contours=contours_3,contourIdx=-1,
                          color=255, thickness=cv2.FILLED)
 
         # Apply Erosion to remove background points which might be included due to imperfect calibration between
@@ -196,8 +206,10 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
         depth_masked = copy.deepcopy(self.depth)
+       
         depth_masked = numpy.where(biggest_contour_mask == 255, depth_masked, 0)  # mask all depth values
-
+        
+         
         o3d_color = o3d.geometry.Image(color_rgb)
         o3d_depth = o3d.geometry.Image(depth_masked)  # Please note that depth values should be in mm
         rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
@@ -207,73 +219,87 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
             rgbd_image,
             self.cam_intrinsics)
-
+       
         if self.descriptor.parameters.outlier_removal:
             cloud, indices_after_outlier = \
                 cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
                                                  std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
+  
 
         self.get_annotator_output_struct().set_geometries(cloud)
 
+        # List to store ObjectHypothesis instances
+        if self.display_mode == self.ViewMode.masked_object:
+           visualization_img = copy.deepcopy(result)
+           self.rk_logger.info("1")
+        elif self.display_mode == self.ViewMode.depth_mask:
+           visualization_img = copy.deepcopy(biggest_contour_mask_rgb)
+           self.rk_logger.info("2")
+        else:
+           visualization_img = copy.deepcopy(result)
+           self.rk_logger.info("3")
+           
+       
         object_hypotheses = []
+        for i, contour in enumerate(contours_3):
+           if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
+               # Create ObjectHypothesis instance
+               
+               object_hypothesis = robokudo.types.scene.ObjectHypothesis()
+               # Set ObjectHypothesis attributes
+               object_hypothesis.id = i
+               object_hypothesis.source = self.name
+               object_hypothesis.points = cloud
+               #object_hypothesis.point_indices = None  # TODO?
+           
+               # Calculate bounding rectangle for the current contour
+               x, y, w, h = cv2.boundingRect(contour)
+	       # Set ROI attributes for the ObjectHypothesis   
+               object_hypothesis.roi.roi.pos.x = x
+               object_hypothesis.roi.roi.pos.y = y
+               object_hypothesis.roi.roi.width = w
+               object_hypothesis.roi.roi.height = h
 
-        # Create object hypothesis
-        # Add each cluster to CAS
-        object_hypothesis = robokudo.types.scene.ObjectHypothesis()
-        object_hypothesis.id = 0
-        object_hypothesis.source = self.name
-        object_hypothesis.points = cloud
-        object_hypothesis.point_indices = None  # TODO?
+	 
 
-        x, y, w, h = cv2.boundingRect(contours[contour_idx_with_largest_area])
-        object_hypothesis.roi.roi.pos.x = x
-        object_hypothesis.roi.roi.pos.y = y
-        object_hypothesis.roi.roi.width = w
-        object_hypothesis.roi.roi.height = h
+		# TODO Generate proper Masks
 
-        # TODO Generate proper Masks
-
-        # TODO Allow multiple objects to be detected
-
-        object_hypotheses.append(object_hypothesis)
-        self.get_cas().annotations.append(object_hypothesis)
+		# TODO Allow multiple objects to be detected
+		
+           
+               object_hypotheses.append(object_hypothesis)
+               self.get_cas().annotations.append(object_hypothesis)
+          
 
         #
         # Create visualization Output
         #
-        if self.display_mode == self.ViewMode.masked_object:
-            visualization_img = copy.deepcopy(result)
-        elif self.display_mode == self.ViewMode.depth_mask:
-            visualization_img = copy.deepcopy(biggest_contour_mask_rgb)
-        else:
-            visualization_img = copy.deepcopy(result)
+           
 
         for oh in object_hypotheses:
-            assert (isinstance(oh, robokudo.types.scene.ObjectHypothesis))
-            oh_roi = oh.roi.roi
-            upper_left = (oh_roi.pos.x, oh_roi.pos.y)
-            upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
+          assert isinstance(oh, robokudo.types.scene.ObjectHypothesis)
+          oh_roi = oh.roi.roi
+          upper_left = (oh_roi.pos.x, oh_roi.pos.y)
+          upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
 
-            font = cv2.FONT_HERSHEY_COMPLEX
-            visualization_img = cv2.putText(visualization_img, f"ROI-{oh.id}({len(oh.points.points)})",
+          font = cv2.FONT_HERSHEY_COMPLEX
+          visualization_img = cv2.putText(visualization_img, f"ROI-{oh.id}({len(oh.points.points)})",
                                             upper_left_text, font, 0.5, (0, 0, 255), 1, 2)
-            visualization_img = cv2.rectangle(visualization_img,
+          visualization_img = cv2.rectangle(visualization_img,
                                               upper_left,
                                               (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height),
                                               (0, 0, 255), 2)
+                                              
 
         self.get_annotator_output_struct().set_image(visualization_img)
-
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
-
-    def send_empty_query_answer(self):
+     def send_empty_query_answer(self):
         blackboard = py_trees.Blackboard()
         from robokudo.identifier import BBIdentifier
         import robokudo_msgs.msg
         blackboard.set(BBIdentifier.QUERY_ANSWER, robokudo_msgs.msg.QueryResult())
-
     def key_callback(self, key):
         if key == ord('1'):
             self.display_mode = self.ViewMode.masked_object
