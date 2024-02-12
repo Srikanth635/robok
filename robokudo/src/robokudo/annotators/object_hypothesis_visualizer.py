@@ -44,7 +44,7 @@ class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
             robokudo.utils.annotator_helper. \
                 draw_bounding_boxes_from_object_hypotheses(visualization_img,
                                                            object_hypotheses,
-                                                           lambda oh: f"ROI-{oh.id}({len(oh.points.points)})")
+                                                           lambda oh: f"ROI-{oh.id}")
 
         self.get_annotator_output_struct().set_image(visualization_img)
 
