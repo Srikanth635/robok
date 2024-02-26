@@ -175,7 +175,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         filtered_contour_areas = [area for area in contour_areas if area > self.descriptor.parameters.contour_min_size]
         sorted_areas = sorted(filtered_contour_areas, reverse=True)
         largest_elements = sorted_areas[:self.descriptor.parameters.num_of_objects]
-        contours_3 = [contours[i] for i, area in enumerate(contour_areas) if area in largest_elements]
+        filtered_contours = [contours[i] for i, area in enumerate(contour_areas) if area in largest_elements]
         self.rk_logger.info(f"Largest clusters {largest_elements}")
 
         # self.send_empty_query_answer()
@@ -196,7 +196,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         # Draw a 'mask' based on the contours
         # This will completly mask out the area inside a contour instead of just drawing contour points
         biggest_contour_mask = np.zeros_like(self.depth, dtype=numpy.uint8)
-        cv2.drawContours(image=biggest_contour_mask, contours=contours_3, contourIdx=-1,
+        cv2.drawContours(image=biggest_contour_mask, contours=filtered_contours, contourIdx=-1,
                          color=255, thickness=cv2.FILLED)
 
         # Apply Erosion to remove background points which might be included due to imperfect calibration between
@@ -244,7 +244,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             self.rk_logger.info("3")
 
         object_hypotheses = []
-        for i, contour in enumerate(contours_3):
+        for i, contour in enumerate(filtered_contours):
             if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
                 # Create ObjectHypothesis instance
 
