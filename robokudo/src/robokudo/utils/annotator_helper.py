@@ -121,7 +121,9 @@ def draw_bounding_boxes_from_object_hypotheses(img: npt.NDArray, object_hypothes
     """
 
     for oh in object_hypotheses:
-        assert (isinstance(oh, robokudo.types.scene.ObjectHypothesis))
+        if not isinstance(oh, robokudo.types.scene.ObjectHypothesis):
+            continue
+
         oh_roi = oh.roi.roi
         upper_left = (oh_roi.pos.x, oh_roi.pos.y)
         upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)

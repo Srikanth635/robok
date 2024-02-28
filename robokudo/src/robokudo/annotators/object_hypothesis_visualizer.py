@@ -8,6 +8,8 @@ import robokudo
 import robokudo.annotators.core
 import robokudo.utils.error_handling
 import robokudo.types.annotation
+import robokudo.types.scene
+import robokudo.utils.annotator_helper
 from robokudo.cas import CASViews
 
 
@@ -34,17 +36,31 @@ class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
     def update(self):
         start_timer = default_timer()
 
-        self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
-        visualization_img = copy.deepcopy(self.color)
+        visualization_img = self.get_cas().get_copy(CASViews.COLOR_IMAGE)
 
         object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
         if len(object_hypotheses) == 0:
             self.draw_text_middle(visualization_img, "No Object Hypotheses")
         else:
+            def get_box_text(oh):
+                max_conf = -1
+                best_classification = None
+
+                for oh_anno in oh.annotations:
+                    if isinstance(oh_anno, robokudo.types.annotation.Classification):
+                        if oh_anno.confidence > max_conf:
+                            max_conf = oh_anno.confidence
+                            best_classification = oh_anno
+
+                if best_classification is None:
+                    return f"ROI-{oh.id}"
+                else:
+                    return f"{best_classification.classname}, {best_classification.confidence:.2f}"
+
             robokudo.utils.annotator_helper. \
                 draw_bounding_boxes_from_object_hypotheses(visualization_img,
                                                            object_hypotheses,
-                                                           lambda oh: f"ROI-{oh.id}")
+                                                           get_box_text)
 
         self.get_annotator_output_struct().set_image(visualization_img)
 
