@@ -16,13 +16,16 @@ from robokudo.cas import CASViews
 
 from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
 
+import robokudo.types.annotation
+from robokudo.utils.transform import get_rotation_matrix_from_euler_angles
+
 
 def on_trackbar(x):
     pass
 
 
 class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Find a cluster based on a preconfigured Bounding Box and Class name."""
+    """Find a cluster based on a preconfigured Bounding Box, Pose and Class name."""
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
@@ -31,7 +34,24 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.bounding_box_y = 1
                 self.bounding_box_width = 10
                 self.bounding_box_height = 10
+
                 self.class_name = "unknown"
+
+                # Shall we create a fixed Pose Annotation for the object?
+                # Please note that poses are defined relative to the camera frame
+                self.create_pose_annotation = False
+                self.pose_use_euler_angles = True
+
+                self.position_x = 0.0
+                self.position_y = 0.0
+                self.position_z = 0.0
+
+                # If self.pose_use_euler_angles is true, x,y,z will be used for the euler angles
+                # Otherwise, x,y,z,w is used as a quaternion
+                self.rotation_x = 0.0
+                self.rotation_y = 0.0
+                self.rotation_z = 0.0
+                self.rotation_w = 1.0
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -42,6 +62,17 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.descriptor.parameters.bounding_box_width = config['bounding_box_width']
         self.descriptor.parameters.bounding_box_height = config['bounding_box_height']
         self.descriptor.parameters.class_name = config['class_name']
+
+        self.descriptor.parameters.create_pose_annotation = config['create_pose_annotation']
+        self.descriptor.parameters.pose_use_euler_angles = config['pose_use_euler_angles']
+        self.descriptor.parameters.position_x = config['position_x']
+        self.descriptor.parameters.position_y = config['position_y']
+        self.descriptor.parameters.position_z = config['position_z']
+        self.descriptor.parameters.rotation_x = config['rotation_x']
+        self.descriptor.parameters.rotation_y = config['rotation_y']
+        self.descriptor.parameters.rotation_z = config['rotation_z']
+        self.descriptor.parameters.rotation_w = config['rotation_w']
+
         return config
 
     def __init__(self, name="StaticObjectDetector", descriptor=Descriptor()):
@@ -63,6 +94,21 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.ddynrec.add_variable("class_name", "Classname of detected object",
                                   self.descriptor.parameters.class_name, "unknown")
 
+        self.ddynrec.add_variable("create_pose_annotation", "Create Pose Annotation from Pose values",
+                                  self.descriptor.parameters.create_pose_annotation)
+        self.ddynrec.add_variable("pose_use_euler_angles",
+                                  "Interpret Rotation values as Euler Angles (or Quat if false) ",
+                                  self.descriptor.parameters.pose_use_euler_angles)
+
+        # In euler mode, we can rotate by max 2*math.pi =~ 6.5
+        self.ddynrec.add_variable("position_x", "Pose.Position.X", self.descriptor.parameters.position_x, -12, 12)
+        self.ddynrec.add_variable("position_y", "Pose.Position.Y", self.descriptor.parameters.position_y, -12, 12)
+        self.ddynrec.add_variable("position_z", "Pose.Position.Z", self.descriptor.parameters.position_z, -12, 12)
+        self.ddynrec.add_variable("rotation_x", "Pose.Rotation.X", self.descriptor.parameters.rotation_x, -6.5, 6.5)
+        self.ddynrec.add_variable("rotation_y", "Pose.Rotation.Y", self.descriptor.parameters.rotation_y, -6.5, 6.5)
+        self.ddynrec.add_variable("rotation_z", "Pose.Rotation.Z", self.descriptor.parameters.rotation_z, -6.5, 6.5)
+        self.ddynrec.add_variable("rotation_w", "Pose.Rotation.W", self.descriptor.parameters.rotation_w, -6.5, 6.5)
+
         self.ddynrec.start(self.dyn_rec_callback)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
@@ -83,7 +129,6 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 "No color to depth ratio set by your camera driver! Can't scale image for Point Cloud creation.")
             raise Exception(
                 "No color to depth ratio set by your camera driver! Can't scale image for Point Cloud creation.")
-
 
         # Cluster creation
         # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
@@ -134,6 +179,27 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         classification_annotation.confidence = 1.0
         object_hypothesis.annotations.append(classification_annotation)
 
+        if self.descriptor.parameters.create_pose_annotation:
+            pose_annotation = robokudo.types.annotation.PoseAnnotation()
+            pose_annotation.source = 'StaticObjectDetectorAnnotator'
+            pose_annotation.translation = [self.descriptor.parameters.position_x,
+                                           self.descriptor.parameters.position_y, self.descriptor.parameters.position_z]
+
+            if self.descriptor.parameters.pose_use_euler_angles:
+                rot_matrix = get_rotation_matrix_from_euler_angles(self.descriptor.parameters.rotation_x,
+                                                                   self.descriptor.parameters.rotation_y,
+                                                                   self.descriptor.parameters.rotation_z)
+                pose_annotation.rotation = list(
+                    robokudo.utils.transform.get_quaternion_from_rotation_matrix(rot_matrix))
+            else:
+                # Interpret values directly as a quaternion
+                pose_annotation.rotation = [self.descriptor.parameters.rotation_x,
+                                            self.descriptor.parameters.rotation_y,
+                                            self.descriptor.parameters.rotation_z,
+                                            self.descriptor.parameters.rotation_w]
+
+            object_hypothesis.annotations.append(pose_annotation)
+
         object_hypotheses.append(object_hypothesis)
         self.get_cas().annotations.append(object_hypothesis)
 
@@ -161,4 +227,3 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
-
