@@ -4,8 +4,8 @@ class AnnotatorPredefinedParameters:
     """
     # If the depth image and derived data from it, e.g. point cloud, should be used.
     # Set to 'False', if no depth image will be available.
-    WITH_DEPTH = True
+    global_with_depth = True
 
     # If the annotators should create a visual representation for their results.
     # Set to 'False' to save computation time.
-    WITH_VISUALIZATION = True
+    global_with_visualisation = True

@@ -44,7 +44,10 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
 
             # overwrite __getattr__ in current 'Parameters' class
             def get_attr_with_predefined_parameters(self, name):
-                return getattr(robokudo.annotator_parameters.AnnotatorPredefinedParameters, name)
+                if name.startswith("global_"):
+                    return getattr(robokudo.annotator_parameters.AnnotatorPredefinedParameters, name)
+                else:
+                    raise AttributeError("Unknown attribute with name <{}>.".format(name))
 
             param_class.__getattr__ = get_attr_with_predefined_parameters
 
