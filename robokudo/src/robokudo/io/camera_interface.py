@@ -132,7 +132,10 @@ class KinectCameraInterface(ROSCameraInterface):
         super().__init__(camera_config)
 
         # TODO Handle type hints like 'compressed', 'compressedDepth' and 'raw'
-        self.color_subscriber = message_filters.Subscriber(camera_config.topic_color, CompressedImage)
+        if self.compressed_color_configured():
+            self.color_subscriber = message_filters.Subscriber(camera_config.topic_color, CompressedImage)
+        else:
+            self.color_subscriber = message_filters.Subscriber(camera_config.topic_color, Image)
 
         if self.compressed_depth_configured():
             self.depth_subscriber = message_filters.Subscriber(camera_config.topic_depth, CompressedImage)
@@ -167,6 +170,9 @@ class KinectCameraInterface(ROSCameraInterface):
     def compressed_depth_configured(self):
         return hasattr(self.camera_config, "depth_hints") and self.camera_config.depth_hints == "compressedDepth"
 
+    def compressed_color_configured(self):
+        return hasattr(self.camera_config, "color_hints") and self.camera_config.color_hints == "compressed"
+
     def callback(self, color_data, depth_data=None, cam_info=None):
         '''
         TODO make this generic. handle the encoding and order properly.
@@ -175,9 +181,18 @@ class KinectCameraInterface(ROSCameraInterface):
         Startpoint can be found at the bottom of this method.
         '''
 
-        color_arr = np.fromstring(color_data.data, np.uint8)
         self.lock.acquire()
-        self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
+
+        if self.compressed_color_configured():
+            color_arr = np.fromstring(color_data.data, np.uint8)
+            self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
+        else:
+            bridge = CvBridge()
+            self.color = bridge.imgmsg_to_cv2(color_data)
+            # This line was introduced for the uncompressed orbbec handling
+            # TODO Check if other ros cams behave the same way (flipped colors)
+            self.color = cv2.cvtColor(self.color, cv2.COLOR_RGB2BGR)
+
         self.timestamp = color_data.header.stamp
 
         if self.compressed_depth_configured():
