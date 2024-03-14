@@ -171,11 +171,14 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         result = cv2.bitwise_and(result, result, mask=hsv_mask)
 
         # Calculate the areas spanned by the Contours in order to find the largest ones
+        # Filter the contours based on hierarchy
+        contours = [contour for i, contour in enumerate(contours) if hierarchy[0][i][3] == -1]
         contour_areas = numpy.asarray([cv2.contourArea(c) for c in contours])
         filtered_contour_areas = [area for area in contour_areas if area > self.descriptor.parameters.contour_min_size]
         sorted_areas = sorted(filtered_contour_areas, reverse=True)
         largest_elements = sorted_areas[:self.descriptor.parameters.num_of_objects]
         filtered_contours = [contours[i] for i, area in enumerate(contour_areas) if area in largest_elements]
+
         self.rk_logger.info(f"Largest clusters {largest_elements}")
 
         # self.send_empty_query_answer()
@@ -195,56 +198,50 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
 
         # Draw a 'mask' based on the contours
         # This will completly mask out the area inside a contour instead of just drawing contour points
-        biggest_contour_mask = np.zeros_like(self.depth, dtype=numpy.uint8)
-        cv2.drawContours(image=biggest_contour_mask, contours=filtered_contours, contourIdx=-1,
+        # List to store ObjectHypothesis instances
+        object_hypotheses = []
+        for i, contour in enumerate(filtered_contours):
+            biggest_contour_mask = np.zeros_like(self.depth, dtype=numpy.uint8)
+            cv2.drawContours(image=biggest_contour_mask, contours=filtered_contours, contourIdx=-1,
                          color=255, thickness=cv2.FILLED)
 
         # Apply Erosion to remove background points which might be included due to imperfect calibration between
         # RGB and Depth images
-        kernel = np.ones((5, 5), np.uint8)
-        biggest_contour_mask = cv2.erode(biggest_contour_mask, kernel,
+            kernel = np.ones((5, 5), np.uint8)
+            biggest_contour_mask = cv2.erode(biggest_contour_mask, kernel,
                                          iterations=self.descriptor.parameters.erosion_iterations)
-        biggest_contour_mask_rgb = cv2.cvtColor(biggest_contour_mask, cv2.COLOR_GRAY2BGR)
+            biggest_contour_mask_rgb = cv2.cvtColor(biggest_contour_mask, cv2.COLOR_GRAY2BGR)
 
         # Cluster creation
         # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
         # https://github.com/isl-org/Open3D/issues/1662
         # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
-        color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
-        depth_masked = copy.deepcopy(self.depth)
+            color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
+            depth_masked = copy.deepcopy(self.depth)
 
-        depth_masked = numpy.where(biggest_contour_mask == 255, depth_masked, 0)  # mask all depth values
+            depth_masked = numpy.where(biggest_contour_mask == 255, depth_masked, 0)  # mask all depth values
 
-        o3d_color = o3d.geometry.Image(color_rgb)
-        o3d_depth = o3d.geometry.Image(depth_masked)  # Please note that depth values should be in mm
-        rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
+            o3d_color = o3d.geometry.Image(color_rgb)
+            o3d_depth = o3d.geometry.Image(depth_masked)  # Please note that depth values should be in mm
+            rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
                                                                         convert_rgb_to_intensity=False,
                                                                         depth_trunc=9.0)
 
-        cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
-            rgbd_image,
-            self.cam_intrinsics)
+            cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
+                rgbd_image,
+                self.cam_intrinsics)
 
-        if self.descriptor.parameters.outlier_removal:
-            cloud, indices_after_outlier = \
-                cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
+            if self.descriptor.parameters.outlier_removal:
+                cloud, indices_after_outlier = \
+                    cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
                                                  std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
 
-        self.get_annotator_output_struct().set_geometries(cloud)
+            self.get_annotator_output_struct().set_geometries(cloud)
 
-        # List to store ObjectHypothesis instances
-        if self.display_mode == self.ViewMode.masked_object:
-            visualization_img = copy.deepcopy(result)
-            self.rk_logger.info("1")
-        elif self.display_mode == self.ViewMode.depth_mask:
-            visualization_img = copy.deepcopy(biggest_contour_mask_rgb)
-            self.rk_logger.info("2")
-        else:
-            visualization_img = copy.deepcopy(result)
-            self.rk_logger.info("3")
+        
+           
 
-        object_hypotheses = []
-        for i, contour in enumerate(filtered_contours):
+        
             if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
                 # Create ObjectHypothesis instance
 
@@ -273,6 +270,15 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         #
         # Create visualization Output
         #
+        if self.display_mode == self.ViewMode.masked_object:
+            visualization_img = copy.deepcopy(result)
+            self.rk_logger.info("1")
+        elif self.display_mode == self.ViewMode.depth_mask:
+            visualization_img = copy.deepcopy(biggest_contour_mask_rgb)
+            self.rk_logger.info("2")
+        else:
+            visualization_img = copy.deepcopy(result)
+            self.rk_logger.info("3")
 
         for oh in object_hypotheses:
             assert isinstance(oh, robokudo.types.scene.ObjectHypothesis)
