@@ -16,6 +16,7 @@ from robokudo.utils.module_loader import ModuleLoader
 import robokudo.pipeline
 import robokudo.cas
 import robokudo.annotators.outputs
+import robokudo.annotator_parameters
 import robokudo.utils.tree
 import robokudo.defs
 
