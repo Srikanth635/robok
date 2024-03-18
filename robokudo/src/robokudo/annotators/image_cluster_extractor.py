@@ -202,7 +202,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         object_hypotheses = []
         for i, contour in enumerate(filtered_contours):
             biggest_contour_mask = np.zeros_like(self.depth, dtype=numpy.uint8)
-            cv2.drawContours(image=biggest_contour_mask, contours=filtered_contours, contourIdx=-1,
+            cv2.drawContours(image=biggest_contour_mask, contours=[contour], contourIdx=-1,
                          color=255, thickness=cv2.FILLED)
 
         # Apply Erosion to remove background points which might be included due to imperfect calibration between
