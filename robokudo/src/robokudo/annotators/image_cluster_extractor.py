@@ -179,8 +179,6 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         largest_elements = sorted_areas[:self.descriptor.parameters.num_of_objects]
         filtered_contours = [contours[i] for i, area in enumerate(contour_areas) if area in largest_elements]
 
-        self.rk_logger.info(f"Largest clusters {largest_elements}")
-
         # self.send_empty_query_answer()
         # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
@@ -200,6 +198,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         # This will completly mask out the area inside a contour instead of just drawing contour points
         # List to store ObjectHypothesis instances
         object_hypotheses = []
+        visualized_geometries = []
         for i, contour in enumerate(filtered_contours):
             biggest_contour_mask = np.zeros_like(self.depth, dtype=numpy.uint8)
             cv2.drawContours(image=biggest_contour_mask, contours=[contour], contourIdx=-1,
@@ -235,8 +234,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                 cloud, indices_after_outlier = \
                     cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
                                                  std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
-
-            self.get_annotator_output_struct().set_geometries(cloud)
+            visualized_geometries.append(cloud)
 
         
            
@@ -272,13 +270,10 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         #
         if self.display_mode == self.ViewMode.masked_object:
             visualization_img = copy.deepcopy(result)
-            self.rk_logger.info("1")
         elif self.display_mode == self.ViewMode.depth_mask:
             visualization_img = copy.deepcopy(biggest_contour_mask_rgb)
-            self.rk_logger.info("2")
         else:
             visualization_img = copy.deepcopy(result)
-            self.rk_logger.info("3")
 
         for oh in object_hypotheses:
             assert isinstance(oh, robokudo.types.scene.ObjectHypothesis)
@@ -295,6 +290,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                                               (0, 0, 255), 2)
 
         self.get_annotator_output_struct().set_image(visualization_img)
+        self.get_annotator_output_struct().set_geometries(visualized_geometries)
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
