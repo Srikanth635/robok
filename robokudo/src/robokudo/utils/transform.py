@@ -202,6 +202,7 @@ def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArra
 
     return transform
 
+
 def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -> npt.NDArray:
     """
     Constructs a rotation matrix based on the given pose orientation and axis order.
