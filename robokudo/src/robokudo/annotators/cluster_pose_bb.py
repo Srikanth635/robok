@@ -4,6 +4,8 @@ from timeit import default_timer
 
 import cv2
 import numpy.linalg
+import numpy.typing as npt
+import open3d as o3d
 import py_trees
 
 import robokudo.annotators
@@ -11,10 +13,9 @@ import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.types.annotation
 import robokudo.types.scene
-import robokudo.utils.transform
 import robokudo.utils.annotator_helper
+import robokudo.utils.transform
 from robokudo.cas import CASViews
-import open3d as o3d
 
 
 class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -31,6 +32,7 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
                 # By setting the following parameter to true, this behaviour will be overwritten.
                 # In that case, x will always point in the direction of the largest side (extent) of the bounding box
                 self.align_x_axis_by_max_bbox_extent = False
+                self.bounding_box_visualization_color = [0, 0, 0]
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -38,8 +40,8 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
-
-    def adjust_bb_orientation_by_bb_size(self, pose_orientation, bounding_box_extents):
+    def adjust_bb_orientation_by_bb_size(self, pose_orientation: npt.NDArray,
+                                         bounding_box_extents: list) -> (npt.NDArray, list):
         """
         Aligns the 6D pose so that the X-axis points in the direction of the biggest side of the bounding box.
         This will also change the extents of the bounding box, because the axes will be flipped and the
@@ -53,32 +55,29 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
         - new_pose_orientation: numpy array, the aligned orientation of the bounding box.
         - new_bounding_box_extents: numpy array, the re-arranged bounding box extent list.
         """
+
         # We want to rearrange the axes of the BB by its extents.
         # Let's create a list that contains indices of the bounding box extents, but in sorted order (descending)
-        bounding_box_extents_sorted_with_idx =\
+        bounding_box_extents_sorted_with_idx = \
             [index for index, number in sorted(enumerate(bounding_box_extents), key=lambda x: x[1], reverse=True)]
 
         # Adjust BB extents such that they correspond to the new order
         new_bounding_box_extents = [bounding_box_extents[idx] for idx in bounding_box_extents_sorted_with_idx]
-        return (robokudo.utils.transform.construct_rotation_matrix(pose_orientation, bounding_box_extents_sorted_with_idx) ,
-                new_bounding_box_extents)
-
+        return (
+            robokudo.utils.transform.construct_rotation_matrix(pose_orientation, bounding_box_extents_sorted_with_idx),
+            new_bounding_box_extents)
 
     def update(self):
         start_timer = default_timer()
 
         cloud = self.get_cas().get(CASViews.CLOUD)
-        annotations = self.get_cas().annotations
         geometries_to_visualize = []
 
-        # Iterate over everything that is a Object hypothesis and calculate the centroid
-        for annotation in annotations:
-            if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
+        # Iterate over everything that is an Object hypothesis and calculate the centroid
+        object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
+        for object_hypothesis in object_hypotheses:
+            if object_hypothesis.points is None or len(object_hypothesis.points.points) <= 10:
                 continue
-            if annotation.points is None or len(annotation.points.points) <= 10:
-                continue
-
-            object_hypothesis = annotation
 
             # Since we need to do some transformations on the data, we'll deepcopy them first to
             # avoid altering the points in the CAS
@@ -119,7 +118,6 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
                                         [sinA, cosA, 0],
                                         [0, 0, 1]]
 
-
             # We've now got the cluster translation and rotation in world coordinates.
             # Transform back to sensor coordinates
             cluster_transform_in_world = robokudo.utils.transform.get_transform_matrix(rotation_matrix_in_world,
@@ -139,11 +137,11 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             bounding_box_extents = [bb_size[0], bb_size[1], max_z - min_z]
 
             # We've finished calculating the transformation and size of the bounding box.
-            # If the pose shall be aligned w.r.t the bbox extension, call the corresponding method
+            # If the pose shall be aligned w.r.t the bbox extents, call the corresponding method
             if self.descriptor.parameters.align_x_axis_by_max_bbox_extent:
                 aligned_orientation, aligned_extents = self.adjust_bb_orientation_by_bb_size(
                     pose_orientation=cluster_rotation_in_cam,
-                    bounding_box_extents=numpy.array(bounding_box_extents),
+                    bounding_box_extents=bounding_box_extents,
                 )
 
                 aligned_transform_in_cam = robokudo.utils.transform.get_transform_matrix(
@@ -173,7 +171,7 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             cluster_obb = o3d.geometry.OrientedBoundingBox(center=cluster_translation_in_cam,
                                                            R=cluster_rotation_in_cam,
                                                            extent=numpy.array(bounding_box_extents))
-            cluster_obb.color = [0, 0, 0]
+            cluster_obb.color = self.descriptor.parameters.bounding_box_visualization_color
 
             rk_bb = robokudo.types.annotation.BoundingBox3DAnnotation()
             rk_bb.x_length = bounding_box_extents[0]
