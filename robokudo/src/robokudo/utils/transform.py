@@ -201,3 +201,27 @@ def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArra
                                      plane_translation)
 
     return transform
+
+def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -> npt.NDArray:
+    """
+    Constructs a rotation matrix based on the given pose orientation and axis order.
+    This method can be used if you want to exchange axes with each other, for example when the z axis shall
+    be switched with the x-axis.
+
+    :param pose_orientation: A matrix representing the pose orientation as a 3x3 rotation matrix
+    :param axis_order: A list of integers [a, b, c] where each element specifies the order of the axis
+                       (0 for the first axis, 1 for the second, and so on).
+    :return: A new rotation matrix based on the specified axis order.
+    """
+    # Initialize a matrix filled with zeros
+    new_rotation = np.zeros((3, 3))
+
+    # Assign the specified axes to the new rotation matrix
+    for i, axis_index in enumerate(axis_order):
+        if i < 2:  # For the first two axes, we directly use the pose orientation
+            new_rotation[:, i] = pose_orientation[:, axis_index]
+        else:  # For the third axis, we compute the cross product
+            cross_product_axis = np.cross(pose_orientation[:, axis_order[0]], pose_orientation[:, axis_order[1]])
+            new_rotation[:, i] = cross_product_axis
+
+    return new_rotation
