@@ -3,8 +3,10 @@ import math
 from timeit import default_timer
 
 import cv2
+import numpy as np
 import numpy.linalg
 import py_trees
+from scipy.spatial.transform import Rotation as R
 
 import robokudo.annotators
 import robokudo.annotators.core
@@ -17,16 +19,62 @@ import open3d as o3d
 
 class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
     """Calculate the 3D Position for every Object Hypothesis (cluster) that has 3d points.
-    The pose will be calculated by building an z-axis aligned Oriented Bounding Box for every cluster.
+    The pose will be calculated by building a z-axis aligned Oriented Bounding Box for every cluster.
     BB rotation is determined by projecting the cluster 3d points to the world transform and then calculate
     a minimum area BB in 2d."""
 
-    def __init__(self, name="ClusterPoseBBAnnotator"):
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                # The default behaviour of this Annotator orients the z-axis such that it always points up
+                # w.r.t the world frame.
+                # By setting the following parameter to true, this behaviour will be overwritten.
+                # In that case, x will always point in the direction of the largest side (extent) of the bounding box
+                self.align_x_axis_by_max_bbox_extent = True
+
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+
+    def __init__(self, name="ClusterPoseBBAnnotator", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
-        super().__init__(name)
+        super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
+
+
+    def adjust_bb_orientation_by_bb_size(self, pose_orientation, bounding_box_extents):
+        """
+        Aligns the 6D pose so that the X-axis points in the direction of the biggest side of the bounding box.
+        This will also change the extents of the bounding box, because the axes will be flipped and the
+        extents have to be adjusted accordingly.
+
+        Parameters:
+        - pose_orientation: numpy array, orientation of the pose as a rotation matrix (3x3).
+        - bounding_box_extents: numpy array, extents of the bounding box (x,y,z).
+
+        Returns:
+        - new_pose_orientation: numpy array, the aligned orientation of the bounding box.
+        - new_bounding_box_extents: numpy array, the re-arranged bounding box extent list.
+        """
+        # We want to rearrange the axes of the BB by its extents.
+        # Let's create a list that contains indices of the bounding box extents, but in sorted order (descending)
+        bounding_box_extents_sorted_with_idx =\
+            [index for index, number in sorted(enumerate(bounding_box_extents), key=lambda x: x[1], reverse=True)]
+
+        # Adjust BB extents such that they correspond to the new order
+        new_bounding_box_extents = [bounding_box_extents[idx] for idx in bounding_box_extents_sorted_with_idx]
+        return (robokudo.utils.transform.construct_rotation_matrix(pose_orientation, bounding_box_extents_sorted_with_idx) ,
+                new_bounding_box_extents)
+
+    #def change_axis_of_orientation(self, pose_orientation, bounding_box_extents):
+    #    longest_axis = pose_orientation[:, 2]
+    #    second_longest_axis = pose_orientation[:, 1]
+    #    new_rotation = np.column_stack(
+    #        [longest_axis, second_longest_axis,
+    #         np.cross(longest_axis, second_longest_axis)])
+    #    return new_rotation
+
+
 
     def update(self):
         start_timer = default_timer()
@@ -84,6 +132,7 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
                                         [sinA, cosA, 0],
                                         [0, 0, 1]]
 
+
             # We've now got the cluster translation and rotation in world coordinates.
             # Transform back to sensor coordinates
             cluster_transform_in_world = robokudo.utils.transform.get_transform_matrix(rotation_matrix_in_world,
@@ -98,16 +147,36 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             cam_to_world_transform_inv = numpy.linalg.inv(cam_to_world_transform)
 
             cluster_transform_in_cam = numpy.matmul(cam_to_world_transform_inv, cluster_transform_in_world)
+            cluster_translation_in_cam = cluster_transform_in_cam[:3, 3]
+            cluster_rotation_in_cam = cluster_transform_in_cam[:3, :3]
+            bounding_box_extents = [bb_size[0], bb_size[1], max_z - min_z]
+
+            # We've finished calculate the transformation and size of the bounding box.
+            # If the pose shall be aligned w.r.t the bbox extension, call the corresponding method
+            if self.descriptor.parameters.align_x_axis_by_max_bbox_extent:
+                aligned_orientation, aligned_extents = self.adjust_bb_orientation_by_bb_size(
+                    pose_orientation=cluster_rotation_in_cam,
+                    bounding_box_extents=numpy.array(bounding_box_extents),
+                )
+
+                aligned_transform_in_cam = robokudo.utils.transform.get_transform_matrix(
+                    rotation=aligned_orientation,
+                    translation=cluster_translation_in_cam,
+                )
+
+                cluster_transform_in_cam = aligned_transform_in_cam
+                cluster_translation_in_cam = cluster_transform_in_cam[:3, 3]
+                cluster_rotation_in_cam = cluster_transform_in_cam[:3, :3]
+                bounding_box_extents = aligned_extents
 
             # Draw a frame in the visualization
             cluster_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
             cluster_frame.transform(cluster_transform_in_cam)
+            # cluster_frame.transform(aligned_transform_in_cam)
             geometries_to_visualize.append(cluster_frame)
 
             # Annotate the pose information
             pose_annotation = robokudo.types.annotation.PoseAnnotation()
-            cluster_translation_in_cam = cluster_transform_in_cam[:3, 3]
-            cluster_rotation_in_cam = cluster_transform_in_cam[:3, :3]
             pose_annotation.translation = list(cluster_translation_in_cam)
             pose_annotation.rotation = list(
                 robokudo.utils.transform.get_quaternion_from_rotation_matrix(cluster_rotation_in_cam))
@@ -117,12 +186,17 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             # Generate a BB from the cluster info
             cluster_obb = o3d.geometry.OrientedBoundingBox(center=cluster_translation_in_cam,
                                                            R=cluster_rotation_in_cam,
-                                                           extent=numpy.array([bb_size[0], bb_size[1], max_z - min_z]))
+                                                           extent=numpy.array(bounding_box_extents))
+                                                           # extent=numpy.array([bb_size[0], bb_size[1], max_z - min_z]))
+            #
+            # cluster_obb = o3d.geometry.OrientedBoundingBox(center=cluster_translation_in_cam,
+            #                                                R=aligned_orientation,
+            #                                                extent=aligned_extents)
 
             rk_bb = robokudo.types.annotation.BoundingBox3DAnnotation()
-            rk_bb.x_length = bb_size[0]
-            rk_bb.y_length = bb_size[1]
-            rk_bb.z_length = max_z - min_z
+            rk_bb.x_length = bounding_box_extents[0]
+            rk_bb.y_length = bounding_box_extents[1]
+            rk_bb.z_length = bounding_box_extents[2]
             rk_bb.pose.translation = cluster_translation_in_cam
             rk_bb.pose.rotation = pose_annotation.rotation
             rk_bb.source = type(self).__name__
