@@ -4,7 +4,7 @@ from timeit import default_timer
 import cv2
 import numpy as np
 import py_trees
-import rospy
+import rclpy
 import numpy
 
 import open3d as o3d
@@ -16,12 +16,12 @@ import robokudo.annotators.core
 import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 
-from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
-
+from rcl_interfaces.msg import ParameterDescriptor
+#from rclpy.node import Node
+from rclpy.parameter import Parameter
 
 def on_trackbar(x):
     pass
-
 
 class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
     """Find a cluster based on Color image segmentation."""
@@ -63,7 +63,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def dyn_rec_callback(self, config, level):
-        rospy.loginfo("Received reconf call: " + str(config))
+        self.get_logger().info("Received reconf call: " + str(config))
         self.descriptor.parameters.hsv_min = (config['h_min'], config['s_min'], config['v_min'])
         self.descriptor.parameters.hsv_max = (config['h_max'], config['s_max'], config['v_max'])
         self.descriptor.parameters.erosion_iterations = config['erosion_iterations']
@@ -80,27 +80,25 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
 
-        self.ddynrec = DDynamicReconfigure("ImageClusterExtractor")
-
         # Add variables (name, description, default value, min, max, edit_method)
-        self.ddynrec.add_variable("h_min", "Hue Min", self.descriptor.parameters.hsv_min[0], 0, 359)
-        self.ddynrec.add_variable("h_max", "Hue Max", self.descriptor.parameters.hsv_max[0], 0, 359)
+        self.declare_parameter("h_min", self.descriptor.parameters.hsv_min[0], ParameterDescriptor(min_value=str(0), max_value=str(359)))
+        self.declare_parameter("h_max", self.descriptor.parameters.hsv_max[0], ParameterDescriptor(min_value=(0), max_value=(359))))
+        self.declare_parameter("s_min", self.descriptor.parameters.hsv_min[1], ParameterDescriptor(min_value=str(0), max_value=str(255)))
+        self.declare_parameter("s_max", self.descriptor.parameters.hsv_max[1], ParameterDescriptor(min_value=str(0), max_value=str(255)))
+              
+        self.declare_parameter("v_min", self.descriptor.parameters.hsv_min[2], ParameterDescriptor(min_value=str(0), max_value=str(255)))
+        self.declare_parameter("v_max", self.descriptor.parameters.hsv_max[2], ParameterDescriptor(min_value=str(0), max_value=str(255)))
+        
 
-        self.ddynrec.add_variable("s_min", "Sat Min", self.descriptor.parameters.hsv_min[1], 0, 255)
-        self.ddynrec.add_variable("s_max", "Sat Max", self.descriptor.parameters.hsv_max[1], 0, 255)
+        self.declare_parameter("erosion_iterations", self.descriptor.parameters.erosion_iterations, ParameterDescriptor(min_value=str(0), max_value=str(20)))
 
-        self.ddynrec.add_variable("v_min", "Val Min", self.descriptor.parameters.hsv_min[2], 0, 255)
-        self.ddynrec.add_variable("v_max", "Val Max", self.descriptor.parameters.hsv_max[2], 0, 255)
-        self.ddynrec.add_variable("erosion_iterations", "Erosion iterations",
-                                  self.descriptor.parameters.erosion_iterations, 0, 20)
-        self.ddynrec.add_variable("contour_min_size", "Threshold for contour region",
-                                  # Contours with a lower region are not considered
-                                  self.descriptor.parameters.contour_min_size, 0, 20000)
-        self.ddynrec.add_variable("num_of_objects", "number of objects to detect ",
-                                  self.descriptor.parameters.num_of_objects, 1, 6)
-        self.ddynrec.add_variable("min_points_threshold", "Threshold for point clouds ",
-                                  self.descriptor.parameters.min_points_threshold, 0, 100)
-        self.ddynrec.start(self.dyn_rec_callback)
+        self.declare_parameter("contour_min_size", self.descriptor.parameters.contour_min_size, ParameterDescriptor(min_value=str(0), max_value=str(20000)))
+
+        self.declare_parameter("num_of_objects", self.descriptor.parameters.num_of_objects, ParameterDescriptor(min_value=str(1), max_value=str(6)))
+
+        self.declare_parameter("min_points_threshold", self.descriptor.parameters.min_points_threshold, ParameterDescriptor(min_value=str(0), max_value=str(100)))
+
+        
 
         self.display_mode = self.ViewMode.masked_object
 
@@ -163,10 +161,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             # Fail if no contours have been found
             # TODO Handle failures in a pipeline properly in the Sequence/Pipeline!
             raise Exception(f"Couldn't find contour")
-            # self.send_empty_query_answer()
-            # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
-        # Visualization purposes
         result = copy.deepcopy(resized_color)
         result = cv2.bitwise_and(result, result, mask=hsv_mask)
 
@@ -178,43 +173,19 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         sorted_areas = sorted(filtered_contour_areas, reverse=True)
         largest_elements = sorted_areas[:self.descriptor.parameters.num_of_objects]
         filtered_contours = [contours[i] for i, area in enumerate(contour_areas) if area in largest_elements]
-
-        # self.send_empty_query_answer()
-        # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
-
-        # contour_with_size = [(c, cv2.contourArea(c)) for c in contours]
-        # contour_with_size_sorted = sorted(contour_with_size, key=lambda tup: tup[1], reverse=True)
-
-        # largest_contour = contours[contour_idx_with_largest_area]
-
-        # amount_of_contours = 50
-        # contours_to_display = numpy.asarray([x for (x, y) in contour_with_size_sorted])
-        # contours_to_display = contours_to_display[0:amount_of_contours]
-        # Draw only the boundaries around the detected shape
-        # cv2.drawContours(image=result, contours=contours, contourIdx=-1, color=(0, 255, 0), thickness=2,
-        #                  lineType=cv2.LINE_AA)
-
-        # Draw a 'mask' based on the contours
-        # This will completly mask out the area inside a contour instead of just drawing contour points
-        # List to store ObjectHypothesis instances
         object_hypotheses = []
         visualized_geometries = []
         for i, contour in enumerate(filtered_contours):
             biggest_contour_mask = np.zeros_like(self.depth, dtype=numpy.uint8)
             cv2.drawContours(image=biggest_contour_mask, contours=[contour], contourIdx=-1,
-                         color=255, thickness=cv2.FILLED)
+                             color=255, thickness=cv2.FILLED)
 
-        # Apply Erosion to remove background points which might be included due to imperfect calibration between
-        # RGB and Depth images
+            # Apply Erosion to remove background points which might be included due to imperfect calibration between
+            # RGB and Depth images
             kernel = np.ones((5, 5), np.uint8)
             biggest_contour_mask = cv2.erode(biggest_contour_mask, kernel,
-                                         iterations=self.descriptor.parameters.erosion_iterations)
+                                             iterations=self.descriptor.parameters.erosion_iterations)
             biggest_contour_mask_rgb = cv2.cvtColor(biggest_contour_mask, cv2.COLOR_GRAY2BGR)
-
-        # Cluster creation
-        # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
-        # https://github.com/isl-org/Open3D/issues/1662
-        # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
             color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
             depth_masked = copy.deepcopy(self.depth)
 
@@ -223,47 +194,43 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             o3d_color = o3d.geometry.Image(color_rgb)
             o3d_depth = o3d.geometry.Image(depth_masked)  # Please note that depth values should be in mm
             rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
-                                                                        convert_rgb_to_intensity=False,
-                                                                        depth_trunc=9.0)
+                                                                            convert_rgb_to_intensity=False,
+                                                                            depth_trunc=9.0)
 
             cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
                 rgbd_image,
                 self.cam_intrinsics)
 
             if self.descriptor.parameters.outlier_removal:
-                cloud, indices_after_outlier = \
+                                cloud, indices_after_outlier = \
                     cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
-                                                 std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
-            visualized_geometries.append(cloud)
+                                                     std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
+                visualized_geometries.append(cloud)
 
-        
-           
+                if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
+                    # Create ObjectHypothesis instance
 
-        
-            if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
-                # Create ObjectHypothesis instance
+                    object_hypothesis = robokudo.types.scene.ObjectHypothesis()
+                    # Set ObjectHypothesis attributes
+                    object_hypothesis.id = i
+                    object_hypothesis.source = self.name
+                    object_hypothesis.points = cloud
+                    # object_hypothesis.point_indices = None  # TODO?
 
-                object_hypothesis = robokudo.types.scene.ObjectHypothesis()
-                # Set ObjectHypothesis attributes
-                object_hypothesis.id = i
-                object_hypothesis.source = self.name
-                object_hypothesis.points = cloud
-                # object_hypothesis.point_indices = None  # TODO?
+                    # Calculate bounding rectangle for the current contour
+                    x, y, w, h = cv2.boundingRect(contour)
+                    # Set ROI attributes for the ObjectHypothesis
+                    object_hypothesis.roi.roi.pos.x = x
+                    object_hypothesis.roi.roi.pos.y = y
+                    object_hypothesis.roi.roi.width = w
+                    object_hypothesis.roi.roi.height = h
 
-                # Calculate bounding rectangle for the current contour
-                x, y, w, h = cv2.boundingRect(contour)
-                # Set ROI attributes for the ObjectHypothesis
-                object_hypothesis.roi.roi.pos.x = x
-                object_hypothesis.roi.roi.pos.y = y
-                object_hypothesis.roi.roi.width = w
-                object_hypothesis.roi.roi.height = h
+                    # TODO Generate proper Masks
 
-                # TODO Generate proper Masks
+                    # TODO Allow multiple objects to be detected
 
-                # TODO Allow multiple objects to be detected
-
-                object_hypotheses.append(object_hypothesis)
-                self.get_cas().annotations.append(object_hypothesis)
+                    object_hypotheses.append(object_hypothesis)
+                    self.get_cas().annotations.append(object_hypothesis)
 
         #
         # Create visualization Output
