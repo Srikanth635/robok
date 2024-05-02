@@ -2,9 +2,13 @@ from typing import Optional
 
 import py_trees
 import py_trees_ros.trees
+from py_trees.behaviour import Behaviour
+from py_trees.composites import Composite
 
 
-def behavior_iterate_except_type(tree: py_trees.Behaviour, child_type, direct_descendants=False, include_tree=False):
+
+
+def behavior_iterate_except_type(tree: Behaviour, child_type, direct_descendants=False, include_tree=False):
     """Generator similar to Behavior.iterate(). But this one doesn't traverse
     nodes of a specific type. It also traverses in a post-order manner like Behavior.iterate().
     @param include_tree will control if you want to include 'tree' itself in the enumeration,
@@ -23,7 +27,7 @@ def behavior_iterate_except_type(tree: py_trees.Behaviour, child_type, direct_de
         yield tree
 
 
-def find_parent_of_type(behaviour: py_trees.Behaviour, parent_type) -> Optional[py_trees.Behaviour]:
+def find_parent_of_type(behaviour: Behaviour, parent_type) -> Optional[Behaviour]:
     """Traverse the given behaviour up until we either hit the top of the tree or find a node of type parent_type.
     :return: return the first parent with type == parent_type. None otherwise"""
     current_parent = behaviour.parent
@@ -35,8 +39,8 @@ def find_parent_of_type(behaviour: py_trees.Behaviour, parent_type) -> Optional[
     return None
 
 
-def find_children_with_name(composite: py_trees.Composite, name: str, direct_descendants=False) -> \
-        Optional[py_trees.Behaviour]:
+def find_children_with_name(composite: Composite, name: str, direct_descendants=False) -> \
+        Optional[Behaviour]:
     """Iterate() the given composite over its children and return the first child
     with child.name == name.
     :return: Found child or None"""
@@ -47,7 +51,7 @@ def find_children_with_name(composite: py_trees.Composite, name: str, direct_des
     return None
 
 
-def get_scoped_list_of_names(behaviour: py_trees.Behaviour, scoping_behaviour_type) -> list:
+def get_scoped_list_of_names(behaviour: Behaviour, scoping_behaviour_type) -> list:
     """This method can generate behaviour names which represent the structure of the tree.
     For that, we can prefix (or scope) the name of the input behaviour with a scoping behaviour parent.
     Imagine a tree like this:
@@ -73,7 +77,7 @@ def get_scoped_list_of_names(behaviour: py_trees.Behaviour, scoping_behaviour_ty
     return list_of_names
 
 
-def get_scoped_name(behaviour: py_trees.Behaviour, scoping_behaviour_type, delimiter="/") -> str:
+def get_scoped_name(behaviour: Behaviour, scoping_behaviour_type, delimiter="/") -> str:
     return delimiter.join(get_scoped_list_of_names(behaviour, scoping_behaviour_type))
 
 
@@ -87,7 +91,7 @@ def setup_with_descendants_rk(tree: py_trees_ros.trees.BehaviourTree, setup_time
     return setup_with_descendants_on_behavior(tree.root)
 
 
-def setup_with_descendants_on_behavior(tree: py_trees.Behaviour, setup_timeout=0):
+def setup_with_descendants_on_behavior(tree: Behaviour, setup_timeout=0):
     """
     Call setup(0) on all children of tree
     :param tree: A Behaviour, which might also be a composition
@@ -99,7 +103,7 @@ def setup_with_descendants_on_behavior(tree: py_trees.Behaviour, setup_timeout=0
     tree.setup(setup_timeout)
 
 
-def fix_parent_relationship_of_childs(behavior: py_trees.behaviour.Behaviour):
+def fix_parent_relationship_of_childs(behavior: Behaviour):
     """
     Iterate top-down over this tree and reset the parent relationship for all childs.
     This may be required if you dynamically assign the same instance of a Behavior Tree node
@@ -112,7 +116,7 @@ def fix_parent_relationship_of_childs(behavior: py_trees.behaviour.Behaviour):
         fix_parent_relationship_of_childs(child)
 
 
-def find_root(behavior: py_trees.Behaviour) -> Optional[py_trees.Behaviour]:
+def find_root(behavior: Behaviour) -> Optional[Behaviour]:
     """
     Find the root of this behavior tree
 

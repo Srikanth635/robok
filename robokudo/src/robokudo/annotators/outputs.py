@@ -4,6 +4,7 @@ import numpy as np
 import py_trees
 import robokudo.annotators.outputs
 import robokudo.defs
+from py_trees.behaviour import Behaviour
 
 class AnnotatorOutputStruct:
     """
@@ -57,7 +58,7 @@ class AnnotatorOutputPerPipelineMap:
         self.map = {} # Key: Pipeline Name, Value: AnnotatorOutputs
 
 
-class ClearAnnotatorOutputs(py_trees.Behaviour):
+class ClearAnnotatorOutputs(Behaviour):
     """
     Put directly in the corresponding RK Pipeline
     """

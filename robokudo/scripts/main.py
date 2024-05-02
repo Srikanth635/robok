@@ -5,12 +5,12 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 import argparse
 import logging
-
-import rosnode
+import rclpy
+from rclpy.node import Node
 import re
 import sys
 
-import rospy
+
 import py_trees
 import py_trees_ros.trees
 from timeit import default_timer as timer

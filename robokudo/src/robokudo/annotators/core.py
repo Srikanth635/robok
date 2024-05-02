@@ -7,9 +7,10 @@ from typing import Optional, Any
 from concurrent.futures import Future
 import time
 
-import actionlib
+import rclpy
+from rclpy.action import ActionClient
+
 import py_trees
-import rospy
 import sensor_msgs
 
 from robokudo.utils.module_loader import ModuleLoader
