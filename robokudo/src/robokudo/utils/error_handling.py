@@ -1,7 +1,7 @@
 # import logging
 
 import py_trees
-from py_trees import Blackboard
+from py_trees.blackboard import Blackboard
 
 import robokudo.annotators.core
 from robokudo.identifier import BBIdentifier

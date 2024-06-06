@@ -82,7 +82,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
 
         # Add variables (name, description, default value, min, max, edit_method)
         self.declare_parameter("h_min", self.descriptor.parameters.hsv_min[0], ParameterDescriptor(min_value=str(0), max_value=str(359)))
-        self.declare_parameter("h_max", self.descriptor.parameters.hsv_max[0], ParameterDescriptor(min_value=(0), max_value=(359))))
+        self.declare_parameter("h_max", self.descriptor.parameters.hsv_max[0], ParameterDescriptor(min_value=str(0), max_value=str(359)))
         self.declare_parameter("s_min", self.descriptor.parameters.hsv_min[1], ParameterDescriptor(min_value=str(0), max_value=str(255)))
         self.declare_parameter("s_max", self.descriptor.parameters.hsv_max[1], ParameterDescriptor(min_value=str(0), max_value=str(255)))
               
@@ -205,32 +205,32 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                                 cloud, indices_after_outlier = \
                     cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
                                                      std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
-                visualized_geometries.append(cloud)
+            visualized_geometries.append(cloud)
 
-                if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
-                    # Create ObjectHypothesis instance
+            if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
+                # Create ObjectHypothesis instance
 
-                    object_hypothesis = robokudo.types.scene.ObjectHypothesis()
-                    # Set ObjectHypothesis attributes
-                    object_hypothesis.id = i
-                    object_hypothesis.source = self.name
-                    object_hypothesis.points = cloud
-                    # object_hypothesis.point_indices = None  # TODO?
+                object_hypothesis = robokudo.types.scene.ObjectHypothesis()
+                # Set ObjectHypothesis attributes
+                object_hypothesis.id = i
+                object_hypothesis.source = self.name
+                object_hypothesis.points = cloud
+                # object_hypothesis.point_indices = None  # TODO?
 
-                    # Calculate bounding rectangle for the current contour
-                    x, y, w, h = cv2.boundingRect(contour)
-                    # Set ROI attributes for the ObjectHypothesis
-                    object_hypothesis.roi.roi.pos.x = x
-                    object_hypothesis.roi.roi.pos.y = y
-                    object_hypothesis.roi.roi.width = w
-                    object_hypothesis.roi.roi.height = h
+                # Calculate bounding rectangle for the current contour
+                x, y, w, h = cv2.boundingRect(contour)
+                # Set ROI attributes for the ObjectHypothesis
+                object_hypothesis.roi.roi.pos.x = x
+                object_hypothesis.roi.roi.pos.y = y
+                object_hypothesis.roi.roi.width = w
+                object_hypothesis.roi.roi.height = h
 
-                    # TODO Generate proper Masks
+                # TODO Generate proper Masks
 
-                    # TODO Allow multiple objects to be detected
+                # TODO Allow multiple objects to be detected
 
-                    object_hypotheses.append(object_hypothesis)
-                    self.get_cas().annotations.append(object_hypothesis)
+                object_hypotheses.append(object_hypothesis)
+                self.get_cas().annotations.append(object_hypothesis)
 
         #
         # Create visualization Output

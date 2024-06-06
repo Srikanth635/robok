@@ -1,18 +1,27 @@
 import functools
-
 import py_trees
-# from py_trees import BehaviourTree
-import py_trees_ros.visitors
+import py_trees_ros_interfaces
+import py_trees_ros.trees
 import py_trees.decorators
-from py_trees_ros.trees import BehaviourTree
 
 import robokudo.annotators.core
 import robokudo.annotators.outputs
 from robokudo.vis.visualizer_manager import VisualizationManager
 
+import rclpy
+from rclpy.node import Node
+from py_trees.behaviour import Behaviour
 
-# Initialize the given PyTree Behaviors in a tree and set up all the other relevant data structures
-def grow_tree(tree: py_trees.Behaviour, include_gui: bool = True, run_once: bool = False):
+class MyBehaviorTreeNode(Node):
+    def __init__(self, name):
+        super().__init__(name)
+        # Additional node initialization if necessary
+
+def grow_tree(tree: Behaviour, include_gui: bool = True, run_once: bool = False):
+    # Initialize ROS 2
+    rclpy.init(args=None)
+    node = MyBehaviorTreeNode("behavior_tree_node")
+
     blackboard = py_trees.blackboard.Blackboard()
     annotator_output_pipeline_map_visualized = robokudo.annotators.outputs.AnnotatorOutputPerPipelineMap()
     annotator_output_pipeline_map_buffer = robokudo.annotators.outputs.AnnotatorOutputPerPipelineMap()
@@ -26,14 +35,19 @@ def grow_tree(tree: py_trees.Behaviour, include_gui: bool = True, run_once: bool
         tree = new_tree
 
     if include_gui:
-        root = py_trees.composites.Parallel("RootNodeWithGUI")
+        policy = py_trees.common.ParallelPolicy.SuccessOnAll()
+        root = py_trees.composites.Parallel("RootNodeWithGUI", policy=policy)
         root.add_child(VisualizationManager("VisManager"))
         root.add_child(tree)
-
-        behavior_tree = BehaviourTree(root)
     else:
-        behavior_tree = BehaviourTree(tree)
+        root = tree
 
+    behavior_tree = py_trees_ros.trees.BehaviourTree(root)
+
+    # Set up the behavior tree with the node's executor
+    executor = rclpy.executors.SingleThreadedExecutor()
+    executor.add_node(node)
     behavior_tree.setup(20)
 
     return behavior_tree
+

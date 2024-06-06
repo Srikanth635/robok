@@ -7,7 +7,10 @@ import numpy
 import numpy as np
 import open3d as o3d
 import py_trees
-import rosgraph.roslogging
+import rclpy
+from rclpy.node import Node
+
+#import rosgraph.roslogging
 from matplotlib import pyplot as plt
 from scipy.spatial.transform import Rotation as R
 
@@ -62,9 +65,9 @@ def generate_roi_with_mask_from_points(image_height: int, image_width: int,
 
 
 def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points: int,
-                   rk_logger: rosgraph.roslogging.RospyLogger) -> list:
+                   logger: rclpy.node.Node) -> list:
     # Only print progress of DBSCAN when in logging level DEBUG
-    if rk_logger.level < 20:
+    if logger.get_effective_level() < rclpy.logging.LoggingSeverity.DEBUG:
         print_progress = True
     else:
         print_progress = False
@@ -72,7 +75,7 @@ def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points:
         input_cloud.cluster_dbscan(eps=eps, min_points=min_points, print_progress=print_progress))
 
     max_label = labels.max()
-    rk_logger.debug(f"point cloud has {max_label + 1} clusters")
+    logger.debug(f"point cloud has {max_label + 1} clusters")
     all_cluster_indices = []
     # DBScan returns label==-1 for all points that appear to be noise
     # This will be ignored
@@ -191,7 +194,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         # Cluster the points above the plane to get a list of point indices for each cluster
         all_cluster_indices = cluster_points(input_cloud=on_plane_cloud, eps=self.descriptor.parameters.eps,
                                              min_points=self.descriptor.parameters.dbscan_min_cluster_count,
-                                             rk_logger=self.rk_logger)
+                                             logger=self.get_logger())
 
         cmap = plt.get_cmap("tab20")
         clusters = {}
@@ -200,7 +203,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         cluster_idx = 0
         for cluster_indices in all_cluster_indices:
             if len(cluster_indices) < self.descriptor.parameters.min_cluster_count:
-                self.rk_logger.debug(f"Skipping cluster {cluster_idx} with {len(cluster_indices)} points")
+                self.get_logger().debug(f"Skipping cluster {cluster_idx} with {len(cluster_indices)} points")
                 continue
 
             # Work the indices back from our crop towards our original pointcloud
@@ -218,7 +221,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
                 cmap.colors[(cluster_idx % 20)])  # limit to 0-19 range due to map size
             all_vis_clouds.append(clusters[cluster_idx]['vis_cloud'])
 
-            self.rk_logger.debug(f"Extracted cluster {cluster_idx} with {len(cluster_cloud.points)} points")
+            self.get_logger().debug(f"Extracted cluster {cluster_idx} with {len(cluster_cloud.points)} points")
 
             # Add each cluster to CAS
             object_hypothesis = robokudo.types.scene.ObjectHypothesis()
@@ -240,7 +243,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             cluster_idx += 1
 
         if len(object_hypotheses) == 0:
-            self.rk_logger.warning(f"No Clusters have been found.")
+            self.get_logger().warning(f"No Clusters have been found.")
             end_timer = default_timer()
             self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
             return py_trees.Status.FAILURE
@@ -318,7 +321,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
         # Cluster the points above the plane to get a list of point indices for each cluster
         all_cluster_indices = cluster_points(input_cloud=cloud, eps=self.descriptor.parameters.eps,
                                              min_points=self.descriptor.parameters.dbscan_min_cluster_count,
-                                             rk_logger=self.rk_logger)
+                                             logger=self.get_logger())
 
         cmap = plt.get_cmap("tab20")
         clusters = {}
@@ -327,7 +330,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
         cluster_idx = 0
         for cluster_indices in all_cluster_indices:
             if len(cluster_indices) < self.descriptor.parameters.min_cluster_count:
-                self.rk_logger.debug(f"Skipping cluster {cluster_idx} with {len(cluster_indices)} points")
+                self.get_logger().debug(f"Skipping cluster {cluster_idx} with {len(cluster_indices)} points")
                 continue
 
             cluster_cloud = cloud.select_by_index(list(cluster_indices))
@@ -341,7 +344,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
                 cmap.colors[(cluster_idx % 20)])  # limit to 0-19 range due to map size
             all_vis_clouds.append(clusters[cluster_idx]['vis_cloud'])
 
-            self.rk_logger.debug(f"Extracted cluster {cluster_idx} with {len(cluster_cloud.points)} points")
+            self.get_logger().debug(f"Extracted cluster {cluster_idx} with {len(cluster_cloud.points)} points")
 
             # Add each cluster to CAS
             object_hypothesis = robokudo.types.scene.ObjectHypothesis()
@@ -363,7 +366,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
             cluster_idx += 1
 
         if len(object_hypotheses) == 0:
-            self.rk_logger.warning(f"No Clusters have been found.")
+            self.get_logger().warning(f"No Clusters have been found.")
             end_timer = default_timer()
             self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
             return py_trees.Status.FAILURE

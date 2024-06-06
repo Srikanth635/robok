@@ -1,6 +1,6 @@
 import cv2
 import numpy
-import rospy
+import rclpy
 import sensor_msgs
 
 from cv_bridge import CvBridge

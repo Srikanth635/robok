@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from ament_index_python.packages import get_package_prefix
 
 import rospkg
 
@@ -14,18 +15,17 @@ class FileLoader:
 
     def get_ros_pkg_path(self, ros_pkg_name: str) -> Path:
         """
-        Get a Path object to a ROS package given the name
+        Get a Path object to a ROS2 package given the name
 
-        Throws OSError if ROS package can't be found.
+        Throws OSError if ROS2 package can't be found.
 
-        :param ros_pkg_name: name of a ros package
-        :return: path object with the ros package path
+        :param ros_pkg_name: name of a ros2 package
+        :return: path object with the ros2 package path
         """
-        rospack = rospkg.RosPack()
         try:
-            package_path = Path(rospack.get_path(ros_pkg_name))
+            package_path = Path(get_package_prefix(ros_pkg_name))
         except:
-            raise OSError(f"ROS package with name '{ros_pkg_name}' does not exist")
+            raise OSError(f"ROS2 package with name '{ros_pkg_name}' does not exist")
         else:
             return package_path
 

@@ -72,14 +72,21 @@ def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree, tickrate: in
             pass
 
 
-def main(ae: str, ros_pkg: str, include_gui: bool = True, tickrate: int = 5):
-    module_loader = ModuleLoader()
+def main():
+    parser = argparse.ArgumentParser(description='This script runs a specified Analysis Engine (AE) from a given ROS package. It can run in GUI mode or headless mode, and the behavior tree tick rate can be adjusted.')
+    parser.add_argument('--ae', type=str, default='demo', help='Analysis Engine to run')
+    parser.add_argument('--ros_pkg', type=str, default=robokudo.defs.PACKAGE_NAME, help='ROS package containing the Analysis Engine to run')
+    parser.add_argument('--headless', action='store_true', help='Boolean parameter to define, if RoboKudo should run with a GUI (true) or headless (false)')
+    parser.add_argument('--nodesuffix', type=str, default="", help='A suffix to be added to the ROS node of RoboKudo')
+    parser.add_argument('--tickrate', type=int, default=5, help='The rate in hz which is used to tick the Behavior Tree')
+    args = parser.parse_args()
 
-    loaded_ae = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
-    ae_root = robokudo.garden.grow_tree(loaded_ae.implementation(), include_gui=include_gui)
-    # mimic the setup_with_descendants available in newer versions of py_trees
+    module_loader = ModuleLoader()
+    loaded_ae = module_loader.load_ae(ros_pkg_name=args.ros_pkg, module_name=args.ae)
+    ae_root = robokudo.garden.grow_tree(loaded_ae.implementation(), include_gui=not args.headless)
     robokudo.utils.tree.setup_with_descendants_rk(ae_root)
-    run_ae(ae_name=ae, ae_root=ae_root, tickrate=tickrate)
+    run_ae(ae_name=args.ae, ae_root=ae_root, tickrate=args.tickrate)
+
 
 
 def get_logging_levels_path():

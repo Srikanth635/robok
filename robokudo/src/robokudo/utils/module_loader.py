@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import List
 
 import robokudo.utils.file_loader
-
+from ament_index_python.packages import get_package_prefix
 
 class RobokudoModuleType(Enum):
     ActionServer = Path("action_servers")
@@ -27,27 +27,32 @@ class ModuleLoader:
 
     def _get_ros_pkg_src_path(self, ros_pkg_name: str) -> Path:
         """
-        Get the ros package src path given the name of the package.
+        Get the ros2 package src path given the name of the package.
 
         Parameters
         ----------
         ros_pkg_name : str
-            name of a ros package
+            name of a ros2 package
 
         Returns
         -------
         ros_pkg_path : Path
-            path object with the ros package path
+            path object with the ros2 package path
         """
-        file_loader = robokudo.utils.file_loader.FileLoader()
-        package_path = file_loader.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
+        try:
+            package_path = Path(get_package_prefix(ros_pkg_name))
+        except:
+            raise OSError(f"ROS2 package with name '{ros_pkg_name}' does not exist")
+        else:
+            self.logger.debug(f"found ros2 package path: {package_path}")
+            src_path = package_path.joinpath("lib").joinpath("python3.10").joinpath("site-packages").joinpath(ros_pkg_name)
+            if not src_path.exists():
+                raise OSError(
+                    f"there is no source directory in the {ros_pkg_name} package '{package_path}', "
+                    f"expected: {src_path}")
 
-        self.logger.debug(f"found ros package path: {package_path}")
-        src_path = package_path.joinpath("src").joinpath(ros_pkg_name)
-        if not src_path.exists():
-            raise OSError(
-                f"there is no source directory in the robokudo package '{package_path}', "
-                f"expected: {src_path}")
+
+
 
         return src_path
 

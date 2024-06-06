@@ -1,9 +1,9 @@
 import math
 
-import numpy
 import numpy as np
 import numpy.typing as npt
-import tf.transformations as transformations
+from transforms3d.euler import euler2quat, euler2mat, mat2euler
+from transforms3d.quaternions import quat2mat, mat2quat
 
 import geometry_msgs.msg
 
@@ -25,7 +25,7 @@ def get_pose_from_transform_matrix(transform: npt.NDArray) -> geometry_msgs.msg.
 
     translation = transform[:3, 3]
     rotation = transform[:3, :3]
-    quaternion = get_quaternion_from_rotation_matrix(rotation)
+    quaternion = mat2quat(rotation)
 
     pose.position.x = translation[0]
     pose.position.y = translation[1]
@@ -59,7 +59,7 @@ def get_transform_matrix_from_pose(pose: geometry_msgs.msg.Pose) -> npt.NDArray:
     ])
 
     pose_t = get_transform_matrix(
-        get_rotation_matrix_from_q(orientation),
+        quat2mat(orientation),
         translation,
     )
 
@@ -91,7 +91,7 @@ def get_transform_matrix_from_translation(translation: npt.NDArray) -> npt.NDArr
 
 
 def get_transform_matrix_for_rotation_around_axis(angle: float, axis: tuple) -> npt.NDArray:
-    return get_transform_matrix_from_q(transformations.quaternion_about_axis(angle, axis),
+    return get_transform_matrix_from_q(euler2quat(angle, axis[0], axis[1], axis[2]),
                                        numpy.asarray([0, 0, 0]))
 
 
@@ -102,7 +102,7 @@ def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArra
 
     returns 4x4 transformation matrix
     """
-    T = transformations.quaternion_matrix(quaternion)  # this is a 4x4 matrix without the translation part
+    T = quat2mat(quaternion)  # this is a 4x4 matrix without the translation part
     T[:3, 3] = translation
     return T
 
@@ -113,7 +113,7 @@ def get_rotation_matrix_from_euler_angles(x: float, y: float, z: float) -> npt.N
 
     returns 3x3 rotation matrix
     """
-    T = transformations.euler_matrix(x, y, z)
+    T = euler2mat(x, y, z)
     return T[:3, :3]
 
 
@@ -123,7 +123,7 @@ def get_rotation_matrix_from_q(quaternion: npt.NDArray) -> npt.NDArray:
 
     returns 3x3 rotation matrix
     """
-    T = transformations.quaternion_matrix(quaternion)  # this is a 4x4 matrix without the translation part
+    T = quat2mat(quaternion)  # this is a 4x4 matrix without the translation part
     return T[:3, :3]
 
 
@@ -138,7 +138,7 @@ def get_quaternion_from_rotation_matrix(rotation_matrix: npt.NDArray) -> npt.NDA
     T = np.eye(4)
     T[:3, :3] = rotation_matrix
 
-    return transformations.quaternion_from_matrix(T)
+    return mat2quat(T)
 
 
 def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
@@ -148,7 +148,7 @@ def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.N
     returns quaternion(x,y,z,w) in an array
     """
 
-    return transformations.quaternion_from_matrix(transform_matrix)
+    return mat2quat(transform_matrix)
 
 
 def get_translation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:

@@ -1,5 +1,5 @@
 from typing import Protocol
-
+from py_trees.behaviour import Behaviour
 import py_trees
 
 
@@ -14,5 +14,5 @@ class AnalysisEngineInterface(Protocol):
     def name(self) -> str:
         return None
 
-    def implementation(self) -> py_trees.Behaviour:
+    def implementation(self) -> Behaviour:
         return None

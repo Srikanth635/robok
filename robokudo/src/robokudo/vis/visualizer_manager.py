@@ -14,9 +14,9 @@ import robokudo.vis.cv_visualizer
 import robokudo.vis.o3d_visualizer
 import robokudo.vis.ros_visualizer
 import robokudo.defs
+from py_trees.behaviour import Behaviour
 
-
-class VisualizationManager(py_trees.behaviours.Behaviour):
+class VisualizationManager(Behaviour):
 
     def __init__(self, name):
         super().__init__(name=name)
