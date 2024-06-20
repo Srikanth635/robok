@@ -152,19 +152,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 # calculate transformation from region to cam
                 matrix_region_frame_to_camera = matrix_world_frame_to_camera @ matrix_region_frame_to_world_frame
 
-                # extract translation and rotation
-                translation_region_frame_to_camera = matrix_region_frame_to_camera[:3, 3]
-                rotation_region_frame_to_camera = R.from_matrix(matrix_region_frame_to_camera[:3, :3]).as_quat()
-
-                translation_matrix_region_frame_to_camera = np.eye(4)
-                translation_matrix_region_frame_to_camera[:3,3] = translation_region_frame_to_camera
-
-                rotation_matrix_region_frame_to_camera = R.from_quat(rotation_region_frame_to_camera).as_matrix()
-                transformation_matrix_region_frame_to_cam = np.eye(4)
-                transformation_matrix_region_frame_to_cam[:3,:3] = rotation_matrix_region_frame_to_camera
-                transformation_matrix_region_frame_to_cam[:3,3] = translation_region_frame_to_camera
-
-                transform_matrix = transformation_matrix_region_frame_to_cam
+                transform_matrix = matrix_region_frame_to_camera
                 obb = get_obb_from_semantic_map_region_with_transform_matrix(region,
                                                                           transform_matrix)
 
