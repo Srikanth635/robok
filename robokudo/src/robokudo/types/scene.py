@@ -32,3 +32,10 @@ class HumanHypothesis(ObjectHypothesis):
         super().__init__()
         self.goal = None
         self.result = None
+
+class RegionHypothesis(robokudo.types.core.IdentifiableAnnotation):
+    def __init__(self):
+        super().__init__()
+        self.annotations = []
+        self.points = None # o3d.geometry.PointCloud
+        self.name = "" # name of region
