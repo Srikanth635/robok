@@ -15,6 +15,18 @@ def ros_cam_info_from_dict(dict_cam_info):
 
 # RK Type Annotations
 
+def get_geometry_msgs_pose_from_position_annotation(position_annotation: robokudo.types.annotation.PositionAnnotation):
+    pose = geometry_msgs.msg.Pose()
+    pose.position.x = position_annotation.translation[0]
+    pose.position.y = position_annotation.translation[1]
+    pose.position.z = position_annotation.translation[2]
+    pose.orientation.x = 0
+    pose.orientation.y = 0
+    pose.orientation.z = 0
+    pose.orientation.w = 1
+    return pose
+
+
 def get_geometry_msgs_pose_from_pose_annotation(pose_annotation: robokudo.types.annotation.PoseAnnotation):
     pose = geometry_msgs.msg.Pose()
     pose.position.x = pose_annotation.translation[0]
@@ -32,6 +44,19 @@ def get_geometry_msgs_pose_stamped_from_pose_annotation(pose_annotation: robokud
     pose_stamped = geometry_msgs.msg.PoseStamped()
 
     pose = get_geometry_msgs_pose_from_pose_annotation(pose_annotation)
+
+    pose_stamped.pose = pose
+    pose_stamped.header = header
+
+    return pose_stamped
+
+
+def get_geometry_msgs_pose_stamped_from_position_annotation(
+        position_annotation: robokudo.types.annotation.PositionAnnotation,
+        header):
+    pose_stamped = geometry_msgs.msg.PoseStamped()
+
+    pose = get_geometry_msgs_pose_from_position_annotation(position_annotation)
 
     pose_stamped.pose = pose
     pose_stamped.header = header
