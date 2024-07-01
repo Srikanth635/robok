@@ -12,12 +12,10 @@ def instance():
     *TransformListener* in a single node.
     Otherwise the buffer might not get filled correctly.
     Use this class to lookup tf transforms in the annotators."""
-    if this.tf_buffer is None or this.tf_listener is None:
+    if  this.tf_listener is None:
         print("Initializing TF Listener")
-        rclpy.init()
-        node = rclpy.create_node('tf2_node')
         this.tf_buffer = Buffer()
-        this.tf_listener = TransformListener(this.tf_buffer, node)
+        this.tf_listener = TransformListener(this.tf_buffer)
 
-    return this.tf_buffer
+    return this.tf_buffergit 
 
