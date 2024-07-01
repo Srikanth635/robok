@@ -1,6 +1,7 @@
 import copy
 from queue import Queue
 from timeit import default_timer
+from rclpy.logging import get_logger
 
 import cv2
 import numpy
@@ -10,7 +11,6 @@ import py_trees
 import rclpy
 from rclpy.node import Node
 
-#import rosgraph.roslogging
 from matplotlib import pyplot as plt
 from scipy.spatial.transform import Rotation as R
 
@@ -65,9 +65,9 @@ def generate_roi_with_mask_from_points(image_height: int, image_width: int,
 
 
 def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points: int,
-                   logger: rclpy.node.Node) -> list:
+                   rk_logger: rclpy.logging.NodeLogger) -> list:
     # Only print progress of DBSCAN when in logging level DEBUG
-    if logger.get_effective_level() < rclpy.logging.LoggingSeverity.DEBUG:
+    if rk_logger.get_effective_level() < rclpy.logging.LoggingSeverity.DEBUG:
         print_progress = True
     else:
         print_progress = False
@@ -75,7 +75,7 @@ def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points:
         input_cloud.cluster_dbscan(eps=eps, min_points=min_points, print_progress=print_progress))
 
     max_label = labels.max()
-    logger.debug(f"point cloud has {max_label + 1} clusters")
+    rk_logger().debug(f"point cloud has {max_label + 1} clusters")
     all_cluster_indices = []
     # DBScan returns label==-1 for all points that appear to be noise
     # This will be ignored
