@@ -42,3 +42,14 @@ def get_obb_from_semantic_map_region_in_cam_coordinates(region, world_frame_name
         obb = get_obb_from_semantic_map_region(region)
 
     return obb
+
+def get_obb_from_semantic_map_region_with_transform_matrix(region, transform_matrix):
+    obb = get_obb_from_semantic_map_region(region)
+    obb.rotate(
+        robokudo.utils.transform.get_rotation_from_transform_matrix(transform_matrix),
+        center=(0, 0, 0))
+    obb.translate(
+        robokudo.utils.transform.get_translation_from_transform_matrix(transform_matrix))
+
+
+    return obb

@@ -55,7 +55,7 @@ class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
                 if best_classification is None:
                     return f"ROI-{oh.id}"
                 else:
-                    return f"{best_classification.classname}, {best_classification.confidence:.2f}"
+                    return f"{oh.id}: {best_classification.classname}, {best_classification.confidence:.2f}"
 
             robokudo.utils.annotator_helper. \
                 draw_bounding_boxes_from_object_hypotheses(visualization_img,

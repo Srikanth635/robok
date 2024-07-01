@@ -1,1 +1,0 @@
-/home/robokudo/ros2_ws/src/robokudo/robokudo/src/robokudo/scripts/main.py

@@ -37,7 +37,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.iterations_since_last_data = 0
         self.iterations_since_last_data_warn_threshold = 40
 
-    def setup(self,timeout):
+    def setup(self, timeout):
         self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 

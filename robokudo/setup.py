@@ -13,6 +13,7 @@ setup(
     data_files=[
         ('share/' + package_name, ['package.xml']),
         ('share/ament_index/resource_index/packages', ['resource/' + package_name])
+        #('scripts', ['scripts/logging_levels.yaml']),
     ],
  
     install_requires=['setuptools'],

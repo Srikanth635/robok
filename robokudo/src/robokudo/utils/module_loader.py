@@ -39,21 +39,17 @@ class ModuleLoader:
         ros_pkg_path : Path
             path object with the ros2 package path
         """
-        try:
-            package_path = Path(get_package_prefix(ros_pkg_name))
-        except:
-            raise OSError(f"ROS2 package with name '{ros_pkg_name}' does not exist")
-        else:
-            self.logger.debug(f"found ros2 package path: {package_path}")
-            src_path = package_path.joinpath("lib").joinpath("python3.10").joinpath("site-packages").joinpath(ros_pkg_name)
-            if not src_path.exists():
-                raise OSError(
-                    f"there is no source directory in the {ros_pkg_name} package '{package_path}', "
-                    f"expected: {src_path}")
+        file_loader = robokudo.utils.file_loader.FileLoader()
+        package_path = file_loader.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
 
-
-
-
+        self.logger.debug(f"found ros2 package path: {package_path}")
+        # Get the Python version being used
+        python_version = f"python{sys.version_info.major}.{sys.version_info.minor}"
+        src_path = package_path.joinpath("lib").joinpath(python_version).joinpath("site-packages").joinpath(ros_pkg_name)
+        if not src_path.exists():
+            raise OSError(
+                f"there is no source directory in the robokudo package '{package_path}', "
+                f"expected: {src_path}")
         return src_path
 
     def _get_module_dir_path(self, package_src_path: Path, module_type: RobokudoModuleType):

@@ -6,6 +6,7 @@ this = sys.modules[__name__]
 this.tf_buffer = None
 this.tf_listener = None
 
+
 def instance():
     """A singleton-like tf_listener instance;
     because of the latched tf_static topic it is recommended to have a single
@@ -17,5 +18,5 @@ def instance():
         this.tf_buffer = Buffer()
         this.tf_listener = TransformListener(this.tf_buffer)
 
-    return this.tf_buffergit 
+    return this.tf_buffer
 
