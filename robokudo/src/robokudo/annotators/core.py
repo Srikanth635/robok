@@ -6,13 +6,12 @@ from collections import defaultdict
 from typing import Optional, Any
 from concurrent.futures import Future
 import time
+from rclpy.logging import get_logger
+from rclpy.duration import Duration
 
-import rclpy
 from rclpy.action import ActionClient
-
 import py_trees
 import sensor_msgs
-
 from robokudo.utils.module_loader import ModuleLoader
 import robokudo.pipeline
 import robokudo.cas
@@ -62,7 +61,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         Default construction. Minimal one-time init!
         """
         super().__init__(name)
-        self.rk_logger = logging.getLogger(ros_pkg_name)
+        self.rk_logger = get_logger(ros_pkg_name)
 
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         # self.rk_logger.debug("%s" % (get_line_context(self)))
@@ -236,7 +235,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         if self.shall_publish_variables():
             # TODO Rewrite so that the pipeline name is also included and updated on-the-fly
-            self.variable_publisher = rospy.Publisher(f'~{self.name}/published_variables', sensor_msgs.msg.JointState,
+            self.variable_publisher = self.create_publisher(f'~{self.name}/published_variables', sensor_msgs.msg.JointState,
                                                       queue_size=10)
             self.published_variables = dict()
 
@@ -584,11 +583,11 @@ class ActionClientAnnotator(BaseAnnotator):
         Called in setup method call.
         """
         server_name = self.descriptor.parameters.server_name
-        self._action_client = actionlib.SimpleActionClient(
-            ns=server_name,
+        self._action_client = ActionClient(self,
+            ns=server_name,logger
             ActionSpec=self.descriptor.parameters.action)
         self.rk_logger.info(f"connecting to action server '{server_name}'")
-        success = self._action_client.wait_for_server(timeout=rospy.Duration(secs=timeout))
+        success = self._action_client.wait_for_server(timeout=Duration(secs=timeout))
         assert success, f"connection timeout for action server '{server_name}'"
         self.rk_logger.info(f"connected to action server '{server_name}'")
         return success
