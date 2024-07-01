@@ -1,5 +1,6 @@
 import math
 
+import numpy
 import numpy as np
 import numpy.typing as npt
 from transforms3d.euler import euler2quat, euler2mat, mat2euler
