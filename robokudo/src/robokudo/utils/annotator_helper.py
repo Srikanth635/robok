@@ -5,6 +5,7 @@ import numpy
 import numpy.typing as npt
 
 import robokudo.cas
+import robokudo.utils.cv_helper
 import robokudo.utils.transform
 import robokudo.types.annotation
 import open3d as o3d
@@ -154,3 +155,66 @@ def scale_cam_intrinsics(annotator: robokudo.annotators.core.BaseAnnotator):
     if color2depth_ratio != (1, 1):
         annotator.cam_intrinsics = \
             robokudo.utils.o3d_helper.scale_o3d_cam_intrinsics(annotator.cam_intrinsics, c2d_ratio_x, c2d_ratio_y)
+
+
+def get_color_image(annotator: robokudo.annotators.core.BaseAnnotator):
+    """Load and potentially resize the color image from the CAS.
+
+    This is useful, as the resolution of the RGB image might
+    differ from the resolution of the depth image. This function
+    resizes the color image to the resolution of the depth image.
+
+    This is important later on when we want to create a point cloud
+    from the depth image and the color image and crop the point cloud
+    to the bounding box of the object hypothesis, which is defined in
+    the color image coordinate system.
+
+    Returns:
+        The resized color image.
+
+    Raises:
+        RuntimeError: If no color to depth ratio is provided by the camera driver.
+    """
+    img = annotator.get_cas().get_copy(robokudo.cas.CASViews.COLOR_IMAGE)
+    resized_color = None
+
+    if annotator.descriptor.parameters.global_with_depth:
+        try:
+            resized_color = robokudo.utils.cv_helper.get_scaled_color_image_for_depth_image(annotator.get_cas(), img)
+        except RuntimeError as e:  # pylint: disable=invalid-name
+            annotator.rk_logger.error(f"No color to depth ratio set by your camera driver! Can't preprocess: {e}")
+    else:
+        resized_color = img
+
+    return resized_color
+
+
+def resize_mask(annotator: robokudo.annotators.core.BaseAnnotator, mask: npt.NDArray) -> npt.NDArray:
+    """
+    The mask is potentially created after the input image has been scaled down
+    (see get_scaled_color_image_for_depth_image, we usually scale the RGB down).
+    If that's the case, we have to bring it back to the original resolution.
+    This method checks some usual error cases and decides if we need to resize at all.
+
+    :param mask: A binary image.
+    :return: The scaled version of mask, according to the COLOR2DEPTH_RATIO.
+    """
+    if not annotator.descriptor.parameters.global_with_depth:
+        # nothing to do
+        return mask
+
+    color2depth_ratio = annotator.get_cas().get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
+
+    if not color2depth_ratio:
+        raise RuntimeError("No Color to Depth Ratio set. Can't continue.")
+
+    if color2depth_ratio == (1, 1):
+        return mask
+    else:
+        c2d_ratio_x = color2depth_ratio[0]
+        c2d_ratio_y = color2depth_ratio[1]
+        resized_mask = cv2.resize(mask, None,
+                                  fx=1 / c2d_ratio_x,
+                                  fy=1 / c2d_ratio_y, interpolation=cv2.INTER_NEAREST)
+
+    return resized_mask
