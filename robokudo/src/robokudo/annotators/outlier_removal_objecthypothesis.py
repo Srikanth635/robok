@@ -21,7 +21,7 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):
-                self.dbscsan_neighbors = 90
+                self.dbscan_neighbors = 90
                 self.dbscan_epsilon = 0.02
                 self.stat_neighbors = 200
                 self.stat_std = 0.5
