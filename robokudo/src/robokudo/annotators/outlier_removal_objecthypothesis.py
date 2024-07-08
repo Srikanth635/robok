@@ -1,5 +1,8 @@
 import numpy as np
 import py_trees
+import rospy
+from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
+
 import robokudo.annotators.core
 import open3d as o3d
 
@@ -21,6 +24,8 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):
+                # TODO Rename the dbscan_neighbors parameter. It is not about neighbors, but it is the MINIMUM
+                # amount of points to form a cluster
                 self.dbscan_neighbors = 90
                 self.dbscan_epsilon = 0.02
                 self.stat_neighbors = 200
@@ -28,12 +33,27 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
 
         parameters = Parameters()
 
+    def dyn_rec_callback(self, config, level):
+        rospy.loginfo("Received reconf call: " + str(config))
+        self.descriptor.parameters.dbscan_neighbors = config['dbscan_neighbors']
+        self.descriptor.parameters.dbscan_epsilon = config['dbscan_epsilon']
+        self.descriptor.parameters.stat_neighbors = config['stat_neighbors']
+        self.descriptor.parameters.stat_std = config['stat_std']
+        return config
+
     def __init__(self, name="OutlierRemovalOnObjectHypothesis", descriptor=Descriptor()):
         """
         Default construction. Minimal one-time init!
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
+
+        self.ddynrec = DDynamicReconfigure("OutlierRemovalOnObjectHypothesis")
+        self.ddynrec.add_variable("dbscan_neighbors", "DBSCAN Neighbors/Min Cluster Points", self.descriptor.parameters.dbscan_neighbors, 0, 9999)
+        self.ddynrec.add_variable("dbscan_epsilon", "DBSCAN Epsilon", self.descriptor.parameters.dbscan_epsilon, 0.0, 99.9)
+        self.ddynrec.add_variable("stat_neighbors", "Statistical Outlier Removal: Neighbors", self.descriptor.parameters.stat_neighbors, 0, 9999)
+        self.ddynrec.add_variable("stat_std", "Statistical Outlier Removal: STD", self.descriptor.parameters.stat_std, 0.0, 99.9)
+        self.ddynrec.start(self.dyn_rec_callback)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self) -> py_trees.Status:
