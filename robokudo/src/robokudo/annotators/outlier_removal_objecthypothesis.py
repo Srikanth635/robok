@@ -3,6 +3,7 @@ import py_trees
 import rospy
 from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
 
+from typing import List
 import robokudo.annotators.core
 import open3d as o3d
 
@@ -30,6 +31,11 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
                 self.dbscan_epsilon = 0.02
                 self.stat_neighbors = 200
                 self.stat_std = 0.5
+
+                # If you want to skip the complete outlier removal process on certain classes, you can
+                # add a list of strings here.
+                # The values are case-sensitive!
+                self.skip_removal_on_classes = []
 
         parameters = Parameters()
 
@@ -83,6 +89,15 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         for annotation in annotations:
             if annotation.points is None:
                 continue
+
+            if len(self.descriptor.parameters.skip_removal_on_classes) > 0:
+                classes: List[robokudo.types.annotation.Classification] = self.get_cas().filter_by_type(
+                    robokudo.types.annotation.Classification, annotation.annotations)
+
+                for c in classes:
+                    if c.classname in self.descriptor.parameters.skip_removal_on_classes:
+                        optimized_one_cluster = True  # this cluster could probably been optimized, but is ignored by config
+                        continue
 
             pcd = annotation.points
             cl, ind = pcd.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.stat_neighbors,
