@@ -94,10 +94,14 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
                 classes: List[robokudo.types.annotation.Classification] = self.get_cas().filter_by_type(
                     robokudo.types.annotation.Classification, annotation.annotations)
 
+                found_class = False
                 for c in classes:
                     if c.classname in self.descriptor.parameters.skip_removal_on_classes:
+                        found_class = True
                         optimized_one_cluster = True  # this cluster could probably been optimized, but is ignored by config
                         continue
+                if found_class:
+                    continue
 
             pcd = annotation.points
             cl, ind = pcd.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.stat_neighbors,
