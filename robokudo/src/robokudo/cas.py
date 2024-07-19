@@ -88,3 +88,50 @@ class CAS:
 
     def filter_annotations_by_type(self, type_to_include):
         return CAS.filter_by_type(type_to_include, self.annotations)
+
+    def _filter_objects(self, objects, criteria):
+        """
+        Filters a list of objects based on specified criteria.
+
+        :param objects: List of objects to be filtered.
+        :param criteria: A dictionary where keys are attribute names and values are tuples containing
+                         the comparison operator as a string ("==", ">", "<", ">=", "<=") and the value to compare against.
+        :return: A list of objects that match all specified attribute values.
+        """
+
+        def matches_criteria(obj):
+            for attr, (op, value) in criteria.items():
+                attr_value = getattr(obj, attr, None)
+                if not compare(attr_value, op, value):
+                    return False
+            return True
+
+        def compare(attr_value, op, value):
+            if op == "==":
+                return attr_value == value
+            elif op == ">":
+                return attr_value > value
+            elif op == "<":
+                return attr_value < value
+            elif op == ">=":
+                return attr_value >= value
+            elif op == "<=":
+                return attr_value <= value
+            else:
+                raise ValueError(f"Unsupported operator: {op}")
+
+        return [obj for obj in objects if matches_criteria(obj)]
+
+    def filter_by_type_and_criteria(self, type_to_include, input_list, criteria: dict):
+        """
+        Filters a list of objects based on specified criteria. Objects must be of type 'type_to_include'
+
+        :param type_to_include: All the returned objects must be of this type.
+        :param input_list: List of objects to be filtered.
+        :param criteria: A dictionary where keys are attribute names and values are tuples containing
+                         the comparison operator as a string ("==", ">", "<", ">=", "<=") and the value to compare against.
+        :return: A list of objects of type 'type_to_include' that match all specified attribute values.
+        """
+        annotations = self.filter_by_type(type_to_include, input_list)
+        return self._filter_objects(annotations, criteria)
+
