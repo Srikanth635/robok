@@ -10,14 +10,23 @@ import robokudo.utils.error_handling
 import robokudo.types.annotation
 import robokudo.types.scene
 import robokudo.utils.annotator_helper
+import robokudo_msgs.msg
 from robokudo.cas import CASViews
 
 
 class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
     """Show the ObjectHypotheses present in the CAS"""
 
-    def __init__(self, name="ObjectHypothesisVisualizer"):
-        super().__init__(name)
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                # If set to true, only visualize an Object that matches the 'object.type' from the Query
+                self.query_aware = True
+
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
+
+    def __init__(self, name="ObjectHypothesisVisualizer", descriptor=Descriptor()):
+        super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def draw_text_middle(self, image, text, color=(0, 0, 255), font=cv2.FONT_HERSHEY_SIMPLEX, font_scale=1,
@@ -38,6 +47,11 @@ class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
 
         visualization_img = self.get_cas().get_copy(CASViews.COLOR_IMAGE)
 
+        if self.descriptor.parameters.query_aware:
+            query = None  # type: robokudo_msgs.msg.QueryGoal
+            if self.get_cas().contains(CASViews.QUERY):
+                query = self.get_cas().get(CASViews.QUERY)
+
         object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
         if len(object_hypotheses) == 0:
             self.draw_text_middle(visualization_img, "No Object Hypotheses")
@@ -57,10 +71,28 @@ class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
                 else:
                     return f"{oh.id}: {best_classification.classname}, {best_classification.confidence:.2f}"
 
-            robokudo.utils.annotator_helper. \
-                draw_bounding_boxes_from_object_hypotheses(visualization_img,
-                                                           object_hypotheses,
-                                                           get_box_text)
+            if self.descriptor.parameters.query_aware and query is not None and query.obj.type != "":
+                matching_object_hypotheses = []
+                for oh in object_hypotheses:
+                    classifications = self.get_cas().filter_by_type_and_criteria(
+                        robokudo.types.annotation.Classification,
+                        oh.annotations,
+                        criteria={"classname": ("==", f"{query.obj.type}")})
+
+                    if len(classifications) > 0:
+                        matching_object_hypotheses.append(oh)
+
+                robokudo.utils.annotator_helper. \
+                    draw_bounding_boxes_from_object_hypotheses(visualization_img,
+                                                               matching_object_hypotheses,
+                                                               get_box_text)
+
+
+            else:
+                robokudo.utils.annotator_helper. \
+                    draw_bounding_boxes_from_object_hypotheses(visualization_img,
+                                                               object_hypotheses,
+                                                               get_box_text)
 
         self.get_annotator_output_struct().set_image(visualization_img)
 
