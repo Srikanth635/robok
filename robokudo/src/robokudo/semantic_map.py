@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import rospy
 import visualization_msgs.msg
 
+from robokudo.defs import Region3DWithName
+
 
 class BaseSemanticMap:
     def __init__(self):
@@ -67,18 +69,7 @@ class BaseSemanticMap:
 
 
 @dataclass
-class SemanticMapEntry:
-    name: str = ""
-    position_x: float = 0.0
-    position_y: float = 0.0
-    position_z: float = 0.0
-    orientation_x: float = 0.0
-    orientation_y: float = 0.0
-    orientation_z: float = 0.0
-    orientation_w: float = 0.0
+class SemanticMapEntry(Region3DWithName):
     frame_id: str = ""
     type: str = ""
-    x_size: float = 0.0
-    y_size: float = 0.0
-    z_size: float = 0.0
     plane_equation = None
