@@ -1,5 +1,5 @@
 import copy
-from typing import Dict
+from typing import Dict, List
 
 import py_trees
 import numpy
@@ -74,6 +74,30 @@ def get_obb_for_object_and_transform(object_knowledge: ObjectKnowledge, transfor
     return get_obb_from_size_and_transform(mug_bb_size, transform)
 
 
+def get_obb_for_child_object_and_transform(object_knowledge: ObjectKnowledge, parent_transform: npt.NDArray) \
+        -> o3d.geometry.OrientedBoundingBox:
+    object_transform = get_transform_matrix_from_object_knowledge(object_knowledge)
+    object_transform = parent_transform @ object_transform
+    object_bb_size = get_bb_size_from_object_knowledge(object_knowledge)
+    object_bb = get_obb_from_size_and_transform(object_bb_size, object_transform)
+    object_bb.color = [1.0, 0, 0]
+
+    return object_bb
+
+
+def get_obbs_for_object_and_childs(object_knowledge: ObjectKnowledge, transform: npt.NDArray) \
+        -> List[o3d.geometry.OrientedBoundingBox]:
+    obbs = [get_obb_for_object_and_transform(object_knowledge, transform)]
+
+    for component in object_knowledge.components:
+        obbs.append(get_obb_for_child_object_and_transform(component, transform))
+
+    for feature in object_knowledge.features:
+        obbs.append(get_obb_for_child_object_and_transform(feature, transform))
+
+    return obbs
+
+
 class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
     """
     This annotator shows the reference frame of an object and its components/features.
@@ -86,11 +110,15 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
                                       position_x=0.0, position_y=0.0, position_z=0.08,
                                       orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
                                       x_size=0.1, y_size=0.1, z_size=0.02)
+        mug_bottom = ObjectKnowledge(name="MugBottom",
+                                     position_x=0.0, position_y=0.0, position_z=-0.08,
+                                     orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
+                                     x_size=0.1, y_size=0.1, z_size=0.02)
         mug = ObjectKnowledge(name="Mug",
-                              x_size=0.1, y_size=0.1, z_size=0.18, features=[mug_opening])
+                              x_size=0.1, y_size=0.1, z_size=0.18, features=[mug_opening, mug_bottom])
 
         self.object_kb = ObjectKnowledgeBase()
-        self.object_kb.add_entries([mug_opening, mug])
+        self.object_kb.add_entries([mug_opening, mug, mug_bottom])
 
     def update(self):
         cloud = self.get_cas().get(CASViews.CLOUD)
@@ -105,29 +133,21 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         # Visualization has two steps:
         # 1) Visualize the object with the estimated pose
         # 2) Visualize components and features
+        # mug_opening_bb = get_obb_for_child_object_and_transform(self.object_kb.entries["MugOpening"], t)
+        # mug_bottom_bb = get_obb_for_child_object_and_transform(self.object_kb.entries["MugBottom"], t)
+        # mug_bb = get_obb_for_object_and_transform(self.object_kb.entries["Mug"], t)
+        obbs = get_obbs_for_object_and_childs(self.object_kb.entries["Mug"], t)
 
-        mug_opening_transform = get_transform_matrix_from_object_knowledge(self.object_kb.entries["MugOpening"])
-        mug_opening_transform = t @ mug_opening_transform
-        mug_opening_bb_size = get_bb_size_from_object_knowledge(self.object_kb.entries["MugOpening"])
-        mug_opening_bb = get_obb_from_size_and_transform(mug_opening_bb_size, mug_opening_transform)
-        mug_opening_bb.color = [1.0, 0, 0]
+        visualized_geometries = [cloud, object_frame]
+        visualized_geometries.extend(obbs)
 
-        mug_opening_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
-        mug_opening_frame.transform(mug_opening_transform)
-
-        # mug_bb_size = numpy.array([
-        #     self.object_kb.entries["Mug"].x_size,
-        #     self.object_kb.entries["Mug"].y_size,
-        #     self.object_kb.entries["Mug"].z_size,
-        # ])
-        # mug_bb = get_obb_from_size_and_transform(mug_bb_size, t)
-        mug_bb = get_obb_for_object_and_transform( self.object_kb.entries["Mug"], t)
-        geometries = [
-            {"name": "World frame", "geometry": object_frame},
-            {"name": "Cloud", "geometry": cloud},
-            {"name": "mugbb", "geometry": mug_bb},
-            {"name": "mugopeningbb", "geometry": mug_opening_bb},
-        ]
-        self.get_annotator_output_struct().set_geometries(geometries)
+        # geometries = [
+        #     {"name": "World frame", "geometry": object_frame},
+        #     {"name": "Cloud", "geometry": cloud},
+        #     {"name": "mugbb", "geometry": mug_bb},
+        #     {"name": "mugopeningbb", "geometry": mug_opening_bb},
+        #     {"name": "mugbottombb", "geometry": mug_bottom_bb},
+        # ]
+        self.get_annotator_output_struct().set_geometries(visualized_geometries)
 
         return py_trees.Status.SUCCESS
