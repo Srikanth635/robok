@@ -8,6 +8,3 @@ from robokudo.defs import Region3DWithName
 class ObjectKnowledge(Region3DWithName):
     components: List[Any] = field(default_factory=list)
     features: List[Any] = field(default_factory=list)
-
-
-

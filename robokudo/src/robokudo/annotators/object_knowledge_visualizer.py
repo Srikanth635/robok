@@ -1,6 +1,9 @@
 import copy
+from typing import Dict
+
 import py_trees
 import numpy
+import numpy.typing as npt
 import open3d as o3d
 
 import robokudo.annotators
@@ -8,8 +11,67 @@ import robokudo.annotators.core
 import robokudo.annotators.outputs
 from robokudo.cas import CASViews
 import robokudo.types.tf
+from robokudo.descriptors.object_knowledge.object_knowledge_iai_kitchen import ObjectKnowledge
 from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 import robokudo.utils.transform
+
+
+class ObjectKnowledgeBase:
+    def __init__(self):
+        self.entries: Dict[str, ObjectKnowledge] = dict()
+
+    def add_entry(self, entry):
+        if not hasattr(entry, "name"):
+            raise Exception("Can't read name from SemanticMapEntry")
+
+        self.entries[entry.name] = entry
+
+    def add_entries(self, entries: list):
+        for entry in entries:
+            self.add_entry(entry)
+
+
+def get_transform_matrix_from_object_knowledge(ok: ObjectKnowledge):
+    return robokudo.utils.transform.get_transform_matrix_from_q(
+        quaternion=[ok.orientation_x, ok.orientation_y, ok.orientation_z, ok.orientation_w],
+        translation=[ok.position_x, ok.position_y, ok.position_z]
+    )
+
+
+def get_bb_size_from_object_knowledge(ok: ObjectKnowledge):
+    return numpy.array([ok.x_size, ok.y_size, ok.z_size])
+
+
+def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray) -> o3d.geometry.OrientedBoundingBox:
+    """
+
+    :param bb_size: Numpy array with 3 elements for BoundingBox size in X,Y,Z
+    :param transform: 4x4 numpy array
+    :return: o3d.geometry.OrientedBoundingBox
+    """
+    return o3d.geometry.OrientedBoundingBox(
+        center=robokudo.utils.transform.get_translation_from_transform_matrix(transform),
+        R=robokudo.utils.transform.get_rotation_from_transform_matrix(transform),
+        extent=bb_size)
+
+
+def get_obb_for_object_and_transform(object_knowledge: ObjectKnowledge, transform: npt.NDArray) \
+        -> o3d.geometry.OrientedBoundingBox:
+    """
+    Get an OBB only for THIS object and not any descendants.
+
+    :param object_knowledge:
+    :param transform: Transformation matrix describing the position of the object.
+                      This is usually used for objects that have been perceived and do not have fixed
+                      Position/Orientation information.
+    :return: A OrientedBoundingbox
+    """
+    mug_bb_size = numpy.array([
+        object_knowledge.x_size,
+        object_knowledge.y_size,
+        object_knowledge.z_size
+    ])
+    return get_obb_from_size_and_transform(mug_bb_size, transform)
 
 
 class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
@@ -19,6 +81,16 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
 
     def __init__(self, name="ObjectKnowledgeVisualizer"):
         super().__init__(name)
+
+        mug_opening = ObjectKnowledge(name="MugOpening",
+                                      position_x=0.0, position_y=0.0, position_z=0.08,
+                                      orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
+                                      x_size=0.1, y_size=0.1, z_size=0.02)
+        mug = ObjectKnowledge(name="Mug",
+                              x_size=0.1, y_size=0.1, z_size=0.18, features=[mug_opening])
+
+        self.object_kb = ObjectKnowledgeBase()
+        self.object_kb.add_entries([mug_opening, mug])
 
     def update(self):
         cloud = self.get_cas().get(CASViews.CLOUD)
@@ -30,9 +102,31 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         )
         object_frame.transform(t)
 
+        # Visualization has two steps:
+        # 1) Visualize the object with the estimated pose
+        # 2) Visualize components and features
+
+        mug_opening_transform = get_transform_matrix_from_object_knowledge(self.object_kb.entries["MugOpening"])
+        mug_opening_transform = t @ mug_opening_transform
+        mug_opening_bb_size = get_bb_size_from_object_knowledge(self.object_kb.entries["MugOpening"])
+        mug_opening_bb = get_obb_from_size_and_transform(mug_opening_bb_size, mug_opening_transform)
+        mug_opening_bb.color = [1.0, 0, 0]
+
+        mug_opening_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
+        mug_opening_frame.transform(mug_opening_transform)
+
+        # mug_bb_size = numpy.array([
+        #     self.object_kb.entries["Mug"].x_size,
+        #     self.object_kb.entries["Mug"].y_size,
+        #     self.object_kb.entries["Mug"].z_size,
+        # ])
+        # mug_bb = get_obb_from_size_and_transform(mug_bb_size, t)
+        mug_bb = get_obb_for_object_and_transform( self.object_kb.entries["Mug"], t)
         geometries = [
             {"name": "World frame", "geometry": object_frame},
             {"name": "Cloud", "geometry": cloud},
+            {"name": "mugbb", "geometry": mug_bb},
+            {"name": "mugopeningbb", "geometry": mug_opening_bb},
         ]
         self.get_annotator_output_struct().set_geometries(geometries)
 
