@@ -1,6 +1,7 @@
 import copy
 from typing import Dict, List
 
+import cv2
 import py_trees
 import numpy
 import numpy.typing as npt
@@ -120,6 +121,26 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         self.object_kb = ObjectKnowledgeBase()
         self.object_kb.add_entries([mug_opening, mug, mug_bottom])
 
+    def get_2d_corner_points_from_3d_bb(self, object_bb):
+        # Create the 2D Boundingbox/ROI based on the OBB
+        pc_cam_intrinsics = self.get_cas().get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
+        assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
+        k = pc_cam_intrinsics.intrinsic_matrix
+        corner_points = numpy.asarray(object_bb.get_box_points())
+        uvd = corner_points @ k.T
+        corner_points_in_2d_x = (uvd[:, 0] / uvd[:, 2]).astype(int)
+        corner_points_in_2d_y = (uvd[:, 1] / uvd[:, 2]).astype(int)
+        # We have to respect the ratio of the depth and rgb image to properly project back.
+        # Invert from RGB-> Depth to Depth->RGB
+        color2depth_ratio = self.get_cas().get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
+        depth2color_ratio = (1 / color2depth_ratio[0], 1 / color2depth_ratio[1])
+        x_scaled = (corner_points_in_2d_x * depth2color_ratio[0]).astype(int)
+        y_scaled = (corner_points_in_2d_y * depth2color_ratio[1]).astype(int)
+        corner_points_in_2d_xy = numpy.stack((x_scaled, y_scaled), axis=1)
+
+        # 0: x, 1: y, 2: w, 3: h
+        return cv2.boundingRect(corner_points_in_2d_xy)
+
     def update(self):
         cloud = self.get_cas().get(CASViews.CLOUD)
         object_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
@@ -137,6 +158,9 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         # mug_bottom_bb = get_obb_for_child_object_and_transform(self.object_kb.entries["MugBottom"], t)
         # mug_bb = get_obb_for_object_and_transform(self.object_kb.entries["Mug"], t)
         obbs = get_obbs_for_object_and_childs(self.object_kb.entries["Mug"], t)
+
+        for o in obbs:
+            self.get_2d_corner_points_from_3d_bb(o)
 
         visualized_geometries = [cloud, object_frame]
         visualized_geometries.extend(obbs)
