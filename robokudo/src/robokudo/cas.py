@@ -89,7 +89,8 @@ class CAS:
     def filter_annotations_by_type(self, type_to_include):
         return CAS.filter_by_type(type_to_include, self.annotations)
 
-    def _filter_objects(self, objects, criteria):
+    @staticmethod
+    def _filter_objects(objects, criteria):
         """
         Filters a list of objects based on specified criteria.
 
