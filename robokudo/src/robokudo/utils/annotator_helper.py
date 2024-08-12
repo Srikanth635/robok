@@ -218,3 +218,13 @@ def resize_mask(annotator: robokudo.annotators.core.BaseAnnotator, mask: npt.NDA
                                   fy=1 / c2d_ratio_y, interpolation=cv2.INTER_NEAREST)
 
     return resized_mask
+
+
+def generate_source_name(annotator: robokudo.annotators.core.BaseAnnotator) -> str:
+    """
+    Helper to create the standard name for the 'source' field of Annotations.
+
+    :param annotator: The annotator to generate the source name for
+    :return: The source name as string
+    """
+    return type(annotator).__name__
