@@ -13,23 +13,9 @@ import robokudo.annotators.outputs
 from robokudo.cas import CASViews
 import robokudo.types.tf
 from robokudo.descriptors.object_knowledge.object_knowledge_iai_kitchen import ObjectKnowledge
+from robokudo.utils.module_loader import ModuleLoader
 from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 import robokudo.utils.transform
-
-
-class ObjectKnowledgeBase:
-    def __init__(self):
-        self.entries: Dict[str, ObjectKnowledge] = dict()
-
-    def add_entry(self, entry):
-        if not hasattr(entry, "name"):
-            raise Exception("Can't read name from SemanticMapEntry")
-
-        self.entries[entry.name] = entry
-
-    def add_entries(self, entries: list):
-        for entry in entries:
-            self.add_entry(entry)
 
 
 def get_transform_matrix_from_object_knowledge(ok: ObjectKnowledge):
@@ -87,14 +73,16 @@ def get_obb_for_child_object_and_transform(object_knowledge: ObjectKnowledge, pa
 
 
 def get_obbs_for_object_and_childs(object_knowledge: ObjectKnowledge, transform: npt.NDArray) \
-        -> List[o3d.geometry.OrientedBoundingBox]:
-    obbs = [get_obb_for_object_and_transform(object_knowledge, transform)]
+        -> Dict[str, o3d.geometry.OrientedBoundingBox]:
+    obbs = {
+        object_knowledge.name: get_obb_for_object_and_transform(object_knowledge, transform)
+    }
 
     for component in object_knowledge.components:
-        obbs.append(get_obb_for_child_object_and_transform(component, transform))
+        obbs[component.name] = get_obb_for_child_object_and_transform(component, transform)
 
     for feature in object_knowledge.features:
-        obbs.append(get_obb_for_child_object_and_transform(feature, transform))
+        obbs[feature.name] = get_obb_for_child_object_and_transform(feature, transform)
 
     return obbs
 
@@ -104,22 +92,24 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
     This annotator shows the reference frame of an object and its components/features.
     """
 
-    def __init__(self, name="ObjectKnowledgeVisualizer"):
-        super().__init__(name)
+    class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        class Parameters:
+            def __init__(self):
+                self.object_knowledge_base_ros_package = "robokudo"
+                self.object_knowledge_base_name = "object_knowledge_iai_kitchen"
 
-        mug_opening = ObjectKnowledge(name="MugOpening",
-                                      position_x=0.0, position_y=0.0, position_z=0.08,
-                                      orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
-                                      x_size=0.1, y_size=0.1, z_size=0.02)
-        mug_bottom = ObjectKnowledge(name="MugBottom",
-                                     position_x=0.0, position_y=0.0, position_z=-0.08,
-                                     orientation_x=0, orientation_y=0, orientation_z=0, orientation_w=1,
-                                     x_size=0.1, y_size=0.1, z_size=0.02)
-        mug = ObjectKnowledge(name="Mug",
-                              x_size=0.1, y_size=0.1, z_size=0.18, features=[mug_opening, mug_bottom])
+        parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
-        self.object_kb = ObjectKnowledgeBase()
-        self.object_kb.add_entries([mug_opening, mug, mug_bottom])
+    def __init__(self, name="ObjectKnowledgeVisualizer", descriptor=Descriptor()):
+        super().__init__(name, descriptor)
+        self.object_kb = None
+        self.load_object_knowledge_base()
+
+    def load_object_knowledge_base(self) -> None:
+        module_loader = ModuleLoader()
+        self.object_kb = module_loader.load_object_knowledge_base(
+            self.descriptor.parameters.object_knowledge_base_ros_package,
+            self.descriptor.parameters.object_knowledge_base_name)
 
     def get_2d_corner_points_from_3d_bb(self, object_bb):
         # Create the 2D Boundingbox/ROI based on the OBB
@@ -142,6 +132,7 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         return cv2.boundingRect(corner_points_in_2d_xy)
 
     def update(self):
+        self.load_object_knowledge_base()
         cloud = self.get_cas().get(CASViews.CLOUD)
         object_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
         t = robokudo.utils.transform.get_transform_matrix(
@@ -154,16 +145,15 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         # Visualization has two steps:
         # 1) Visualize the object with the estimated pose
         # 2) Visualize components and features
-        # mug_opening_bb = get_obb_for_child_object_and_transform(self.object_kb.entries["MugOpening"], t)
-        # mug_bottom_bb = get_obb_for_child_object_and_transform(self.object_kb.entries["MugBottom"], t)
-        # mug_bb = get_obb_for_object_and_transform(self.object_kb.entries["Mug"], t)
         obbs = get_obbs_for_object_and_childs(self.object_kb.entries["Mug"], t)
+        obbs_list = []
 
-        for o in obbs:
-            self.get_2d_corner_points_from_3d_bb(o)
+        for o_key, o_value in obbs.items():
+            self.get_2d_corner_points_from_3d_bb(o_value)
+            obbs_list.append(o_value)
 
         visualized_geometries = [cloud, object_frame]
-        visualized_geometries.extend(obbs)
+        visualized_geometries.extend(obbs_list)
 
         # geometries = [
         #     {"name": "World frame", "geometry": object_frame},
