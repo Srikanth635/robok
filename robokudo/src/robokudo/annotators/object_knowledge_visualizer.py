@@ -253,6 +253,7 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
                     obbs_list.append(o_value)
 
                 parthood_annotations = self.generate_parthood_hypotheses(object_knowledge, object_transform)
+                object_hypothesis.annotations.extend(parthood_annotations)
                 # self.get_cas().annotations.extend(parthood_annotations)
 
 
