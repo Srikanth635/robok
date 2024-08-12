@@ -11,10 +11,12 @@ import py_trees
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
+import robokudo.types.annotation
 import robokudo.types.cv
 import robokudo.types.tf
 import robokudo.utils.annotator_helper
 import robokudo.utils.transform
+import robokudo.utils.type_conversion
 from robokudo.cas import CASViews
 from robokudo.descriptors.object_knowledge.object_knowledge_iai_kitchen import ObjectKnowledge
 from robokudo.object_knowledge_base import BaseObjectKnowledgeBase
@@ -210,29 +212,60 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         self.load_object_knowledge_base()
         cloud = self.get_cas().get(CASViews.CLOUD)
         color = self.get_cas().get_copy(CASViews.COLOR_IMAGE)
+
+        # Look for objects with classifications and check if we have ObjectKnowledge about them
+
+        object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
+
         object_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
-        t = robokudo.utils.transform.get_transform_matrix(
-            robokudo.utils.transform.get_rotation_matrix_from_q(
-                [0.5745206288180745, 0.666488383502241, -0.3599883019817597, 0.31004468090154913]),
-            numpy.array([0.2020410562464292, -0.10916767217331147, 1.095503650235392])
-        )
-        object_frame.transform(t)
+        obbs_list = []
+
+        for object_hypothesis in object_hypotheses:
+            classification = None
+            pose = None
+
+            for annotation in object_hypothesis.annotations:
+                # This assumes that we have a proper classification
+                # and that it's the first one in the list of annotations
+                if (isinstance(annotation, robokudo.types.annotation.Classification)
+                        and annotation.classname in self.object_kb.entries
+                        and classification is None):
+                    classification = annotation
+                    continue
+
+                if (isinstance(annotation, robokudo.types.annotation.PoseAnnotation)
+                        and pose is None):
+                    pose = annotation
+                    continue
+
+            if classification and pose:
+                self.rk_logger.info(f"Adding information for {classification.classname}")
+                object_knowledge = self.object_kb.entries[classification.classname]
+                object_transform = robokudo.utils.type_conversion.get_transform_matrix_from_pose_annotation(pose)
+                object_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
+                object_frame.transform(object_transform)
+                obbs = get_obbs_for_object_and_childs(object_knowledge, object_transform)
+
+                draw_wireframe_of_obb_into_image(self.get_cas(), color, obbs[classification.classname])
+
+                for o_key, o_value in obbs.items():
+                    get_2d_corner_points_from_3d_bb(self.get_cas(), o_value)
+                    obbs_list.append(o_value)
+
+                parthood_annotations = self.generate_parthood_hypotheses(object_knowledge, object_transform)
+                # self.get_cas().annotations.extend(parthood_annotations)
+
+
+        # t = robokudo.utils.transform.get_transform_matrix(
+        #     robokudo.utils.transform.get_rotation_matrix_from_q(
+        #         [0.5745206288180745, 0.666488383502241, -0.3599883019817597, 0.31004468090154913]),
+        #     numpy.array([0.2020410562464292, -0.10916767217331147, 1.095503650235392])
+        # )
 
         # Visualization has two steps:
         # 1) Visualize the object with the estimated pose
         # 2) Visualize components and features
-        mug_kb = self.object_kb.entries["Mug"]
-        obbs = get_obbs_for_object_and_childs(mug_kb, t)
-        obbs_list = []
-
-        draw_wireframe_of_obb_into_image(self.get_cas(), color, obbs["Mug"])
-
-        for o_key, o_value in obbs.items():
-            get_2d_corner_points_from_3d_bb(self.get_cas(), o_value)
-            obbs_list.append(o_value)
-
-        parthood_annotations = self.generate_parthood_hypotheses(mug_kb, t)
-        self.get_cas().annotations.extend(parthood_annotations)
+        # mug_kb = self.object_kb.entries["Mug"]
 
         visualized_geometries = [cloud, object_frame]
         visualized_geometries.extend(obbs_list)
