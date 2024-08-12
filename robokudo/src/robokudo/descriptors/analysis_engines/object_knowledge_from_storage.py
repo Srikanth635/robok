@@ -37,6 +37,9 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         sod.parameters.bounding_box_height = 106
         sod.parameters.create_pose_annotation = True
         sod.parameters.pose_use_euler_angles = False
+        sod.parameters.position_x = 0.2020410562464292
+        sod.parameters.position_y = -0.10916767217331147
+        sod.parameters.position_z = 1.095503650235392
         sod.parameters.rotation_x = 0.5745206288180745
         sod.parameters.rotation_y = 0.666488383502241
         sod.parameters.rotation_z = -0.3599883019817597
