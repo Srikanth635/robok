@@ -14,6 +14,7 @@ class RobokudoModuleType(Enum):
     CameraConfig = Path("descriptors").joinpath("camera_configs")
     IO = Path("io")
     SemanticMap = Path("descriptors").joinpath("semantic_maps")
+    ObjectKnowledgeBase = Path("descriptors").joinpath("object_knowledge")
     TreeComponents = Path("tree_components")
     Types = Path("types")
     Utils = Path("utils")
@@ -243,6 +244,34 @@ class ModuleLoader:
                                           module_name=module_name)
         # todo: write loader for annotator
         return None
+
+    def load_object_knowledge_base(self, ros_pkg_name: str, module_name: str):
+        """
+        Load an ObjectKnowledgeBase given the module name and the ros package name.
+
+        The path to the AE within the package is meant to be:
+        $package_path/src/PACKAGE_NAME/descriptors/object_knowledge/.
+
+        Parameters
+        ----------
+        ros_pkg_name : str
+            name of the ros package where the semantic map is located
+        module_name: str
+            name of the module to load, e.g. the name of a object knowledge base
+
+        Returns
+        -------
+        object_knowledge_base
+            The object knowledge base
+        """
+        module_name = f"{module_name}.py"
+        module_type = RobokudoModuleType.ObjectKnowledgeBase
+
+        loaded_module = self._load_module(ros_pkg_name=ros_pkg_name, module_type=module_type,
+                                          module_name=module_name)
+        loaded_object_knowledge_base = loaded_module.ObjectKnowledgeBase()
+        return loaded_object_knowledge_base
+
 
     def load_semantic_map(self, ros_pkg_name: str, module_name: str):
         """
