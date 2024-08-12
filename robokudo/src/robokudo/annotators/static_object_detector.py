@@ -41,6 +41,8 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 # Please note that poses are defined relative to the camera frame
                 self.create_pose_annotation = False
                 self.pose_use_euler_angles = True
+                # If this is a true, a mask based on the ROI will be generated that marks every pixel as ON
+                self.create_mask = True
 
                 self.position_x = 0.0
                 self.position_y = 0.0
@@ -172,6 +174,9 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         object_hypothesis.roi.roi.pos.y = self.descriptor.parameters.bounding_box_y
         object_hypothesis.roi.roi.width = self.descriptor.parameters.bounding_box_width
         object_hypothesis.roi.roi.height = self.descriptor.parameters.bounding_box_height
+        if self.descriptor.parameters.create_mask:
+            object_hypothesis.roi.mask = np.ones((object_hypothesis.roi.roi.height,
+                                                  object_hypothesis.roi.roi.width), dtype=np.uint8) * 255
 
         classification_annotation = robokudo.types.annotation.Classification()
         classification_annotation.classname = self.descriptor.parameters.class_name
