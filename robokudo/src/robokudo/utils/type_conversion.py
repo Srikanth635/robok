@@ -5,6 +5,7 @@ import rospy_message_converter.message_converter
 import robokudo.types.annotation
 import robokudo.utils.transform
 
+
 def ros_cam_info_to_dict(cam_info):
     return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
 
@@ -64,6 +65,7 @@ def get_geometry_msgs_pose_stamped_from_position_annotation(
 
     return pose_stamped
 
+
 def get_transform_matrix_from_pose_annotation(pose_annotation: robokudo.types.annotation.PoseAnnotation):
     t = robokudo.utils.transform.get_transform_matrix(
         robokudo.utils.transform.get_rotation_matrix_from_q([
@@ -77,5 +79,3 @@ def get_transform_matrix_from_pose_annotation(pose_annotation: robokudo.types.an
             pose_annotation.translation[2]])
     )
     return t
-
-
