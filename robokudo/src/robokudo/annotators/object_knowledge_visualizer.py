@@ -254,8 +254,8 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
 
                 parthood_annotations = self.generate_parthood_hypotheses(object_knowledge, object_transform)
                 object_hypothesis.annotations.extend(parthood_annotations)
-                # self.get_cas().annotations.extend(parthood_annotations)
-
+                # Also add the annotations to the CAS annotations such that annotators can pick them up
+                self.get_cas().annotations.extend(parthood_annotations)
 
         # t = robokudo.utils.transform.get_transform_matrix(
         #     robokudo.utils.transform.get_rotation_matrix_from_q(
