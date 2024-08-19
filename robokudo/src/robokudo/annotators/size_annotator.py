@@ -123,9 +123,9 @@ class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
             size_annotation.y_length = y
             size_annotation.z_length = z
 
-            self.rk_logger.info(
-                f"x length: {x}, y_length {y}, z_length {z}"
-                f" of type object: {oh.classification.classname}")
+            # self.rk_logger.info(
+            #     f"x length: {x}, y_length {y}, z_length {z}"
+            #     f" of type object: {oh.classification.classname}")
             oh.annotations.append(size_annotation)
             vis_geometries.extend([cluster_obb, pcd])
 
