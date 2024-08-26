@@ -74,6 +74,17 @@ def get_scaled_color_image_for_depth_image(cas: robokudo.cas.CAS, color_image: n
     return resized_color
 
 
+def get_scale_coordinates(color2depth_ratio: tuple, coordinates: tuple) -> tuple:
+    if not color2depth_ratio:
+        raise RuntimeError("No Color to Depth Ratio set. Can't continue.")
+
+    if color2depth_ratio == (1, 1):
+        return coordinates
+
+    return (color2depth_ratio[0] * coordinates[0],
+            color2depth_ratio[1] * coordinates[1])
+
+
 def get_hsv_for_rgb_color(rgb: tuple) -> npt.NDArray:
     return cv2.cvtColor(numpy.uint8([[list(rgb)]]), cv2.COLOR_RGB2HSV_FULL)
 
