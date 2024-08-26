@@ -49,6 +49,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 # Please note that poses are defined relative to the camera frame
                 self.create_pose_annotation = False
                 self.pose_use_euler_angles = True
+                self.pose_in_world_coordinates = False
                 # If this is a true, a mask based on the ROI will be generated that marks every pixel as ON
                 self.create_mask = True
 
@@ -75,6 +76,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.descriptor.parameters.detect_object_from_object_knowledge = config['detect_object_from_object_knowledge']
 
         self.descriptor.parameters.create_pose_annotation = config['create_pose_annotation']
+        self.descriptor.parameters.pose_in_world_coordinates = config['pose_in_world_coordinates']
         self.descriptor.parameters.pose_use_euler_angles = config['pose_use_euler_angles']
         self.descriptor.parameters.position_x = config['position_x']
         self.descriptor.parameters.position_y = config['position_y']
@@ -114,6 +116,8 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.ddynrec.add_variable("pose_use_euler_angles",
                                   "Interpret Rotation values as Euler Angles (or Quat if false) ",
                                   self.descriptor.parameters.pose_use_euler_angles)
+        self.ddynrec.add_variable("pose_in_world_coordinates", "Pose is defined in world coordinates",
+                                  self.descriptor.parameters.pose_in_world_coordinates)
 
         # In euler mode, we can rotate by max 2*math.pi =~ 6.5
         self.ddynrec.add_variable("position_x", "Pose.Position.X", self.descriptor.parameters.position_x, -12, 12)
@@ -146,29 +150,23 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
             raise Exception(
                 "No color to depth ratio set by your camera driver! Can't scale image for Point Cloud creation.")
 
+        if self.descriptor.parameters.pose_in_world_coordinates:
+            try:
+                cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
+            except:
+                self.rk_logger.warning("Couldn't find viewpoint in the CAS")
+                return py_trees.Status.FAILURE
+
+            assert (isinstance(cam_to_world_transform, robokudo.types.tf.StampedTransform))
+
         # Cluster creation
         # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
         # https://github.com/isl-org/Open3D/issues/1662
-        # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
-        # depth_masked = copy.deepcopy(self.depth)
-        mask = np.zeros_like(self.depth, dtype=np.uint8)
 
-        x1 = self.descriptor.parameters.bounding_box_x
-        x2 = self.descriptor.parameters.bounding_box_x + self.descriptor.parameters.bounding_box_width
-        y1 = self.descriptor.parameters.bounding_box_y
-        y2 = self.descriptor.parameters.bounding_box_y + self.descriptor.parameters.bounding_box_height
-
-        # Respect possible color2depth scaling also for BoundingBox coordinates
-        color2depth_ratio = self.get_cas().get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
-        (sx1, sy1) = robokudo.utils.cv_helper.get_scale_coordinates(color2depth_ratio, (x1, y1))
-        (sx2, sy2) = robokudo.utils.cv_helper.get_scale_coordinates(color2depth_ratio, (x2, y2))
-
-        mask[int(sy1): int(sy2), int(sx1): int(sx2)] = 255
-
-        cloud = robokudo.utils.o3d_helper.get_cloud_from_rgb_depth_and_mask(color_rgb, self.depth,
-                                                                            mask, self.cam_intrinsics,
-                                                                            mask_true_val=255)
+        # TODO - Decide if we use ObjectKnowledge. In that case, we'll backproject the 3D BB
+        #        of the object to get the 2D BB and the Cloud
+        cloud = self.get_cloud_from_2d_bb_roi(color_rgb)
 
         object_hypotheses = []
 
@@ -196,23 +194,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         object_hypothesis.annotations.append(classification_annotation)
 
         if self.descriptor.parameters.create_pose_annotation:
-            pose_annotation = robokudo.types.annotation.PoseAnnotation()
-            pose_annotation.source = 'StaticObjectDetectorAnnotator'
-            pose_annotation.translation = [self.descriptor.parameters.position_x,
-                                           self.descriptor.parameters.position_y, self.descriptor.parameters.position_z]
-
-            if self.descriptor.parameters.pose_use_euler_angles:
-                rot_matrix = get_rotation_matrix_from_euler_angles(self.descriptor.parameters.rotation_x,
-                                                                   self.descriptor.parameters.rotation_y,
-                                                                   self.descriptor.parameters.rotation_z)
-                pose_annotation.rotation = list(
-                    robokudo.utils.transform.get_quaternion_from_rotation_matrix(rot_matrix))
-            else:
-                # Interpret values directly as a quaternion
-                pose_annotation.rotation = [self.descriptor.parameters.rotation_x,
-                                            self.descriptor.parameters.rotation_y,
-                                            self.descriptor.parameters.rotation_z,
-                                            self.descriptor.parameters.rotation_w]
+            pose_annotation = self.create_pose_annotation()
 
             object_hypothesis.annotations.append(pose_annotation)
 
@@ -244,3 +226,70 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.Status.SUCCESS
+
+    def create_pose_annotation(self):
+        pose_annotation = robokudo.types.annotation.PoseAnnotation()
+        pose_annotation.source = 'StaticObjectDetectorAnnotator'
+
+        if self.descriptor.parameters.pose_in_world_coordinates:
+            cam_to_world_transform = self.get_cas().get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
+
+            cam_to_world_transform_matrix = robokudo.utils.transform.get_transform_matrix_from_q(
+                cam_to_world_transform.rotation,
+                cam_to_world_transform.translation)
+            transform_matrix = numpy.linalg.inv(cam_to_world_transform_matrix)
+
+            # Check if we use Euler Angles/RPY before creating the transform
+            rotation_list = self.get_rotation_list_based_on_parameters()
+
+            object_transform_in_world = robokudo.utils.transform.get_transform_matrix_from_q(
+                numpy.array(rotation_list),
+                numpy.array([self.descriptor.parameters.position_x,
+                             self.descriptor.parameters.position_y, self.descriptor.parameters.position_z]))
+
+            pose_in_cam = transform_matrix @ object_transform_in_world
+            pose_annotation.translation = list(
+                robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_cam))
+            pose_annotation.rotation = list(
+                robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_cam))
+
+            return pose_annotation
+
+        # creates a PoseAnnotation
+        pose_annotation.translation = [self.descriptor.parameters.position_x,
+                                       self.descriptor.parameters.position_y, self.descriptor.parameters.position_z]
+        pose_annotation.rotation = self.get_rotation_list_based_on_parameters()
+
+        return pose_annotation
+
+    def get_rotation_list_based_on_parameters(self):
+        rotation_list = None
+        if self.descriptor.parameters.pose_use_euler_angles:
+            rot_matrix = get_rotation_matrix_from_euler_angles(self.descriptor.parameters.rotation_x,
+                                                               self.descriptor.parameters.rotation_y,
+                                                               self.descriptor.parameters.rotation_z)
+            rotation_list = list(
+                robokudo.utils.transform.get_quaternion_from_rotation_matrix(rot_matrix))
+        else:
+            # Interpret values directly as a quaternion
+            rotation_list = [self.descriptor.parameters.rotation_x,
+                             self.descriptor.parameters.rotation_y,
+                             self.descriptor.parameters.rotation_z,
+                             self.descriptor.parameters.rotation_w]
+        return rotation_list
+
+    def get_cloud_from_2d_bb_roi(self, color_rgb):
+        mask = np.zeros_like(self.depth, dtype=np.uint8)
+        x1 = self.descriptor.parameters.bounding_box_x
+        x2 = self.descriptor.parameters.bounding_box_x + self.descriptor.parameters.bounding_box_width
+        y1 = self.descriptor.parameters.bounding_box_y
+        y2 = self.descriptor.parameters.bounding_box_y + self.descriptor.parameters.bounding_box_height
+        # Respect possible color2depth scaling also for BoundingBox coordinates
+        color2depth_ratio = self.get_cas().get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
+        (sx1, sy1) = robokudo.utils.cv_helper.get_scale_coordinates(color2depth_ratio, (x1, y1))
+        (sx2, sy2) = robokudo.utils.cv_helper.get_scale_coordinates(color2depth_ratio, (x2, y2))
+        mask[int(sy1): int(sy2), int(sx1): int(sx2)] = 255
+        cloud = robokudo.utils.o3d_helper.get_cloud_from_rgb_depth_and_mask(color_rgb, self.depth,
+                                                                            mask, self.cam_intrinsics,
+                                                                            mask_true_val=255)
+        return cloud
