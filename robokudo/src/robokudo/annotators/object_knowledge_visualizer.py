@@ -165,15 +165,30 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
             self.descriptor.parameters.object_knowledge_base_ros_package,
             self.descriptor.parameters.object_knowledge_base_name)
 
+    def clamp_bounding_rect(self, bounding_rect, image_width, image_height):
+        x, y, w, h = bounding_rect
+
+        # Clamp the x and y values to be within the image boundaries
+        x = max(0, min(x, image_width - 1))
+        y = max(0, min(y, image_height - 1))
+
+        # Adjust the width and height to ensure the rectangle stays within bounds
+        if x + w > image_width:
+            w = image_width - x
+        if y + h > image_height:
+            h = image_height - y
+
+        return x, y, w, h
+
     def fill_parthood_hypothesis(self, ph: ParthoodHypothesis, object_knowledge: ObjectKnowledge,
-                                 transform: npt.NDArray) -> None:
+                                 transform: npt.NDArray) -> bool:
         """
         Insert into a given ParthoodHypothesis the information that can be extracted from the object knowledge
 
         :param ph: A ParthoodHypothesis or one of its childs.
         :param object_knowledge:
         :param transform: Transform between cam and parent object
-        :return: None
+        :return: bool: True if parthood hypothesis could be generated, False otherwise
         """
         ph.name = object_knowledge.name
         ph.source = robokudo.utils.annotator_helper.generate_source_name(self)
@@ -182,6 +197,20 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
 
         obb = get_obb_for_child_object_and_transform(object_knowledge, transform)
         corner_points = get_2d_bounding_rect_from_3d_bb(self.get_cas(), obb)
+
+        image_height = self.get_cas().get(CASViews.COLOR_IMAGE).shape[0]
+        image_width = self.get_cas().get(CASViews.COLOR_IMAGE).shape[1]
+
+        # Check if ROI starts out of bounds - In that case, we'll skip this Object Hypothesis
+        if corner_points[0] > image_width or corner_points[1] > image_height:
+            return False
+
+        # Check if the estimated Width and Height of the BB are even bigger than the image
+        if corner_points[2] > image_width or corner_points[3] > image_height:
+            return False
+
+        corner_points = self.clamp_bounding_rect(corner_points, image_width=image_width, image_height=image_height)
+
         roi = robokudo.types.cv.ImageROI()
         roi.roi.pos.x = corner_points[0]
         roi.roi.pos.y = corner_points[1]
@@ -191,6 +220,7 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         # Generate a full mask for now. There shouldn't be too much background on Parthood Images.
         # Otherwise, TODO: look into a precision-mode optimization like in the yolo annotator.
         ph.roi.mask = np.ones((roi.roi.height, roi.roi.width), dtype=np.uint8) * 255
+        return True
 
     def generate_parthood_hypotheses(self, object_knowledge: ObjectKnowledge, transform: npt.NDArray):
         if not BaseObjectKnowledgeBase.has_parthood_childs(object_knowledge):
@@ -198,13 +228,13 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         annotations = []
         for component in object_knowledge.components:
             pch = ParthoodComponentHypothesis()
-            self.fill_parthood_hypothesis(pch, component, transform)
-            annotations.append(pch)
+            if self.fill_parthood_hypothesis(pch, component, transform):
+                annotations.append(pch)
 
         for feature in object_knowledge.features:
             pfh = ParthoodFeatureHypothesis()
-            self.fill_parthood_hypothesis(pfh, feature, transform)
-            annotations.append(pfh)
+            if self.fill_parthood_hypothesis(pfh, feature, transform):
+                annotations.append(pfh)
 
         return annotations
 
