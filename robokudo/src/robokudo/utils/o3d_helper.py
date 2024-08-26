@@ -31,6 +31,54 @@ def transform_obb_relative_to_obb_center(input_obb, target_obb, transform: npt.N
     return transformed_obb
 
 
+def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray) -> o3d.geometry.OrientedBoundingBox:
+    """
+
+    :param bb_size: Numpy array with 3 elements for BoundingBox size in X,Y,Z
+    :param transform: 4x4 numpy array
+    :return: o3d.geometry.OrientedBoundingBox
+    """
+    return o3d.geometry.OrientedBoundingBox(
+        center=robokudo.utils.transform.get_translation_from_transform_matrix(transform),
+        R=robokudo.utils.transform.get_rotation_from_transform_matrix(transform),
+        extent=bb_size)
+
+
+def get_2d_corner_points_from_3d_bb(cas: robokudo.cas.CAS,
+                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.boundingRect:
+    # Create the 2D Boundingbox/ROI based on the OBB
+    pc_cam_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
+    assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
+    k = pc_cam_intrinsics.intrinsic_matrix
+    corner_points = numpy.asarray(object_bb.get_box_points())
+    uvd = corner_points @ k.T
+    corner_points_in_2d_x = (uvd[:, 0] / uvd[:, 2]).astype(int)
+    corner_points_in_2d_y = (uvd[:, 1] / uvd[:, 2]).astype(int)
+    # We have to respect the ratio of the depth and rgb image to properly project back.
+    # Invert from RGB-> Depth to Depth->RGB
+    color2depth_ratio = cas.get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
+    depth2color_ratio = (1 / color2depth_ratio[0], 1 / color2depth_ratio[1])
+    x_scaled = (corner_points_in_2d_x * depth2color_ratio[0]).astype(int)
+    y_scaled = (corner_points_in_2d_y * depth2color_ratio[1]).astype(int)
+    corner_points_in_2d_xy = numpy.stack((x_scaled, y_scaled), axis=1)
+    return corner_points_in_2d_xy
+
+
+def get_2d_bounding_rect_from_3d_bb(cas: robokudo.cas.CAS,
+                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.boundingRect:
+    """
+    Get a cv2.boundingRect which represents the space taken by a open3d boundingbox.
+    Perspective projection and color2depth ratio is taken into account.
+
+    :param cas:
+    :param object_bb:
+    :return: cv2.boundingRect
+    """
+    corner_points_in_2d_xy = get_2d_corner_points_from_3d_bb(cas, object_bb)
+    # 0: x, 1: y, 2: w, 3: h
+    return cv2.boundingRect(corner_points_in_2d_xy)
+
+
 def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
                              mask_scale_factor=None, crop_to_ref=None):
     """

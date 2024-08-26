@@ -18,24 +18,12 @@ import robokudo.utils.annotator_helper
 import robokudo.utils.knowledge
 import robokudo.utils.transform
 import robokudo.utils.type_conversion
+import robokudo.utils.o3d_helper
 from robokudo.cas import CASViews
 from robokudo.descriptors.object_knowledge.object_knowledge_iai_kitchen import ObjectKnowledge
 from robokudo.object_knowledge_base import BaseObjectKnowledgeBase
 from robokudo.types.scene import ParthoodComponentHypothesis, ParthoodHypothesis, ParthoodFeatureHypothesis
 from robokudo.utils.module_loader import ModuleLoader
-
-
-def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray) -> o3d.geometry.OrientedBoundingBox:
-    """
-
-    :param bb_size: Numpy array with 3 elements for BoundingBox size in X,Y,Z
-    :param transform: 4x4 numpy array
-    :return: o3d.geometry.OrientedBoundingBox
-    """
-    return o3d.geometry.OrientedBoundingBox(
-        center=robokudo.utils.transform.get_translation_from_transform_matrix(transform),
-        R=robokudo.utils.transform.get_rotation_from_transform_matrix(transform),
-        extent=bb_size)
 
 
 def get_obb_for_object_and_transform(object_knowledge: ObjectKnowledge, transform: npt.NDArray) \
@@ -54,7 +42,7 @@ def get_obb_for_object_and_transform(object_knowledge: ObjectKnowledge, transfor
         object_knowledge.y_size,
         object_knowledge.z_size
     ])
-    return get_obb_from_size_and_transform(mug_bb_size, transform)
+    return robokudo.utils.o3d_helper.get_obb_from_size_and_transform(mug_bb_size, transform)
 
 
 def get_obb_for_child_object_and_transform(object_knowledge: ObjectKnowledge, parent_transform: npt.NDArray) \
@@ -62,7 +50,7 @@ def get_obb_for_child_object_and_transform(object_knowledge: ObjectKnowledge, pa
     object_transform = robokudo.utils.knowledge.get_transform_matrix_from_object_knowledge(object_knowledge)
     object_transform = parent_transform @ object_transform
     object_bb_size = robokudo.utils.knowledge.get_bb_size_from_object_knowledge(object_knowledge)
-    object_bb = get_obb_from_size_and_transform(object_bb_size, object_transform)
+    object_bb = robokudo.utils.o3d_helper.get_obb_from_size_and_transform(object_bb_size, object_transform)
     object_bb.color = [1.0, 0, 0]
 
     return object_bb
@@ -85,7 +73,7 @@ def get_obbs_for_object_and_childs(object_knowledge: ObjectKnowledge, transform:
 
 def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
                                      obb: o3d.geometry.OrientedBoundingBox) -> None:
-    projected_corners = get_2d_corner_points_from_3d_bb(cas, obb)
+    projected_corners = robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(cas, obb)
     edges = [
         (0, 1), (1, 7), (7, 2), (2, 0),  # Bottom face edges
         (3, 6), (6, 4), (4, 5), (5, 3),  # Top face edges
@@ -96,39 +84,6 @@ def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
         pt1 = tuple(projected_corners[edge[0]])
         pt2 = tuple(projected_corners[edge[1]])
         cv2.line(image, pt1, pt2, (0, 255, 0), 2)
-
-
-def get_2d_corner_points_from_3d_bb(cas: robokudo.cas.CAS, object_bb) -> cv2.boundingRect:
-    # Create the 2D Boundingbox/ROI based on the OBB
-    pc_cam_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
-    assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
-    k = pc_cam_intrinsics.intrinsic_matrix
-    corner_points = numpy.asarray(object_bb.get_box_points())
-    uvd = corner_points @ k.T
-    corner_points_in_2d_x = (uvd[:, 0] / uvd[:, 2]).astype(int)
-    corner_points_in_2d_y = (uvd[:, 1] / uvd[:, 2]).astype(int)
-    # We have to respect the ratio of the depth and rgb image to properly project back.
-    # Invert from RGB-> Depth to Depth->RGB
-    color2depth_ratio = cas.get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
-    depth2color_ratio = (1 / color2depth_ratio[0], 1 / color2depth_ratio[1])
-    x_scaled = (corner_points_in_2d_x * depth2color_ratio[0]).astype(int)
-    y_scaled = (corner_points_in_2d_y * depth2color_ratio[1]).astype(int)
-    corner_points_in_2d_xy = numpy.stack((x_scaled, y_scaled), axis=1)
-    return corner_points_in_2d_xy
-
-
-def get_2d_bounding_rect_from_3d_bb(cas: robokudo.cas.CAS, object_bb) -> cv2.boundingRect:
-    """
-    Get a cv2.boundingRect which represents the space taken by a open3d boundingbox.
-    Perspective projection and color2depth ratio is taken into account.
-
-    :param cas:
-    :param object_bb:
-    :return: cv2.boundingRect
-    """
-    corner_points_in_2d_xy = get_2d_corner_points_from_3d_bb(cas, object_bb)
-    # 0: x, 1: y, 2: w, 3: h
-    return cv2.boundingRect(corner_points_in_2d_xy)
 
 
 class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
@@ -179,7 +134,7 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         # TODO: Cloud generation. Cut out from whole scene, but also from object pointcloud (if existing)
 
         obb = get_obb_for_child_object_and_transform(object_knowledge, transform)
-        corner_points = get_2d_bounding_rect_from_3d_bb(self.get_cas(), obb)
+        corner_points = robokudo.utils.o3d_helper.get_2d_bounding_rect_from_3d_bb(self.get_cas(), obb)
 
         image_height = self.get_cas().get(CASViews.COLOR_IMAGE).shape[0]
         image_width = self.get_cas().get(CASViews.COLOR_IMAGE).shape[1]
@@ -262,7 +217,7 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
                 draw_wireframe_of_obb_into_image(self.get_cas(), color, obbs[classification.classname])
 
                 for o_key, o_value in obbs.items():
-                    get_2d_corner_points_from_3d_bb(self.get_cas(), o_value)
+                    robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(self.get_cas(), o_value)
                     obbs_list.append(o_value)
 
                 parthood_annotations = self.generate_parthood_hypotheses(object_knowledge, object_transform)
