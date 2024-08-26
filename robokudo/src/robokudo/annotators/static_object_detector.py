@@ -2,26 +2,22 @@ import copy
 from timeit import default_timer
 
 import cv2
+import numpy
 import numpy as np
 import py_trees
 import rospy
-import numpy
-
-import open3d as o3d
+from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
 
 import robokudo
 import robokudo.annotators.core
-import robokudo.utils.error_handling
+import robokudo.types.annotation
+import robokudo.types.scene
 import robokudo.utils.cv_helper
+import robokudo.utils.error_handling
 import robokudo.utils.knowledge
 import robokudo.utils.o3d_helper
 import robokudo.utils.type_conversion
 from robokudo.cas import CASViews
-
-from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
-
-import robokudo.types.annotation
-import robokudo.types.scene
 from robokudo.utils.transform import get_rotation_matrix_from_euler_angles
 
 
@@ -191,8 +187,6 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         object_hypothesis.id = 0
         object_hypothesis.source = self.name
 
-        # TODO - Decide if we use ObjectKnowledge. In that case, we'll backproject the 3D BB
-        #        of the object to get the 2D BB and the Cloud
         if self.descriptor.parameters.detect_object_from_object_knowledge:
             class_name = self.descriptor.parameters.class_name
             object_knowledge = self.object_kb.entries[class_name]
