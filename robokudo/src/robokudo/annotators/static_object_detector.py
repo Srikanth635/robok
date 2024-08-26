@@ -187,6 +187,12 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         object_hypothesis.id = 0
         object_hypothesis.source = self.name
 
+        # In the next step, we'll decide how to derive some of the Object Hypothesis attributes
+        # When using ObjectKnowledge, we can calculate the pose of the object and based on its apriori known
+        # dimensions we can generate its bounding box in the scene.
+        # Based on this, we can calculate the ROI and the object cloud
+        #
+        # In the other case, we simply use the configured ROI information and derive the cloud from that.
         if self.descriptor.parameters.detect_object_from_object_knowledge:
             class_name = self.descriptor.parameters.class_name
             object_knowledge = self.object_kb.entries[class_name]
