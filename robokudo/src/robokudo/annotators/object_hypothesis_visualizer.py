@@ -46,6 +46,7 @@ class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
         start_timer = default_timer()
 
         visualization_img = self.get_cas().get_copy(CASViews.COLOR_IMAGE)
+        visualized_geometries = []
 
         if self.descriptor.parameters.query_aware:
             query = None  # type: robokudo_msgs.msg.QueryGoal
@@ -93,8 +94,11 @@ class ObjectHypothesisVisualizer(robokudo.annotators.core.BaseAnnotator):
                     draw_bounding_boxes_from_object_hypotheses(visualization_img,
                                                                object_hypotheses,
                                                                get_box_text)
+        for object_hypothesis in object_hypotheses:
+            visualized_geometries.append(object_hypothesis.points)
 
         self.get_annotator_output_struct().set_image(visualization_img)
+        self.get_annotator_output_struct().set_geometries(visualized_geometries)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
