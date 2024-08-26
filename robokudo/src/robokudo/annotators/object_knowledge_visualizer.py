@@ -15,6 +15,7 @@ import robokudo.types.annotation
 import robokudo.types.cv
 import robokudo.types.tf
 import robokudo.utils.annotator_helper
+import robokudo.utils.knowledge
 import robokudo.utils.transform
 import robokudo.utils.type_conversion
 from robokudo.cas import CASViews
@@ -22,17 +23,6 @@ from robokudo.descriptors.object_knowledge.object_knowledge_iai_kitchen import O
 from robokudo.object_knowledge_base import BaseObjectKnowledgeBase
 from robokudo.types.scene import ParthoodComponentHypothesis, ParthoodHypothesis, ParthoodFeatureHypothesis
 from robokudo.utils.module_loader import ModuleLoader
-
-
-def get_transform_matrix_from_object_knowledge(ok: ObjectKnowledge):
-    return robokudo.utils.transform.get_transform_matrix_from_q(
-        quaternion=[ok.orientation_x, ok.orientation_y, ok.orientation_z, ok.orientation_w],
-        translation=[ok.position_x, ok.position_y, ok.position_z]
-    )
-
-
-def get_bb_size_from_object_knowledge(ok: ObjectKnowledge):
-    return numpy.array([ok.x_size, ok.y_size, ok.z_size])
 
 
 def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray) -> o3d.geometry.OrientedBoundingBox:
@@ -69,9 +59,9 @@ def get_obb_for_object_and_transform(object_knowledge: ObjectKnowledge, transfor
 
 def get_obb_for_child_object_and_transform(object_knowledge: ObjectKnowledge, parent_transform: npt.NDArray) \
         -> o3d.geometry.OrientedBoundingBox:
-    object_transform = get_transform_matrix_from_object_knowledge(object_knowledge)
+    object_transform = robokudo.utils.knowledge.get_transform_matrix_from_object_knowledge(object_knowledge)
     object_transform = parent_transform @ object_transform
-    object_bb_size = get_bb_size_from_object_knowledge(object_knowledge)
+    object_bb_size = robokudo.utils.knowledge.get_bb_size_from_object_knowledge(object_knowledge)
     object_bb = get_obb_from_size_and_transform(object_bb_size, object_transform)
     object_bb.color = [1.0, 0, 0]
 
@@ -156,14 +146,7 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
 
     def __init__(self, name="ObjectKnowledgeVisualizer", descriptor=Descriptor()):
         super().__init__(name, descriptor)
-        self.object_kb = None
-        self.load_object_knowledge_base()
-
-    def load_object_knowledge_base(self) -> None:
-        module_loader = ModuleLoader()
-        self.object_kb = module_loader.load_object_knowledge_base(
-            self.descriptor.parameters.object_knowledge_base_ros_package,
-            self.descriptor.parameters.object_knowledge_base_name)
+        self.object_kb = robokudo.utils.knowledge.load_object_knowledge_base(self)
 
     def clamp_bounding_rect(self, bounding_rect, image_width, image_height):
         x, y, w, h = bounding_rect
@@ -239,7 +222,7 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         return annotations
 
     def update(self):
-        self.load_object_knowledge_base()
+        self.object_kb = robokudo.utils.knowledge.load_object_knowledge_base(self)
         cloud = self.get_cas().get(CASViews.CLOUD)
         color = self.get_cas().get_copy(CASViews.COLOR_IMAGE)
 
