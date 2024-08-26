@@ -12,6 +12,8 @@ import open3d as o3d
 import robokudo
 import robokudo.annotators.core
 import robokudo.utils.error_handling
+import robokudo.utils.cv_helper
+import robokudo.utils.o3d_helper
 from robokudo.cas import CASViews
 
 from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
@@ -35,6 +37,12 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.bounding_box_width = 10
                 self.bounding_box_height = 10
 
+                # If setting this to True, we detect a certain object stored in the ObjectKnowledgeBase
+                # This allows us to automatically infer the BoundingBox coordinates
+                self.detect_object_from_object_knowledge = False
+
+                # if detect_object_from_object_knowledge==True, this class will be looked up in the ObjectKnowledgeBase
+                # and "detected". If it's False, this is only used to label the described region with that class.
                 self.class_name = "unknown"
 
                 # Shall we create a fixed Pose Annotation for the object?
@@ -64,6 +72,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.descriptor.parameters.bounding_box_width = config['bounding_box_width']
         self.descriptor.parameters.bounding_box_height = config['bounding_box_height']
         self.descriptor.parameters.class_name = config['class_name']
+        self.descriptor.parameters.detect_object_from_object_knowledge = config['detect_object_from_object_knowledge']
 
         self.descriptor.parameters.create_pose_annotation = config['create_pose_annotation']
         self.descriptor.parameters.pose_use_euler_angles = config['pose_use_euler_angles']
@@ -93,6 +102,10 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                                   self.descriptor.parameters.bounding_box_width, 0, 3000)
         self.ddynrec.add_variable("bounding_box_height", "Bounding Box Height",
                                   self.descriptor.parameters.bounding_box_height, 0, 3000)
+        self.ddynrec.add_variable("detect_object_from_object_knowledge",
+                                  "Use ObjectKnowledgeBase for object detection",
+                                  self.descriptor.parameters.detect_object_from_object_knowledge)
+
         self.ddynrec.add_variable("class_name", "Classname of detected object",
                                   self.descriptor.parameters.class_name, "unknown")
 
@@ -119,6 +132,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
         self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
+        self.cloud = self.get_cas().get(CASViews.CLOUD)
         self.cam_intrinsics = copy.deepcopy(self.get_cas().get(CASViews.CAM_INTRINSIC))
 
         # Scale the image down so that it matches the depth image size
@@ -145,20 +159,16 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         y1 = self.descriptor.parameters.bounding_box_y
         y2 = self.descriptor.parameters.bounding_box_y + self.descriptor.parameters.bounding_box_height
 
-        mask[int(y1): int(y2), int(x1): int(x2)] = 1
-        depth_masked = numpy.where(mask == 1, mask, 0)  # mask all depth values
+        # Respect possible color2depth scaling also for BoundingBox coordinates
+        color2depth_ratio = self.get_cas().get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
+        (sx1, sy1) = robokudo.utils.cv_helper.get_scale_coordinates(color2depth_ratio, (x1, y1))
+        (sx2, sy2) = robokudo.utils.cv_helper.get_scale_coordinates(color2depth_ratio, (x2, y2))
 
-        o3d_color = o3d.geometry.Image(color_rgb)
-        o3d_depth = o3d.geometry.Image(depth_masked)  # Please note that depth values should be in mm
-        rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
-                                                                        convert_rgb_to_intensity=False,
-                                                                        depth_trunc=9.0)
+        mask[int(sy1): int(sy2), int(sx1): int(sx2)] = 255
 
-        cloud = o3d.geometry.PointCloud.create_from_rgbd_image(
-            rgbd_image,
-            self.cam_intrinsics)
-
-        self.get_annotator_output_struct().set_geometries(cloud)
+        cloud = robokudo.utils.o3d_helper.get_cloud_from_rgb_depth_and_mask(color_rgb, self.depth,
+                                                                            mask, self.cam_intrinsics,
+                                                                            mask_true_val=255)
 
         object_hypotheses = []
 
@@ -170,6 +180,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         object_hypothesis.points = cloud
         object_hypothesis.point_indices = None  # TODO?
 
+        # Use the non-scaled BB coordinates relative to the color image
         object_hypothesis.roi.roi.pos.x = self.descriptor.parameters.bounding_box_x
         object_hypothesis.roi.roi.pos.y = self.descriptor.parameters.bounding_box_y
         object_hypothesis.roi.roi.width = self.descriptor.parameters.bounding_box_width
@@ -228,6 +239,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                                               (0, 0, 255), 2)
 
         self.get_annotator_output_struct().set_image(visualization_img)
+        self.get_annotator_output_struct().set_geometries(cloud)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
