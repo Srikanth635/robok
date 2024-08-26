@@ -113,3 +113,40 @@ def draw_rectangle_around_center(binary_image: npt.NDArray, x: int, y: int, widt
     pt2 = (center[0] + width // 2, center[1] + height // 2)
 
     return cv2.rectangle(img=binary_image, pt1=pt1, pt2=pt2, color=value, thickness=cv2.FILLED)
+
+
+def clamp_bounding_rect(bounding_rect: cv2.boundingRect, image_width: int, image_height: int) -> cv2.boundingRect:
+    x, y, w, h = bounding_rect
+
+    # Clamp the x and y values to be within the image boundaries
+    x = max(0, min(x, image_width - 1))
+    y = max(0, min(y, image_height - 1))
+
+    # Adjust the width and height to ensure the rectangle stays within bounds
+    if x + w > image_width:
+        w = image_width - x
+    if y + h > image_height:
+        h = image_height - y
+
+    return x, y, w, h
+
+
+def sanity_checks_bounding_rects(bounding_rect: cv2.boundingRect, image_width: int, image_height: int):
+    """
+    Check basic rules of a boundingRect to reject bad ones. Might happen if projections are done on objects
+    that are out-of-view etc.
+
+    :param bounding_rect:
+    :param image_width:
+    :param image_height:
+    :return: True if rules have been passed, False otherwise
+    """
+    # Check if ROI starts out of bounds - In that case, we'll skip this Object Hypothesis
+    if bounding_rect[0] > image_width or bounding_rect[1] > image_height:
+        return False
+
+    # Check if the estimated Width and Height of the BB are even bigger than the image
+    if bounding_rect[2] > image_width or bounding_rect[3] > image_height:
+        return False
+
+    return True

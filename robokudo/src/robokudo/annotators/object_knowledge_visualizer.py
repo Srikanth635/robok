@@ -1,8 +1,5 @@
 import copy
-from typing import Dict
 
-import cv2
-import numpy
 import numpy as np
 import numpy.typing as npt
 import open3d as o3d
@@ -15,75 +12,15 @@ import robokudo.types.annotation
 import robokudo.types.cv
 import robokudo.types.tf
 import robokudo.utils.annotator_helper
+import robokudo.utils.cv_helper
 import robokudo.utils.knowledge
+import robokudo.utils.o3d_helper
 import robokudo.utils.transform
 import robokudo.utils.type_conversion
-import robokudo.utils.o3d_helper
 from robokudo.cas import CASViews
 from robokudo.descriptors.object_knowledge.object_knowledge_iai_kitchen import ObjectKnowledge
 from robokudo.object_knowledge_base import BaseObjectKnowledgeBase
 from robokudo.types.scene import ParthoodComponentHypothesis, ParthoodHypothesis, ParthoodFeatureHypothesis
-from robokudo.utils.module_loader import ModuleLoader
-
-
-def get_obb_for_object_and_transform(object_knowledge: ObjectKnowledge, transform: npt.NDArray) \
-        -> o3d.geometry.OrientedBoundingBox:
-    """
-    Get an OBB only for THIS object and not any descendants.
-
-    :param object_knowledge:
-    :param transform: Transformation matrix describing the position of the object.
-                      This is usually used for objects that have been perceived and do not have fixed
-                      Position/Orientation information.
-    :return: A OrientedBoundingbox
-    """
-    mug_bb_size = numpy.array([
-        object_knowledge.x_size,
-        object_knowledge.y_size,
-        object_knowledge.z_size
-    ])
-    return robokudo.utils.o3d_helper.get_obb_from_size_and_transform(mug_bb_size, transform)
-
-
-def get_obb_for_child_object_and_transform(object_knowledge: ObjectKnowledge, parent_transform: npt.NDArray) \
-        -> o3d.geometry.OrientedBoundingBox:
-    object_transform = robokudo.utils.knowledge.get_transform_matrix_from_object_knowledge(object_knowledge)
-    object_transform = parent_transform @ object_transform
-    object_bb_size = robokudo.utils.knowledge.get_bb_size_from_object_knowledge(object_knowledge)
-    object_bb = robokudo.utils.o3d_helper.get_obb_from_size_and_transform(object_bb_size, object_transform)
-    object_bb.color = [1.0, 0, 0]
-
-    return object_bb
-
-
-def get_obbs_for_object_and_childs(object_knowledge: ObjectKnowledge, transform: npt.NDArray) \
-        -> Dict[str, o3d.geometry.OrientedBoundingBox]:
-    obbs = {
-        object_knowledge.name: get_obb_for_object_and_transform(object_knowledge, transform)
-    }
-
-    for component in object_knowledge.components:
-        obbs[component.name] = get_obb_for_child_object_and_transform(component, transform)
-
-    for feature in object_knowledge.features:
-        obbs[feature.name] = get_obb_for_child_object_and_transform(feature, transform)
-
-    return obbs
-
-
-def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
-                                     obb: o3d.geometry.OrientedBoundingBox) -> None:
-    projected_corners = robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(cas, obb)
-    edges = [
-        (0, 1), (1, 7), (7, 2), (2, 0),  # Bottom face edges
-        (3, 6), (6, 4), (4, 5), (5, 3),  # Top face edges
-        (0, 3), (1, 6), (2, 5), (7, 4)  # Vertical edges
-    ]
-
-    for edge in edges:
-        pt1 = tuple(projected_corners[edge[0]])
-        pt2 = tuple(projected_corners[edge[1]])
-        cv2.line(image, pt1, pt2, (0, 255, 0), 2)
 
 
 class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
@@ -103,21 +40,6 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         super().__init__(name, descriptor)
         self.object_kb = robokudo.utils.knowledge.load_object_knowledge_base(self)
 
-    def clamp_bounding_rect(self, bounding_rect, image_width, image_height):
-        x, y, w, h = bounding_rect
-
-        # Clamp the x and y values to be within the image boundaries
-        x = max(0, min(x, image_width - 1))
-        y = max(0, min(y, image_height - 1))
-
-        # Adjust the width and height to ensure the rectangle stays within bounds
-        if x + w > image_width:
-            w = image_width - x
-        if y + h > image_height:
-            h = image_height - y
-
-        return x, y, w, h
-
     def fill_parthood_hypothesis(self, ph: ParthoodHypothesis, object_knowledge: ObjectKnowledge,
                                  transform: npt.NDArray) -> bool:
         """
@@ -133,21 +55,17 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
 
         # TODO: Cloud generation. Cut out from whole scene, but also from object pointcloud (if existing)
 
-        obb = get_obb_for_child_object_and_transform(object_knowledge, transform)
+        obb = robokudo.utils.knowledge.get_obb_for_child_object_and_transform(object_knowledge, transform)
         corner_points = robokudo.utils.o3d_helper.get_2d_bounding_rect_from_3d_bb(self.get_cas(), obb)
 
         image_height = self.get_cas().get(CASViews.COLOR_IMAGE).shape[0]
         image_width = self.get_cas().get(CASViews.COLOR_IMAGE).shape[1]
 
-        # Check if ROI starts out of bounds - In that case, we'll skip this Object Hypothesis
-        if corner_points[0] > image_width or corner_points[1] > image_height:
+        if not robokudo.utils.cv_helper.sanity_checks_bounding_rects(corner_points, image_width, image_height):
             return False
 
-        # Check if the estimated Width and Height of the BB are even bigger than the image
-        if corner_points[2] > image_width or corner_points[3] > image_height:
-            return False
-
-        corner_points = self.clamp_bounding_rect(corner_points, image_width=image_width, image_height=image_height)
+        corner_points = robokudo.utils.cv_helper.clamp_bounding_rect(corner_points, image_width=image_width,
+                                                                     image_height=image_height)
 
         roi = robokudo.types.cv.ImageROI()
         roi.roi.pos.x = corner_points[0]
@@ -207,14 +125,15 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
                     continue
 
             if classification and pose:
-                self.rk_logger.info(f"Adding information for {classification.classname}")
+                # self.rk_logger.info(f"Adding information for {classification.classname}")
                 object_knowledge = self.object_kb.entries[classification.classname]
                 object_transform = robokudo.utils.type_conversion.get_transform_matrix_from_pose_annotation(pose)
                 object_frame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=0.2)
                 object_frame.transform(object_transform)
-                obbs = get_obbs_for_object_and_childs(object_knowledge, object_transform)
+                obbs = robokudo.utils.knowledge.get_obbs_for_object_and_childs(object_knowledge, object_transform)
 
-                draw_wireframe_of_obb_into_image(self.get_cas(), color, obbs[classification.classname])
+                robokudo.utils.o3d_helper.draw_wireframe_of_obb_into_image(self.get_cas(), color,
+                                                                           obbs[classification.classname])
 
                 for o_key, o_value in obbs.items():
                     robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(self.get_cas(), o_value)

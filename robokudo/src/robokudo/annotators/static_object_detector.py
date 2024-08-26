@@ -13,12 +13,14 @@ import robokudo
 import robokudo.annotators.core
 import robokudo.utils.error_handling
 import robokudo.utils.cv_helper
+import robokudo.utils.knowledge
 import robokudo.utils.o3d_helper
 from robokudo.cas import CASViews
 
 from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
 
 import robokudo.types.annotation
+import robokudo.types.scene
 from robokudo.utils.transform import get_rotation_matrix_from_euler_angles
 
 
@@ -63,6 +65,10 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.rotation_y = 0.0
                 self.rotation_z = 0.0
                 self.rotation_w = 1.0
+
+                # If you use ObjectKnowledge to generate the detection, provide the knowledge base here
+                self.object_knowledge_base_ros_package = "robokudo"
+                self.object_knowledge_base_name = "object_knowledge_iai_kitchen"
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -139,6 +145,14 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.cloud = self.get_cas().get(CASViews.CLOUD)
         self.cam_intrinsics = copy.deepcopy(self.get_cas().get(CASViews.CAM_INTRINSIC))
 
+        if self.descriptor.parameters.detect_object_from_object_knowledge:
+            self.object_kb = robokudo.utils.knowledge.load_object_knowledge_base(self)
+
+            # Do some sanity checks and quit early if necessary
+            if self.descriptor.parameters.class_name not in self.object_kb.entries:
+                self.feedback_message = f"Couldn't find {self.descriptor.parameters.class_name} in Object Knowledgebase"
+                return py_trees.Status.SUCCESS
+
         # Scale the image down so that it matches the depth image size
         resized_color = None
         try:
@@ -166,6 +180,9 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         # TODO - Decide if we use ObjectKnowledge. In that case, we'll backproject the 3D BB
         #        of the object to get the 2D BB and the Cloud
+        # if self.descriptor.parameters.detect_object_from_object_knowledge:
+        #     pass
+        # else:
         cloud = self.get_cloud_from_2d_bb_roi(color_rgb)
 
         object_hypotheses = []

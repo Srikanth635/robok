@@ -79,6 +79,21 @@ def get_2d_bounding_rect_from_3d_bb(cas: robokudo.cas.CAS,
     return cv2.boundingRect(corner_points_in_2d_xy)
 
 
+def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
+                                     obb: o3d.geometry.OrientedBoundingBox) -> None:
+    projected_corners = robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(cas, obb)
+    edges = [
+        (0, 1), (1, 7), (7, 2), (2, 0),  # Bottom face edges
+        (3, 6), (6, 4), (4, 5), (5, 3),  # Top face edges
+        (0, 3), (1, 6), (2, 5), (7, 4)  # Vertical edges
+    ]
+
+    for edge in edges:
+        pt1 = tuple(projected_corners[edge[0]])
+        pt2 = tuple(projected_corners[edge[1]])
+        cv2.line(image, pt1, pt2, (0, 255, 0), 2)
+
+
 def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
                              mask_scale_factor=None, crop_to_ref=None):
     """
