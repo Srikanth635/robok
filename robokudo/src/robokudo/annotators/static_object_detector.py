@@ -15,6 +15,7 @@ import robokudo.utils.error_handling
 import robokudo.utils.cv_helper
 import robokudo.utils.knowledge
 import robokudo.utils.o3d_helper
+import robokudo.utils.type_conversion
 from robokudo.cas import CASViews
 
 from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
@@ -48,10 +49,14 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.class_name = "unknown"
 
                 # Shall we create a fixed Pose Annotation for the object?
-                # Please note that poses are defined relative to the camera frame
+                # Please note that poses are defined relative to the camera frame by default
+                # Must be True if self.detect_object_from_object_knowledge is True
                 self.create_pose_annotation = False
                 self.pose_use_euler_angles = True
+
+                # Poses are relative to world instead of camera frame
                 self.pose_in_world_coordinates = False
+
                 # If this is a true, a mask based on the ROI will be generated that marks every pixel as ON
                 self.create_mask = True
 
@@ -178,13 +183,6 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         # https://github.com/isl-org/Open3D/issues/1662
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
 
-        # TODO - Decide if we use ObjectKnowledge. In that case, we'll backproject the 3D BB
-        #        of the object to get the 2D BB and the Cloud
-        # if self.descriptor.parameters.detect_object_from_object_knowledge:
-        #     pass
-        # else:
-        cloud = self.get_cloud_from_2d_bb_roi(color_rgb)
-
         object_hypotheses = []
 
         # Create object hypothesis
@@ -192,14 +190,48 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         object_hypothesis = robokudo.types.scene.ObjectHypothesis()
         object_hypothesis.id = 0
         object_hypothesis.source = self.name
-        object_hypothesis.points = cloud
+
+        # TODO - Decide if we use ObjectKnowledge. In that case, we'll backproject the 3D BB
+        #        of the object to get the 2D BB and the Cloud
+        if self.descriptor.parameters.detect_object_from_object_knowledge:
+            class_name = self.descriptor.parameters.class_name
+            object_knowledge = self.object_kb.entries[class_name]
+            pose_annotation = self.create_pose_annotation()
+            transform = robokudo.utils.type_conversion.get_transform_matrix_from_pose_annotation(pose_annotation)
+
+            obb = robokudo.utils.knowledge.get_obb_for_object_and_transform(object_knowledge, transform)
+            corner_points = robokudo.utils.o3d_helper.get_2d_bounding_rect_from_3d_bb(self.get_cas(), obb)
+
+            image_height = self.get_cas().get(CASViews.COLOR_IMAGE).shape[0]
+            image_width = self.get_cas().get(CASViews.COLOR_IMAGE).shape[1]
+
+            if not robokudo.utils.cv_helper.sanity_checks_bounding_rects(corner_points, image_width, image_height):
+                return py_trees.Status.SUCCESS
+
+            corner_points = robokudo.utils.cv_helper.clamp_bounding_rect(corner_points, image_width=image_width,
+                                                                         image_height=image_height)
+
+            roi = robokudo.types.cv.ImageROI()
+            roi.roi.pos.x = corner_points[0]
+            roi.roi.pos.y = corner_points[1]
+            roi.roi.width = corner_points[2]
+            roi.roi.height = corner_points[3]
+            object_hypothesis.roi = roi
+            object_hypothesis.points = self.cloud.crop(obb)
+        else:
+            object_hypothesis.points = self.get_cloud_from_2d_bb_roi(color_rgb)
+            # Use the non-scaled BB coordinates relative to the color image
+            object_hypothesis.roi.roi.pos.x = self.descriptor.parameters.bounding_box_x
+            object_hypothesis.roi.roi.pos.y = self.descriptor.parameters.bounding_box_y
+            object_hypothesis.roi.roi.width = self.descriptor.parameters.bounding_box_width
+            object_hypothesis.roi.roi.height = self.descriptor.parameters.bounding_box_height
+
+        if self.descriptor.parameters.create_pose_annotation:
+            pose_annotation = self.create_pose_annotation()
+            object_hypothesis.annotations.append(pose_annotation)
+
         object_hypothesis.point_indices = None  # TODO?
 
-        # Use the non-scaled BB coordinates relative to the color image
-        object_hypothesis.roi.roi.pos.x = self.descriptor.parameters.bounding_box_x
-        object_hypothesis.roi.roi.pos.y = self.descriptor.parameters.bounding_box_y
-        object_hypothesis.roi.roi.width = self.descriptor.parameters.bounding_box_width
-        object_hypothesis.roi.roi.height = self.descriptor.parameters.bounding_box_height
         if self.descriptor.parameters.create_mask:
             object_hypothesis.roi.mask = np.ones((object_hypothesis.roi.roi.height,
                                                   object_hypothesis.roi.roi.width), dtype=np.uint8) * 255
@@ -209,11 +241,6 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         classification_annotation.source = 'StaticObjectDetectorAnnotator'
         classification_annotation.confidence = 1.0
         object_hypothesis.annotations.append(classification_annotation)
-
-        if self.descriptor.parameters.create_pose_annotation:
-            pose_annotation = self.create_pose_annotation()
-
-            object_hypothesis.annotations.append(pose_annotation)
 
         object_hypotheses.append(object_hypothesis)
         self.get_cas().annotations.append(object_hypothesis)
@@ -238,7 +265,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                                               (0, 0, 255), 2)
 
         self.get_annotator_output_struct().set_image(visualization_img)
-        self.get_annotator_output_struct().set_geometries(cloud)
+        # self.get_annotator_output_struct().set_geometries(cloud)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
