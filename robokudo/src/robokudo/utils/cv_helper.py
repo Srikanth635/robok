@@ -21,6 +21,12 @@ def crop_image(image, xy: tuple, wh: tuple):
     return crop
 
 
+def crop_image_roi(image, roi: robokudo.types.cv.ImageROI):
+    return crop_image(image,
+                      (roi.roi.pos.x, roi.roi.pos.y),
+                      (roi.roi.width, roi.roi.height))
+
+
 def convert_ros_to_cv_image(ros_image):
     """Convert a ros image to a CV image."""
     cv_rgb_image = None
