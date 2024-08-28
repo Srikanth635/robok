@@ -10,6 +10,7 @@ import robokudo.utils.error_handling
 import robokudo.types.annotation
 import robokudo.types.scene
 import robokudo.utils.annotator_helper
+import robokudo.utils.cv_helper
 import robokudo_msgs.msg
 from robokudo.cas import CASViews
 
@@ -21,6 +22,9 @@ class ROIAdjusterAnnotator(robokudo.annotators.core.BaseAnnotator):
         class Parameters:
             def __init__(self):
                 self.offset_pixel = 20  # in pixels to be added to either side of the ROI. Can be negative or positive.
+                self.analysis_scope = robokudo.types.scene.ObjectHypothesis
+                # This is the value that will be added to an associated mask if the ROI is grown
+                self.fill_value_mask = 0
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -32,10 +36,16 @@ class ROIAdjusterAnnotator(robokudo.annotators.core.BaseAnnotator):
         start_timer = default_timer()
         color = self.get_cas().get(CASViews.COLOR_IMAGE)
 
-        object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
+        object_hypotheses = self.get_cas().filter_annotations_by_type(self.descriptor.parameters.analysis_scope)
         for object_hypothesis in object_hypotheses:
             robokudo.utils.cv_helper.adjust_image_roi(color, object_hypothesis.roi,
                                                       self.descriptor.parameters.offset_pixel)
+
+            if object_hypothesis.roi.mask is not None:
+                object_hypothesis.roi.mask = \
+                    robokudo.utils.cv_helper.adjust_mask(object_hypothesis.roi.mask,
+                                                         self.descriptor.parameters.offset_pixel,
+                                                         fill_value=self.descriptor.parameters.fill_value_mask)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'

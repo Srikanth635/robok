@@ -218,3 +218,32 @@ def adjust_image_roi(image, image_roi, offset):
     image_roi.roi.pos.y = new_y
     image_roi.roi.width = new_width
     image_roi.roi.height = new_height
+
+
+def adjust_mask(mask, offset, fill_value=0):
+    """
+    Adjusts the mask by a given offset. When expanding, the new areas are filled
+    with the specified fill value.
+
+    :param mask: The mask corresponding to the ROI (same dimensions as the ROI).
+    :param offset: The amount by which to grow or shrink the mask (can be negative).
+    :param fill_value: The value to fill new areas when expanding the mask.
+    :return: The adjusted mask.
+    """
+    height, width = mask.shape
+
+    # Calculate the new dimensions for the mask
+    new_width = max(1, width + 2 * offset)
+    new_height = max(1, height + 2 * offset)
+
+    if offset > 0:
+        # Growing the mask
+        new_mask = numpy.full((new_height, new_width), fill_value, dtype=mask.dtype)
+        new_mask[offset:offset + height, offset:offset + width] = mask
+    elif offset < 0:
+        # Shrinking the mask
+        new_mask = mask[-offset:-offset + new_height, -offset:-offset + new_width]
+    else:
+        new_mask = mask
+
+    return new_mask
