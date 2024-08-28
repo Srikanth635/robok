@@ -150,3 +150,71 @@ def sanity_checks_bounding_rects(bounding_rect: cv2.boundingRect, image_width: i
         return False
 
     return True
+
+
+def adjust_roi(image, roi, offset):
+    """
+        Adjusts the ROI by a given offset while respecting image boundaries,
+        keeping the same center point.
+
+        :param image: The image (OpenCV format).
+        :param roi: A tuple (x, y, width, height) representing the bounding box.
+        :param offset: The amount by which to grow or shrink the ROI (can be negative).
+        :return: A tuple (new_x, new_y, new_width, new_height) representing the adjusted ROI.
+        """
+    x, y, width, height = roi
+
+    # Calculate the center of the current ROI
+    center_x = x + width // 2
+    center_y = y + height // 2
+
+    # Calculate the new width and height
+    new_width = max(1, width + 2 * offset)
+    new_height = max(1, height + 2 * offset)
+
+    # Calculate the new top-left position
+    new_x = center_x - new_width // 2
+    new_y = center_y - new_height // 2
+
+    # Ensure the new ROI fits within the image boundaries
+    if new_x < 0:
+        new_x = 0
+    if new_y < 0:
+        new_y = 0
+    if new_x + new_width > image.shape[1]:
+        new_x = image.shape[1] - new_width
+    if new_y + new_height > image.shape[0]:
+        new_y = image.shape[0] - new_height
+
+    # Adjust the width and height if ROI is at the boundary
+    if new_x < 0:
+        new_width += new_x
+        new_x = 0
+    if new_y < 0:
+        new_height += new_y
+        new_y = 0
+
+    return new_x, new_y, new_width, new_height
+
+
+def adjust_image_roi(image, image_roi, offset):
+    """
+    Adjusts the ImageROI's ROI by a given offset while respecting image boundaries,
+    keeping the same center point. This method uses the adjust_roi function.
+
+    :param image: The image this ROI is relative to. Necessary to respect the boundaries properly.
+    :param image_roi: An object of type ImageROI.
+    :param offset: The amount by which to grow or shrink the ROI (can be negative).
+    :return: None. The ImageROI's ROI is adjusted in place.
+    """
+    # Extract the current ROI as a tuple (x, y, width, height)
+    roi_tuple = (image_roi.roi.pos.x, image_roi.roi.pos.y, image_roi.roi.width, image_roi.roi.height)
+
+    # Use the adjust_roi function to get the new ROI
+    new_x, new_y, new_width, new_height = adjust_roi(image, roi_tuple, offset)
+
+    # Update the ImageROI object with the new values
+    image_roi.roi.pos.x = new_x
+    image_roi.roi.pos.y = new_y
+    image_roi.roi.width = new_width
+    image_roi.roi.height = new_height

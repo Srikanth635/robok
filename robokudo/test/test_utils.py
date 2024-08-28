@@ -1,7 +1,9 @@
+import numpy as np
 import py_trees
 import pytest
 import robokudo.utils
 import robokudo.utils.file_loader
+from robokudo.utils.cv_helper import adjust_roi
 
 
 @pytest.fixture(scope=u'module')
@@ -15,6 +17,47 @@ def function_setup(request, module_setup):
     :rtype: WorldObject
     """
     pass
+
+@pytest.fixture
+def image():
+    return np.zeros((100, 100), dtype=np.uint8)  # Create a 100x100 black image
+
+def test_adjust_roi_grow(image):
+    roi = (40, 40, 20, 20)
+    adjusted_roi = adjust_roi(image, roi, 10)
+
+    assert adjusted_roi == (30, 30, 40, 40)
+
+def test_adjust_roi_shrink(image):
+    roi = (40, 40, 20, 20)
+    adjusted_roi = adjust_roi(image, roi, -5)
+
+    assert adjusted_roi == (45, 45, 10, 10)
+
+def test_adjust_roi_shrink_to_minimum(image):
+    roi = (40, 40, 20, 20)
+    adjusted_roi = adjust_roi(image, roi, -15)
+
+    assert adjusted_roi == (50, 50, 1, 1)
+
+def test_adjust_roi_boundary_conditions_grow(image):
+    roi = (40, 40, 20, 20)
+    adjusted_roi = adjust_roi(image, roi, 60)
+
+    assert adjusted_roi == (0, 0, 100, 100)
+
+def test_adjust_roi_boundary_conditions_shrink(image):
+    roi = (40, 40, 20, 20)
+    adjusted_roi = adjust_roi(image, roi, -35)
+
+    assert adjusted_roi == (50, 50, 1, 1)
+
+def test_adjust_roi_no_change(image):
+    roi = (40, 40, 20, 20)
+    adjusted_roi = adjust_roi(image, roi, 0)
+
+    assert adjusted_roi == roi
+
 
 
 class TestUtils(object):
@@ -127,3 +170,5 @@ class TestUtils(object):
         file_loader = robokudo.utils.file_loader.FileLoader()
         with pytest.raises(OSError):
             file_loader.get_path_to_file_in_ros_package("robokudo", "skdaopsi2098392183robokud0.xml")
+
+
