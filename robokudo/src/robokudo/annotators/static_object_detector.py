@@ -206,6 +206,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
             image_width = self.get_cas().get(CASViews.COLOR_IMAGE).shape[1]
 
             if not robokudo.utils.cv_helper.sanity_checks_bounding_rects(corner_points, image_width, image_height):
+                self.rk_logger.info("ROI of object would be out of camera frame. Skipping ...")
                 return py_trees.Status.SUCCESS
 
             corner_points = robokudo.utils.cv_helper.clamp_bounding_rect(corner_points, image_width=image_width,
