@@ -7,6 +7,8 @@ import numpy.typing as npt
 from cv_bridge import CvBridge, CvBridgeError
 
 import robokudo.cas
+import robokudo.types.cv
+
 from robokudo import defs
 
 LOGGER = logging.getLogger(defs.PACKAGE_NAME)
