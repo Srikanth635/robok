@@ -36,7 +36,7 @@ class CameraConfig:
     # Note: Only works with a file as source
     loop_mode: int = -1
 
-    # "fake" depth image data
+    # static depth image, which is used as depth image for all rgb images
     depth = None
     update_global_with_depth_parameter: bool = True
 
@@ -46,7 +46,7 @@ class CameraConfig:
     # camera intrinsic
     cam_intrinsic = None
 
-    # If the resolution of the depth image differs from the color image, we need to define the factor for (x, y).
+    # if the resolution of the depth image differs from the color image, we need to define the factor for (x, y).
     color2depth_ratio = (1, 1)
 
     viewpoint_cam_to_world = None

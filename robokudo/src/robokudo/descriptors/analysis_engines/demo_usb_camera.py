@@ -10,16 +10,16 @@ import robokudo.idioms
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
     def name(self):
-        return "demo"
+        return "demo_usb_camera"
 
     def implementation(self):
         """
-        Create a basic pipeline that does tabletop segmentation
+        Basic demo to read video data from a local usb webcam.
         """
         cv_camera_config = robokudo.descriptors.camera_configs.config_cv_camera_without_depth.CameraConfig()
         cv_camera_config.device = 0     # usb webcam
-        #cv_camera_config.device = "/home/mgandyra/workspace/ros/src/robokudo_mesh_generator/video/2024-02-21-094725.webm"
-        #cv_camera_config.device = "/home/mgandyra/Downloads/PXL_20240402_111445235.jpg"
+        #cv_camera_config.device = "/home/use_name/Videos/my_video.webm"
+        #cv_camera_config.device = "/home/use_name/Pictures/my_image.jpg"
         #cv_camera_config.device = "https://raw.githubusercontent.com/cram2/pycram/refs/heads/dev/doc/images/boxy.gif"
 
         cv_camera_config.loop_mode = 1
