@@ -82,3 +82,12 @@ class ParthoodComponentHypothesis(ParthoodHypothesis):
 class ParthoodFeatureHypothesis(ParthoodHypothesis):
     def __init__(self):
         super().__init__()
+
+
+class OccupiedAnnotation(robokudo.types.core.Annotation):
+    """
+    This annotation can be used to indicate that a region is occupied.
+    """
+    def __init__(self):
+        super().__init__()
+        self.occupied = False
