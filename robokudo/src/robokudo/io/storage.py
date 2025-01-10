@@ -1,15 +1,16 @@
 import io
+import os
 import pickle
 import sys
 from typing import Optional
 
-import rospy
-from pymongo import MongoClient
 import numpy
-import robokudo.cas
-
+import rospy
 import rospy_message_converter.message_converter
+from pymongo import MongoClient
+
 import robokudo.analysis_engine
+import robokudo.cas
 
 
 class Storage:
@@ -57,11 +58,21 @@ class Storage:
             return obj
         except (pickle.PickleError, TypeError):
             return None  # Replace unpicklable objects
+    @staticmethod
+    def instantiate_mongo_client():
+        # Fetch environment variables which might have been used to configure
+        # another MongoDB Host and Port
+        # This was originally introduced to support unit tests.
+        mongo_host = os.getenv("RK_MONGO_HOST", "localhost")
+        mongo_port = int(os.getenv("RK_MONGO_PORT", 27017))
+
+        return MongoClient(host=mongo_host, port=mongo_port)
 
     @DeprecationWarning  # Use ListReader instead for better pymongo compatibility across versions
     class Reader:
         def __init__(self, db_name):
-            client = MongoClient()
+            client = Storage.instantiate_mongo_client()
+
             self.db_reader = client[db_name]
             self.reset_cursor()
 
@@ -88,7 +99,7 @@ class Storage:
         """
 
         def __init__(self, db_name):
-            client = MongoClient()
+            client = Storage.instantiate_mongo_client()
             self.db_reader = client[db_name]
             self.index = None
             self.data = []
@@ -119,7 +130,7 @@ class Storage:
 
     def __init__(self, db_name):
         self.db_name = db_name
-        self.client = MongoClient()
+        self.client = Storage.instantiate_mongo_client()
         self.db = self.client[db_name]
 
     def drop_database(self):
