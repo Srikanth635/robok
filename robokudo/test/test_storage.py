@@ -1,7 +1,7 @@
 import copy
 import pickle
 
-import open3d.cuda.pybind.geometry
+import open3d as o3d
 import pytest
 import pymongo
 import numpy as np
@@ -93,7 +93,7 @@ class TestStorage:
         oh.roi.roi.pos.y = 2
         oh.roi.roi.width = 20
         oh.roi.roi.height = 40
-        oh.points = open3d.cuda.pybind.geometry.PointCloud()
+        oh.points = o3d.geometry.PointCloud()
 
         cas_data.annotations.append(oh)
 
