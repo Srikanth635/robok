@@ -1,4 +1,5 @@
 import io
+import pickle
 import sys
 from typing import Optional
 
@@ -10,6 +11,7 @@ import robokudo.cas
 import rospy_message_converter.message_converter
 import robokudo.analysis_engine
 
+
 class Storage:
     """
     This class holds the main interface code between RoboKudo and the MongoDB database.
@@ -17,6 +19,44 @@ class Storage:
     Here we also handle the conversion between concrete, non-standard classes (o3d data, RK types)
     and the representation that MongoDB can store (mainly Dict).
     """
+
+    BLACKLISTED_TYPES = (type(lambda x: x),)  # Example: functions
+
+    def is_blacklisted(obj):
+        """Check if an object is of a blacklisted type."""
+        return isinstance(obj, Storage.BLACKLISTED_TYPES)
+
+    def preprocess_for_pickle(obj):
+        """
+        Recursively preprocess a nested structure to make it pickleable.
+        - Traverses dictionaries, lists, tuples, and custom objects.
+        - Replaces blacklisted or unpicklable objects with `None` (or other placeholder).
+        """
+        if Storage.is_blacklisted(obj):
+            return None  # Replace blacklisted objects
+
+        if isinstance(obj, dict):
+            return {key: Storage.preprocess_for_pickle(value) for key, value in obj.items()}
+
+        if isinstance(obj, list):
+            return [Storage.preprocess_for_pickle(item) for item in obj]
+
+        if isinstance(obj, tuple):
+            return tuple(Storage.preprocess_for_pickle(item) for item in obj)
+
+        if hasattr(obj, "__dict__"):  # Check if the object has attributes to traverse
+            # Create a shallow copy and process its attributes
+            obj_copy = obj.__class__.__new__(obj.__class__)  # Create an empty instance
+            for key, value in obj.__dict__.items():
+                setattr(obj_copy, key, Storage.preprocess_for_pickle(value))
+            return obj_copy
+
+        # For other cases, check if the object is picklable
+        try:
+            pickle.dumps(obj)
+            return obj
+        except (pickle.PickleError, TypeError):
+            return None  # Replace unpicklable objects
 
     @DeprecationWarning  # Use ListReader instead for better pymongo compatibility across versions
     class Reader:
@@ -179,7 +219,7 @@ class Storage:
 
             cas['view_ids'][view] = result.inserted_id
 
-    def store_views_from_mongo_in_cas(self, cas_document):
+    def store_views_from_mongo_in_cas(self, cas_document: dict):
         for view_name, view_id in cas_document['view_ids'].items():
             view_document = self.db[view_name].find_one({'_id': view_id})
             if not view_document:
@@ -197,8 +237,13 @@ class Storage:
         :return: A dict with references to parts of the input CAS.
         """
         # TODO to support annotations, we have to convert these to dicts/something-mongo-understands in the future.
+
+        annotations = cas.annotations
+        cleaned_annotations = Storage.preprocess_for_pickle(annotations)  # Without any types that can't be pickled
+        serialized_annotations = pickle.dumps(cleaned_annotations)
+
         result = {'timestamp': cas.timestamp, 'timestamp_readable': cas.timestamp_readable,
-                  'annotations': cas.annotations, 'views': cas.views}
+                  'annotations': serialized_annotations, 'views': cas.views}
 
         return result
 
