@@ -1,4 +1,5 @@
 import copy
+import os
 import pickle
 
 import open3d as o3d
@@ -52,7 +53,13 @@ class TestStorage:
         storage_instance.drop_database()
 
         # Verify the database no longer exists
-        client = pymongo.MongoClient()
+
+        # Fetch environment variables which might have been used to configure
+        # another MongoDB Host and Port
+        # This was originally introduced to support unit tests.
+        mongo_host = os.getenv("RK_MONGO_HOST", "localhost")
+        mongo_port = int(os.getenv("RK_MONGO_PORT", 27017))
+        client = pymongo.MongoClient(host=mongo_host, port=mongo_port)
         assert db_name not in client.list_database_names()
 
     def test_store_and_retrieve_cas(self, storage_instance, cas_data):
