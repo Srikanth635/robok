@@ -33,6 +33,9 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
         for view_name, view_content in cas_frame['views'].items():
             cas.set(view_name, view_content)
 
+        # Restore annotations
+        self.storage.store_annotations_from_mongo_in_cas(cas_frame, cas)
+
         # Compute the cam intrinsic from the cam info.
         # this is harder to serialize and put transparently into mongo as of today, so we'll do it here
         # Construct o3d camera intrinsics from cam info in CAS

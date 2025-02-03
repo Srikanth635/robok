@@ -47,6 +47,25 @@ def store_cas_in_storage(storage_instance, cas_data):
     return storage_instance.store_cas_dict(flat_cas)
 
 
+def create_point_cloud():
+    """
+    Create an Open3D point cloud with some sample data.
+    """
+    # Create a numpy array of points
+    points = np.array([
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0]
+    ], dtype=np.float64)
+
+    # Create the point cloud
+    point_cloud = o3d.geometry.PointCloud()
+    point_cloud.points = o3d.utility.Vector3dVector(points)
+
+    return point_cloud
+
+
 class TestStorage:
     def test_drop_database(self, storage_instance):
         db_name = storage_instance.db_name
@@ -100,7 +119,7 @@ class TestStorage:
         oh.roi.roi.pos.y = 2
         oh.roi.roi.width = 20
         oh.roi.roi.height = 40
-        oh.points = o3d.geometry.PointCloud()
+        oh.points = create_point_cloud()
 
         cas_data.annotations.append(oh)
 
@@ -132,7 +151,7 @@ class TestStorage:
         for view_name, view_content in retrieved_cas_record['views'].items():
             retrieved_cas.set(view_name, view_content)
 
-        retrieved_cas.annotations = pickle.loads(retrieved_cas_record['annotations'])
+        storage_instance.store_annotations_from_mongo_in_cas(retrieved_cas_record, retrieved_cas)
 
         # Compare the most important views: COLOR and DEPTH Image
         assert np.array_equal(cas_data.views[CASViews.COLOR_IMAGE], retrieved_cas.views[CASViews.COLOR_IMAGE])
@@ -147,3 +166,12 @@ class TestStorage:
         assert oh.roi.roi.pos.y == retrieved_oh.roi.roi.pos.y
         assert oh.roi.roi.width == retrieved_oh.roi.roi.width
         assert oh.roi.roi.height == retrieved_oh.roi.roi.height
+
+        # Compare PointCloud
+        test_pcd = create_point_cloud()
+
+        # TODO: Implement and test that PointClouds can be read back
+        # np.testing.assert_array_equal(
+        #     np.asarray(test_pcd.points),
+        #     np.asarray(retrieved_oh.points)
+        # )

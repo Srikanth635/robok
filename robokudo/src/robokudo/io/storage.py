@@ -2,7 +2,8 @@ import io
 import os
 import pickle
 import sys
-from typing import Optional
+import open3d as o3d
+from typing import Optional, Any, Dict, Callable
 
 import numpy
 import rospy
@@ -21,6 +22,73 @@ class Storage:
     and the representation that MongoDB can store (mainly Dict).
     """
 
+    class Serializer:
+        """
+        TODO: Make this just the main interface to get serializers,
+              but refactor the actual serialization into own classes.
+        """
+        # Registry for custom serializers/deserializers
+        _SERIALIZER_REGISTRY: Dict[type, Dict[str, Callable]] = None
+
+        @staticmethod
+        def load_serializers():
+            Storage.Serializer.register_type(target_type=o3d.geometry.PointCloud,
+                                             serializer=Storage.Serializer.serialize_point_cloud,
+                                             deserializer=Storage.Serializer.deserialize_point_cloud)
+
+        @staticmethod
+        def serializer_registry():
+            if Storage.Serializer._SERIALIZER_REGISTRY is None:
+                Storage.Serializer._SERIALIZER_REGISTRY = {}
+                Storage.Serializer.load_serializers()
+
+            return Storage.Serializer._SERIALIZER_REGISTRY
+
+        @staticmethod
+        def register_type(target_type: type, serializer: Callable, deserializer: Callable):
+            """Register custom serialization and deserialization functions for a type."""
+            Storage.Serializer.serializer_registry()[target_type] = {
+                "serializer": serializer,
+                "deserializer": deserializer,
+            }
+
+        @staticmethod
+        def serialize_point_cloud(point_cloud: o3d.geometry.PointCloud) -> Dict[str, Optional[numpy.ndarray]]:
+            """
+            Serialize an Open3D PointCloud object into a dictionary.
+
+            Args:
+                point_cloud (o3d.geometry.PointCloud): The PointCloud object to serialize.
+
+            Returns:
+                Dict[str, Optional[np.ndarray]]: A dictionary containing the point cloud data (points, colors, normals).
+            """
+            return {
+                "type": "open3d.geometry.PointCloud",
+                "points": numpy.asarray(point_cloud.points),
+                "colors": numpy.asarray(point_cloud.colors) if point_cloud.has_colors() else None,
+                "normals": numpy.asarray(point_cloud.normals) if point_cloud.has_normals() else None,
+            }
+
+        @staticmethod
+        def deserialize_point_cloud(data: Dict[str, Optional[numpy.ndarray]]) -> o3d.geometry.PointCloud:
+            """
+            Deserialize a dictionary into an Open3D PointCloud object.
+
+            Args:
+                data (Dict[str, Optional[np.ndarray]]): A dictionary containing the point cloud data.
+
+            Returns:
+                o3d.geometry.PointCloud: The reconstructed PointCloud object.
+            """
+            point_cloud = o3d.geometry.PointCloud()
+            point_cloud.points = o3d.utility.Vector3dVector(data["points"])
+            if data["colors"] is not None:
+                point_cloud.colors = o3d.utility.Vector3dVector(data["colors"])
+            if data["normals"] is not None:
+                point_cloud.normals = o3d.utility.Vector3dVector(data["normals"])
+            return point_cloud
+
     BLACKLISTED_TYPES = (type(lambda x: x),)  # Example: functions
 
     def is_blacklisted(obj):
@@ -35,6 +103,15 @@ class Storage:
         """
         if Storage.is_blacklisted(obj):
             return None  # Replace blacklisted objects
+
+        # if isinstance(obj, o3d.geometry.PointCloud):
+        #     return Storage.Serializer.serialize_point_cloud(obj)
+        #
+        obj_type = type(obj)
+        if obj_type in Storage.Serializer.serializer_registry():
+            # Use custom serializer if the type is registered
+            serializer = Storage.Serializer.serializer_registry()[obj_type]["serializer"]
+            return serializer(obj)
 
         if isinstance(obj, dict):
             return {key: Storage.preprocess_for_pickle(value) for key, value in obj.items()}
@@ -240,6 +317,17 @@ class Storage:
             from_mongo_fun = Storage.view_configuration[view_name].get('from_mongo', lambda x: x)
             view_data = from_mongo_fun(view_document['data'])
             cas_document['views'][view_name] = view_data
+
+    def store_annotations_from_mongo_in_cas(self, cas_document: dict, cas: robokudo.cas.CAS):
+        """
+        Restore the annotations from the database and insert them into the CAS.
+        If no (pickled) annotations are available, cas will be untouched.
+
+        :param cas_document: A dict representing a frame of a CAS in the database
+        :param cas: The robokudo.cas.CAS instance where the annotations shall be inserted to
+        """
+        if isinstance(cas_document['annotations'], bytes):
+            cas.annotations = pickle.loads(cas_document['annotations'])
 
     def generate_dict_from_real_cas(self, cas: robokudo.cas.CAS):
         """
