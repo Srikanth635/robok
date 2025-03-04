@@ -556,7 +556,7 @@ class Flatten(object):
         # find primary handler
         obj_cls: type = obj.__class__
         module_class_name: str = self._class_to_module_class_name(obj_cls)
-        handler: ty.optional[HandlerRegistry.HandlerBase] = handler_registry.get(obj_cls, primary_handler=True)
+        handler: ty.Optional[HandlerRegistry.HandlerBase] = handler_registry.get(obj_cls, primary_handler=True)
 
         if handler:
             # use handler
