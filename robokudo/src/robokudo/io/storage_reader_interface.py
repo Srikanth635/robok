@@ -45,9 +45,9 @@ class StorageReaderInterface(robokudo.io.camera_interface.CameraInterface):
             cam_info = cas_frame['views']["cam_info"]
             width = cam_info.width
             height = 960  # we assume that the kinect right now only outputs 1280x... images with the 4:3 crop
-            fx = cam_info.K[0]
-            cx = cam_info.K[2]
-            fy = cam_info.K[4]
-            cy = cam_info.K[5]
+            fx = cam_info.k[0]
+            cx = cam_info.k[2]
+            fy = cam_info.k[4]
+            cy = cam_info.k[5]
             cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
             cas.set(CASViews.CAM_INTRINSIC, cam_intrinsic)

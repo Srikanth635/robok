@@ -2,6 +2,8 @@ import copy
 import logging
 import struct
 import threading
+from rclpy.impl import rcutils_logger
+from rclpy.executors import MultiThreadedExecutor
 
 import rclpy
 from cv_bridge import CvBridge, CvBridgeError
@@ -16,6 +18,7 @@ import open3d as o3d
 
 import robokudo.cas
 from robokudo.cas import CASViews
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 
 import cv2
 import numpy as np
@@ -28,7 +31,8 @@ class CameraInterface(object):
     def __init__(self, camera_config):
         self._has_new_data = False
         self.camera_config = camera_config
-        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+        self.rk_logger = rcutils_logger.RcutilsLogger(name=robokudo.defs.PACKAGE_NAME)
+
 
     def has_new_data(self):
         return self._has_new_data
@@ -44,11 +48,10 @@ class CameraInterface(object):
         """
         raise NotImplementedError
 
-
 class ROSCameraInterface(CameraInterface):
     def __init__(self, camera_config):
         super().__init__(camera_config)
-
+        self.node = Node("ros_camera_node")
         if hasattr(self.camera_config, "lookup_viewpoint"):
             self.lookup_viewpoint = self.camera_config.lookup_viewpoint
             self.tf_from = camera_config.tf_from
@@ -57,26 +60,26 @@ class ROSCameraInterface(CameraInterface):
             self.lookup_viewpoint = False
 
         if self.lookup_viewpoint:
-            self.transform_listener = robokudo.io.tf_listener_proxy.instance()
+            self.transform_listener = robokudo.io.tf_listener_proxy.instance(self.node)
+
 
     def lookup_transform(self):
         if self.lookup_viewpoint:
-            # print('CIK: Looking up viewpoint')
+
             try:
-                # print('CIK: Before wait')
-                self.transform_listener.waitForTransform(self.tf_to, self.tf_from, self.timestamp, rospy.Duration(2.0))
-                # print('CIK: After wait')
+
+                self.transform_listener.waitForTransform(self.tf_to, self.tf_from, self.timestamp, Duration(2.0))
+
                 self.cam_translation, self.cam_quaternion = \
                     self.transform_listener.lookupTransform(self.tf_to, self.tf_from, self.timestamp)
+
             except Exception as err:
-                print(f"Camera Interface lookup_transform: Exception caught: {err}")
+
                 return False
 
-        # TODO Migrate the 'onlyStableViewpoints' option to compare the delta between the last and current transform
         return True
 
     def set_o3d_cam_intrinsics_from_ros_cam_info(self):
-        # TODO Use o3d_helper.o3d_cam_intrinsics_from_ros_cam_info(cam_info):
         # Construct o3d camera intrinsics from cam info in CAS
         self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
         width = self.cam_info.width
@@ -88,6 +91,7 @@ class ROSCameraInterface(CameraInterface):
         self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
 
 
+
 def depth_convert_workaround(msg):
     # Source: https://answers.ros.org/question/249775/display-compresseddepth-image-python-cv2/
 
@@ -96,8 +100,7 @@ def depth_convert_workaround(msg):
     # remove white space
     depth_fmt = depth_fmt.strip()
     compr_type = compr_type.strip()
-    if "compressedDepth" not in compr_type:  # we use 'not in' here, because the astra camera returns
-        # 'compressedDepth.png' while other drivers might just return 'compressedDepth'
+    if "compressedDepth" not in compr_type:
         raise Exception("Compression type is not 'compressedDepth'."
                         "You probably subscribed to the wrong topic.")
 
@@ -132,35 +135,39 @@ def depth_convert_workaround(msg):
 
 
 class KinectCameraInterface(ROSCameraInterface):
-
     def __init__(self, camera_config):
         super().__init__(camera_config)
+        self.node = Node("kinect_camera_node")
 
-        # TODO Handle type hints like 'compressed', 'compressedDepth' and 'raw'
+
+
+
         if self.compressed_color_configured():
-            self.color_subscriber = Subscriber(camera_config.topic_color, CompressedImage)
+            self.color_subscriber = Subscriber(self.node, CompressedImage, camera_config.topic_color)
         else:
-            self.color_subscriber = Subscriber(camera_config.topic_color, Image)
+            self.color_subscriber = Subscriber(self.node, Image, camera_config.topic_color )
+
 
         if self.compressed_depth_configured():
-            self.depth_subscriber = Subscriber(camera_config.topic_depth, CompressedImage)
+            self.depth_subscriber = Subscriber(self.node, CompressedImage, camera_config.topic_depth)
         else:
-            self.depth_subscriber = Subscriber(camera_config.topic_depth, Image)
-        self.cam_info_subscriber = Subscriber(camera_config.topic_cam_info, CameraInfo)
+            self.depth_subscriber = Subscriber(self.node, Image, camera_config.topic_depth)
+
+        self.cam_info_subscriber = Subscriber(self.node, CameraInfo, camera_config.topic_cam_info)
+
 
         ts = ApproximateTimeSynchronizer(
             [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
-            queue_size=10, slop=0.4)
-        # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber],
+            queue_size=10, slop=3)
         ts.registerCallback(self.callback)
 
-        self.get_logger.info("Subscribed to: ")
-        self.get_logger.info(f"  {camera_config.topic_color}")
-        self.get_logger.info(f"  {camera_config.topic_depth}")
-        self.get_logger.info(f"  {camera_config.topic_cam_info}")
+
+        self.rk_logger.info("Subscribed to: ")
+        self.rk_logger.info(f"  {camera_config.topic_color}")
+        self.rk_logger.info(f"  {camera_config.topic_depth}")
+        self.rk_logger.info(f"  {camera_config.topic_cam_info}")
 
         self.color = None
-        # self.color_timestamp = None
         self.depth = None
         self.cam_info = None
         self.cam_intrinsic = None
@@ -169,14 +176,35 @@ class KinectCameraInterface(ROSCameraInterface):
         self.cam_quaternion = None
         self.timestamp = None
         self.lock = threading.Lock()
+        #rclpy.spin_once(self.node)
 
-        print("KinectCameraInterface initialized")
+
+
+        threading.Thread(target=rclpy.spin, args=(self.node,), daemon=True).start()
+
+
+        #threading.Thread(target=rclpy.spin_once(self.node), args=(self.node,), daemon=True).start()
+
+
+#doubt
+
+
+        # self.kexecutor = MultiThreadedExecutor()
+        # self.kexecutor.add_node(self.node)
+        #threading.Thread(target=self.kexecutor.spin, daemon=True).start()
+        #threading.Thread(target=rclpy.spin_once, args=(self.node,), daemon=True).start()
+
+
+
 
     def compressed_depth_configured(self):
         return hasattr(self.camera_config, "depth_hints") and self.camera_config.depth_hints == "compressedDepth"
 
     def compressed_color_configured(self):
         return hasattr(self.camera_config, "color_hints") and self.camera_config.color_hints == "compressed"
+
+    def get_node(self):
+        return self.node
 
     def callback(self, color_data, depth_data=None, cam_info=None):
         '''
@@ -188,61 +216,55 @@ class KinectCameraInterface(ROSCameraInterface):
 
         self.lock.acquire()
 
+
+
         if self.compressed_color_configured():
-            color_arr = np.fromstring(color_data.data, np.uint8)
+            color_arr = np.frombuffer(color_data.data, np.uint8)
             self.color = cv2.imdecode(color_arr, cv2.IMREAD_COLOR)
         else:
             bridge = CvBridge()
-            self.color = bridge.imgmsg_to_cv2(color_data,"bgr8")
-            # This line was introduced for the uncompressed orbbec handling
-            # TODO Check if other ros cams behave the same way (flipped colors)
-            self.color = cv2.cvtColor(self.color, cv2.COLOR_RGB2BGR)
+            self.color = bridge.imgmsg_to_cv2(color_data, "bgr8")
 
         self.timestamp = color_data.header.stamp
 
         if self.compressed_depth_configured():
-            # Conversion workaround for compressed depth images.
             self.depth = depth_convert_workaround(depth_data)
         else:
             bridge = CvBridge()
-            self.depth = bridge.imgmsg_to_cv2(depth_data,"32FC1")
+            self.depth = bridge.imgmsg_to_cv2(depth_data, "32FC1")
 
         self.cam_info = cam_info
 
         if not self.lookup_transform():
             self._has_new_data = False
-            self.lock.release()
+
             return
 
         self._has_new_data = True
         self.lock.release()
 
+
     def set_data(self, cas: robokudo.cas.CAS):
         if not self.has_new_data():
             return
 
-        # cas.set(CASViews.TIMESTAMP, self.color_timestamp)
         self.lock.acquire()
-
         if self.camera_config.hi_res_mode:
-            self.color = self.color[0:960, 0:1280]  # make it match the 4:3 ratio of the depth image
+                self.color = self.color[0:960, 0:1280]
 
-        # Construct o3d camera intrinsics from cam info in CAS
         self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
         width = self.cam_info.width
         height = self.cam_info.height
-        if self.camera_config.hi_res_mode:
-            height = 960  # we assume that the kinect right now only outputs 1280x960 images with the 4:3 crop that
-            # has been applied above earlier
+        if self.camera_config.hi_res_mode :
+            height = 960
 
-        fx = self.cam_info.K[0]
-        cx = self.cam_info.K[2]
-        fy = self.cam_info.K[4]
-        cy = self.cam_info.K[5]
+        fx = self.cam_info.k[0]
+        cx = self.cam_info.k[2]
+        fy = self.cam_info.k[4]
+        cy = self.cam_info.k[5]
         self.cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
 
         self.color2depth_ratio = self.camera_config.color2depth_ratio
-        # Please note that distortion parameters are not implemented in O3D as of today.
 
         cas.set(CASViews.COLOR_IMAGE, self.color)
         cas.set(CASViews.DEPTH_IMAGE, self.depth)
@@ -250,7 +272,7 @@ class KinectCameraInterface(ROSCameraInterface):
         cas.set(CASViews.CAM_INTRINSIC, self.cam_intrinsic)
         cas.set(CASViews.COLOR2DEPTH_RATIO, self.color2depth_ratio)
 
-        if self.lookup_viewpoint:
+        if self.lookup_viewpoint :
             st = robokudo.types.tf.StampedTransform()
             st.rotation = self.cam_quaternion
             st.translation = self.cam_translation
@@ -260,7 +282,10 @@ class KinectCameraInterface(ROSCameraInterface):
             cas.set(CASViews.VIEWPOINT_CAM_TO_WORLD, st)
 
         self._has_new_data = False
+
         self.lock.release()
+
+
 
 # Archived ROS lookup
 # '16UC1; compressedDepth'
@@ -279,3 +304,15 @@ class KinectCameraInterface(ROSCameraInterface):
 # (rows, cols) = cv_depth_image.shape
 # print(f'Depth image parameters (rows,cols,pixels,type): {rows}, {cols}, {cv_depth_image.size}, {cv_depth_image.dtype}')
 #
+"""ROS1 TO ROS2 
+Adapts to changes in CvBridge and uses np.frombuffer instead of np.fromstring to avoid deprecation issues.
+
+ ROS2 explicitly creates a node (self.node = Node('kinect_camera_node')), which is then used to initialize the subscribers. 
+ 
+ The import statements and the way Subscriber and ApproximateTimeSynchronizer are used differ slightly due to the differences between ROS1 and ROS2 libraries.
+ 
+ bridge.imgmsg_to_cv2(color_data, "bgr8") converts the ROS image message directly to an OpenCV image in BGR format, bypassing the need for a separate RGB to BGR conversion step.
+ 
+ In ROS2 need to explicitly specify the format (like "32FC1") to ensure the depth image is correctly interpreted and converted
+
+"""

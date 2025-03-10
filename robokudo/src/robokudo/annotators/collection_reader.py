@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from timeit import default_timer as timer
 
+
 import py_trees
 
 import robokudo.io
@@ -37,7 +38,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.iterations_since_last_data = 0
         self.iterations_since_last_data_warn_threshold = 40
 
-    def setup(self, timeout):
+    def setup(self, timeout=None, node=None,visitor=None):
         self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
@@ -70,6 +71,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         all_crs_have_data = True
         for collection_reader in self.collection_readers:
+
             all_crs_have_data = all_crs_have_data & collection_reader.parameters.camera_interface.has_new_data()
 
         if all_crs_have_data:
@@ -98,7 +100,12 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
                 collection_reader.parameters.camera_interface.set_data(self.get_cas())
 
             self.feedback_message = f"Got sensor data... Waited for {time_difference} seconds"
-            return py_trees.Status.SUCCESS
+            if self.parent :
+                self.rk_logger.info("Current Behavior Tree:")
+                print(py_trees.display.unicode_tree(self.parent))
+
+            return py_trees.common.Status.SUCCESS
+
         else:
             self.iterations_since_last_data += 1
             self.feedback_message = "Waiting for incoming sensor data ..."
@@ -109,7 +116,7 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
                     self.rk_logger.warning(
                         f"  CR data available?: {collection_reader.parameters.camera_interface.has_new_data()}")
                 self.iterations_since_last_data = 0
-            return py_trees.Status.RUNNING
+            return py_trees.common.Status.RUNNING
 
     def terminate(self, new_status):
         """
@@ -117,3 +124,8 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         new_status can be SUCCESS, FAILURE or INVALID
         """
         self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+"""ROS1 TO ROS2 
+The setup method in the ROS2 version has three parameters (timeout, node, visitor) 
+n the ROS2 version, STATUS are referenced as py_trees.common.Status.RUNNING and py_trees.common.Status.SUCCESS
+"""

@@ -1,30 +1,29 @@
 import cv2
 import numpy
 import rclpy
-import sensor_msgs
-
+from rclpy.node import Node
+from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 from robokudo.annotators.core import BaseAnnotator
 import robokudo.defs
 from robokudo.vis.visualizer import Visualizer
 
 
-class SharedROSVisualizer(Visualizer, Visualizer.Observer):
+class SharedROSVisualizer(Visualizer, Visualizer.Observer, Node):
     """A single-view ROS Image Publisher. It publishes the active annotator from the SharedState."""
 
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+        Visualizer.__init__(self, *args, **kwargs)
+        Node.__init__(self, 'shared_ros_visualizer')
         # This Visualizer works with a shared state and needs notifications
         self.shared_visualizer_state.register_observer(self)
-        self.ros_image_publisher = rospy.Publisher(f"~{self.pipeline.name}/output_image",
-                                                   sensor_msgs.msg.Image, queue_size=10)
+        self.ros_image_publisher = self.create_publisher(Image, f"{self.pipeline.name}/output_image", 10)
         self.ros_image_cv_bridge = CvBridge()
 
     def tick(self):
         annotator_outputs = self.get_visualized_annotator_outputs_for_pipeline()
 
         assert (self.shared_visualizer_state.active_annotator is not None)
-        # active_annotator_instance = self.active_annotator  # type: BaseAnnotator
         active_annotator_instance: BaseAnnotator = self.shared_visualizer_state.active_annotator
 
         self.update_output_flag_for_new_data()
@@ -55,11 +54,12 @@ class SharedROSVisualizer(Visualizer, Visualizer.Observer):
         self.update_output = True
 
 
-class AllAnnotatorROSVisualizer(Visualizer):
+class AllAnnotatorROSVisualizer(Visualizer, Node):
     """A ROS Image Publisher that publishes the output of all images in the given Pipeline."""
 
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+        Visualizer.__init__(self, *args, **kwargs)
+        Node.__init__(self, 'all_annotator_ros_visualizer')
         # This Visualizer works with a shared state and needs notifications
         self.ros_image_publishers = {}  # Dict of Publishers based on annotator name
         self.ros_image_cv_bridge = CvBridge()
@@ -68,9 +68,8 @@ class AllAnnotatorROSVisualizer(Visualizer):
         annotator_list = self.pipeline.get_annotators()
         for annotator in annotator_list:
             if annotator.name not in self.ros_image_publishers:
-                self.ros_image_publishers[annotator.name] = rospy.Publisher(
-                    f"~{self.pipeline.name}/{annotator.name}/output_image",
-                    sensor_msgs.msg.Image, queue_size=10)
+                self.ros_image_publishers[annotator.name] = self.create_publisher(
+                    Image, f"{self.pipeline.name}/{annotator.name}/output_image", 10)
 
         # TODO Remove publishers of non-existing annotators? Might not be worth the cost of re-instantiation is
         # often necessary due to changing annotator lists

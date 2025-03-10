@@ -1,5 +1,5 @@
 from typing import Optional
-
+import rclpy
 import py_trees
 import py_trees_ros.trees
 from py_trees.behaviour import Behaviour
@@ -99,8 +99,8 @@ def setup_with_descendants_on_behavior(tree: Behaviour, setup_timeout=0):
     """
     for child in tree.children:
         for node in child.iterate():
-            node.setup(setup_timeout)
-    tree.setup(setup_timeout)
+            node.setup(timeout=setup_timeout,node=None,visitor=None)
+    tree.setup(timeout=setup_timeout,node=None,visitor=None)
 
 
 def fix_parent_relationship_of_childs(behavior: Behaviour):

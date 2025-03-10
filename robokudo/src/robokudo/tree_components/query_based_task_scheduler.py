@@ -6,7 +6,8 @@ import py_trees
 import robokudo.tree_components.task_scheduler
 import robokudo.utils.tree
 from robokudo.cas import CASViews
-from robokudo_msgs.msg import QueryGoal
+from robokudo_msgs.action import Query
+
 
 
 class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerBase,
@@ -18,7 +19,7 @@ class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerB
     Original implementation by Malte Huerkamp
     """
 
-    def __init__(self, name="QueryBasedScheduler", tasks=None, filter_fn: Callable[[QueryGoal], str] = None):
+    def __init__(self, name="QueryBasedScheduler", tasks=None, filter_fn: Callable[[Query.Goal], str] = None):
         """
         Tasks should be a dict with key='task-identifier' and value a py_trees.Behaviour)
 
@@ -31,16 +32,16 @@ class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerB
         self.tasks = tasks
         self.filter_fn = filter_fn
 
-    def setup(self, timeout):
+    def setup(self, timeout=None,node=None,**kwargs):
         for task in self.tasks:
             robokudo.utils.tree.setup_with_descendants_on_behavior(self.tasks[task])
         return True
 
-    def plan_new_job(self) -> Optional[py_trees.Sequence]:
+    def plan_new_job(self) -> Optional[py_trees.composites.Sequence]:
         parent = self.parent
         assert (isinstance(parent, py_trees.composites.Sequence))
 
-        new_job = py_trees.Sequence("Task")
+        new_job = py_trees.composites.Sequence("Task",memory=True)
 
         query = self.get_cas().get(CASViews.QUERY)
 
@@ -49,6 +50,7 @@ class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerB
 
         if task_key in self.tasks.keys():
             job_elements = self.tasks[task_key]
+            p=job_elements.parent
             new_job.add_child(job_elements)
         else:
             self.logger.debug(f"Can't find task pipeline for '{task_key}'")

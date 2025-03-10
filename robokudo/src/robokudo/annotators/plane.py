@@ -2,6 +2,7 @@ import copy
 import math
 from queue import Queue
 from timeit import default_timer
+import threading
 
 import numpy
 import open3d as o3d
@@ -14,6 +15,7 @@ import robokudo.annotators.outputs
 import robokudo.utils.transform
 import robokudo.types.annotation
 from robokudo.cas import CASViews
+
 
 
 class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -31,6 +33,9 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     def __init__(self, name="PlaneAnnotator", descriptor=Descriptor()):
         super().__init__(name, descriptor)
 
+
+
+
     def compute(self):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
@@ -47,6 +52,11 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         plane_annotation.model = plane_model
         plane_annotation.inliers = inliers
         self.get_cas().annotations.append(plane_annotation)
+        cas = self.get_cas()
+
+        cas.annotations.append(plane_annotation)
+
+
 
         # Visualization
 
@@ -70,4 +80,5 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        cas = self.get_cas()
+        return py_trees.common.Status.SUCCESS

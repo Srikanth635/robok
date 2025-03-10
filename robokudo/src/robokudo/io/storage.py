@@ -1,21 +1,76 @@
 import io
 import sys
 from typing import Optional
-
-import rospy
+import rclpy
 from pymongo import MongoClient
-import numpy
+import numpy as np
 import robokudo.cas
-
-import rospy_message_converter.message_converter
 import robokudo.analysis_engine
+import robokudo.types.tf
+from sensor_msgs.msg import CameraInfo
+import array
+
+def recursive_convert(value):
+    """
+    Recursively converts non-BSON types into Python-native types.
+    In particular, converts array.array and numpy.ndarray objects into lists.
+    """
+    # Convert Python array.array to a list
+    if isinstance(value, array.array):
+        return list(value)
+    # Convert numpy arrays to lists
+    elif isinstance(value, np.ndarray):
+        return value.tolist()
+    elif isinstance(value, list):
+        return [recursive_convert(item) for item in value]
+    elif isinstance(value, dict):
+        return {k: recursive_convert(v) for k, v in value.items()}
+    else:
+        return value
+
+def ros_message_to_dict(msg):
+    """
+    Recursively converts a ROS2 message into a dictionary using introspection.
+    Ensures that any array.array or numpy.ndarray objects are converted to lists.
+    """
+    result = {}
+    for field, field_type in msg.get_fields_and_field_types().items():
+        value = getattr(msg, field)
+        if hasattr(value, "get_fields_and_field_types"):
+            result[field] = ros_message_to_dict(value)
+        elif isinstance(value, list):
+            result[field] = [recursive_convert(item) for item in value]
+        else:
+            result[field] = recursive_convert(value)
+    return result
+
+def dict_to_ros_message(message_type, data_dict):
+    """
+    Recursively converts a dictionary into a ROS2 message of the specified type.
+    This example assumes that the dictionary values are basic types.
+    """
+    msg = message_type()
+    for field, field_type in msg.get_fields_and_field_types().items():
+        if field in data_dict:
+            value = data_dict[field]
+            current_field = getattr(msg, field)
+            if hasattr(current_field, "get_fields_and_field_types"):
+                setattr(msg, field, dict_to_ros_message(type(current_field), value))
+            elif isinstance(current_field, list):
+                if current_field and hasattr(current_field[0], "get_fields_and_field_types"):
+                    new_list = [dict_to_ros_message(type(current_field[0]), item) for item in value]
+                else:
+                    new_list = value
+                setattr(msg, field, new_list)
+            else:
+                setattr(msg, field, value)
+    return msg
 
 class Storage:
     """
     This class holds the main interface code between RoboKudo and the MongoDB database.
-    The latter can be used to store perceived data and also CAS views that you have specified.
-    Here we also handle the conversion between concrete, non-standard classes (o3d data, RK types)
-    and the representation that MongoDB can store (mainly Dict).
+    It stores sensor data and CAS views by converting specialized types (NumPy arrays,
+    ROS messages, etc.) into a BSON‑encodable dictionary format.
     """
 
     @DeprecationWarning  # Use ListReader instead for better pymongo compatibility across versions
@@ -37,44 +92,33 @@ class Storage:
         def get_next_frame(self) -> Optional[dict]:
             if not self.cursor_has_frames():
                 return None
-
             return self.cursor.next()
 
     class ListReader:
         """
-        Database Model class that reads all matching records into a list which is used to iterate over the data.
-        This allows to easily combine the reading of DB records in conjunction with the way the CollectionReader
-        is checking for new data.
+        Reads all matching records into a list for easy iteration.
         """
-
         def __init__(self, db_name):
             client = MongoClient()
             self.db_reader = client[db_name]
             self.index = None
             self.data = []
-
             self.reset_cursor()
 
         def reset_cursor(self):
             self.data.clear()
             for data in self.db_reader.cas.find():
                 self.data.append(data)
-
-            if len(self.data) > 0:
-                self.index = 0
-            else:
-                self.index = None
+            self.index = 0 if self.data else None
 
         def cursor_has_frames(self):
-            return self.index < len(self.data)
+            return self.index is not None and self.index < len(self.data)
 
         def get_next_frame(self) -> Optional[dict]:
             if not self.cursor_has_frames():
                 return None
-
             data = self.data[self.index]
             self.index += 1
-
             return data
 
     def __init__(self, db_name):
@@ -87,23 +131,29 @@ class Storage:
 
     def nd_array_to_numpy_binary(arr):
         memfile = io.BytesIO()
-        numpy.save(memfile, arr)
+        np.save(memfile, arr)
         return memfile.getvalue()
 
     def numpy_binary_to_nd_array(bin):
         memfile = io.BytesIO()
         memfile.write(bin)
         memfile.seek(0)
-        return numpy.load(memfile)
+        return np.load(memfile)
 
-    # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
+    # Conversion functions for ROS messages and transforms
+
     def ros_cam_info_to_mongo(cam_info):
-        return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
+        """
+        Convert a ROS2 CameraInfo message into a dictionary using our custom introspection,
+        ensuring that all non-BSON types (numpy.ndarray, array.array) are converted.
+        """
+        return ros_message_to_dict(cam_info)
 
-    # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
     def ros_cam_info_from_mongo(mongo_cam_info):
-        return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
-                                                                                           mongo_cam_info)
+        """
+        Convert a dictionary from MongoDB back into a ROS2 CameraInfo message.
+        """
+        return dict_to_ros_message(CameraInfo, mongo_cam_info)
 
     def rk_stamped_transform_to_mongo(stamped_transform):
         result = stamped_transform.__dict__
@@ -115,22 +165,18 @@ class Storage:
         return result
 
     def rk_stamped_transform_from_mongo(stamped_transform_dict):
-        pass
         st = robokudo.types.tf.StampedTransform()
         st.rotation = stamped_transform_dict['rotation']
         st.translation = stamped_transform_dict['translation']
         st.frame = stamped_transform_dict['frame']
         st.child_frame = stamped_transform_dict['child_frame']
-        st.timestamp = rospy.Time(
-            secs=stamped_transform_dict['timestamp']['secs'],
-            nsecs=stamped_transform_dict['timestamp']['nsecs'],
+        st.timestamp = rclpy.time.Time(
+            seconds=stamped_transform_dict['timestamp']['secs'],
+            nanoseconds=stamped_transform_dict['timestamp']['nsecs']
         )
-
         return st
 
-    # TODO Have a seperate module for conversion handling
-
-    # TODO This should be overwritable in the Descriptor/Config. Atleast the Views you want to save/restore.
+    # View configuration specifying how each view is converted
     view_configuration = {
         'color_image': {
             'to_mongo': lambda x: Storage.nd_array_to_numpy_binary(x),
@@ -141,7 +187,7 @@ class Storage:
             'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x),
         },
         'color2depth_ratio': {
-            'from_mongo': lambda x: tuple(x),  # mongodb will serialize and load to lists
+            'from_mongo': lambda x: tuple(x),
         },
         'cam_info': {
             'to_mongo': lambda x: Storage.ros_cam_info_to_mongo(x),
@@ -155,28 +201,20 @@ class Storage:
 
     def store_views_in_mongo(self, cas: robokudo.cas.CAS):
         """
-        Store the views present in cas.views.
-        Please note that this method will change cas. So make a deepcopy if you want to leave your
-        true CAS untouched!
-        :param cas: CAS to persist. Will be changed in the process.
+        Store the views in cas.views into MongoDB. This adds view_ids to the CAS.
         """
         for view in Storage.view_configuration:
             if view not in cas['views']:
                 print(f'You want to store view "{view}" but it is not in the CAS. Ignoring...')
                 continue
 
-            # get a transform function or get identity function if no special function is set
             to_mongo_fun = Storage.view_configuration[view].get('to_mongo', lambda x: x)
             mongo_view_data = to_mongo_fun(cas['views'][view])
-            # Construct the document (record) we want to save in the DB
-            mongo_view_document = {
-                'data': mongo_view_data
-            }
+            mongo_view_document = {'data': mongo_view_data}
             result = self.db[view].insert_one(mongo_view_document)
             if not result.acknowledged:
                 print(f'Mongo DB Error when trying to store view "{view}"')
                 sys.exit(1)
-
             cas['view_ids'][view] = result.inserted_id
 
     def store_views_from_mongo_in_cas(self, cas_document):
@@ -185,21 +223,20 @@ class Storage:
             if not view_document:
                 print(f"Couldn't find View '{view_name}' with id={view_id}")
                 sys.exit(1)
-            # Put the view document into the CAS we are restoring - Respect transform method if present
             from_mongo_fun = Storage.view_configuration[view_name].get('from_mongo', lambda x: x)
             view_data = from_mongo_fun(view_document['data'])
             cas_document['views'][view_name] = view_data
 
     def generate_dict_from_real_cas(self, cas: robokudo.cas.CAS):
         """
-        Generate dict that we can put in mongo from CAS
-        :param cas: Input CAS that should be used to create a dict-representation of it.
-        :return: A dict with references to parts of the input CAS.
+        Generate a dictionary representation of the CAS for storage.
         """
-        # TODO to support annotations, we have to convert these to dicts/something-mongo-understands in the future.
-        result = {'timestamp': cas.timestamp, 'timestamp_readable': cas.timestamp_readable,
-                  'annotations': cas.annotations, 'views': cas.views}
-
+        result = {
+            'timestamp': cas.timestamp,
+            'timestamp_readable': cas.timestamp_readable,
+            'annotations': cas.annotations,
+            'views': cas.views
+        }
         return result
 
     def store_cas_dict(self, cas_dict):

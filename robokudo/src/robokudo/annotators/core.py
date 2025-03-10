@@ -2,7 +2,7 @@ import logging
 import threading
 import time
 from abc import abstractmethod
-from collections import defaultdict
+from collections import defaultdict# noqa: B027ons import defaultdict
 from typing import Optional, Any
 from concurrent.futures import Future
 import time
@@ -67,7 +67,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         # self.rk_logger.debug("%s" % (get_line_context(self)))
         self.descriptor = descriptor
 
-    def setup(self, timeout):
+    def setup(self, timeout=None, node=None,visitor=None):
         """
         Delayed initialisation. For example ROS pub/sub, drivers,
         """
@@ -286,9 +286,12 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
 
 
 # This class is based on https://stackoverflow.com/a/32913813
+
+
+
 class Worker(object):
     """
-    Custom Worker/Thread class to be able to access occured exceptions and returns
+    Custom Worker/Thread class to be able to access occurred exceptions and returns
     to handle them in the caller process.
     """
 
@@ -313,7 +316,6 @@ class Worker(object):
         if (self._callback):
             self._callback(self.future.result())
 
-
 class ThreadedAnnotator(BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator", descriptor=BaseAnnotator.Descriptor()):
         """
@@ -324,6 +326,7 @@ class ThreadedAnnotator(BaseAnnotator):
         self.compute_worker = None
         self.compute_worker_started = False
         self.compute_worker_thread = None
+
 
     def initialise(self):
         """
@@ -352,16 +355,16 @@ class ThreadedAnnotator(BaseAnnotator):
 
         if result is None:
             self.rk_logger.error("Your Annotator didn't return a Status. Please fix. Will return SUCCESS.")
-            return py_trees.Status.SUCCESS
+            return py_trees.common.Status.SUCCESS
 
         return result
 
     def compute(self):
         """
-        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        This method is doing the heavy lifting of the annotator, if it takes too long to run.
         """
         self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
-        time.sleep(0.5)  # in s
+        time.sleep(0.5)  # in seconds
         self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
 
     def terminate(self, new_status):
@@ -372,6 +375,8 @@ class ThreadedAnnotator(BaseAnnotator):
         # TODO Handle running thread?
         self.rk_logger.debug(
             "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
+
+
 
 
 @DeprecationWarning
@@ -584,7 +589,7 @@ class ActionClientAnnotator(BaseAnnotator):
         """
         server_name = self.descriptor.parameters.server_name
         self._action_client = ActionClient(self,
-            ns=server_name,logger
+            ns=server_name,
             ActionSpec=self.descriptor.parameters.action)
         self.rk_logger.info(f"connecting to action server '{server_name}'")
         success = self._action_client.wait_for_server(timeout=Duration(secs=timeout))
@@ -600,3 +605,13 @@ class ActionClientAnnotator(BaseAnnotator):
             ros_pkg_name=self.descriptor.parameters.server_ros_pkg,
             module_name=action_server_name)
         self.rk_logger.info(f"started ros action server '{action_server_name}'")
+
+'''ROS1 TO ROS2 
+In ROS2, the creation of a publisher is a bit different. Instead of using a function, you use a method of the node object to create a publisher. 
+The arguments are the same: the topic name, the message type, and the queue size.
+
+ Instead of using the actionlib.SimpleActionClient class, you use the ActionClient class.
+ 
+ The setup method in the ROS2 version has three parameters (timeout, node, visitor) 
+ 
+ '''

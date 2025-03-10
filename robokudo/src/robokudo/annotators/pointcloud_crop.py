@@ -48,7 +48,7 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
         start_timer = default_timer()
-
+        self.rk_logger.warning(f"{self.__class__.__name__} called for update()")
         # q = self.get_cas().get(CASViews.QUERY)
         # if q.type == 'failc':
         #     raise Exception("Some Foobar happened")
@@ -110,4 +110,4 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

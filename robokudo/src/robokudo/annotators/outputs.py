@@ -78,6 +78,6 @@ class ClearAnnotatorOutputs(Behaviour):
         assert (isinstance(annotator_outputs, robokudo.annotators.outputs.AnnotatorOutputs))
         annotator_outputs.clear_outputs()
 
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
 

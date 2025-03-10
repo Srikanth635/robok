@@ -1,8 +1,11 @@
 import functools
 import rclpy
 import py_trees
+# from py_trees import BehaviourTree
+import py_trees_ros.visitors
+import py_trees.decorators
+from py_trees_ros.trees import BehaviourTree
 
-import py_trees_ros.trees import BehaviourTree
 import py_trees.decorators
 
 import robokudo.annotators.core
@@ -13,7 +16,7 @@ from robokudo.vis.visualizer_manager import VisualizationManager
 from py_trees.behaviour import Behaviour
 
 
-def grow_tree(tree: Behaviour, include_gui: bool = True, run_once: bool = False):
+def grow_tree(tree: Behaviour, node: rclpy.node.Node, include_gui: bool = True, run_once: bool = False):
 
     blackboard = py_trees.blackboard.Blackboard()
     annotator_output_pipeline_map_visualized = robokudo.annotators.outputs.AnnotatorOutputPerPipelineMap()
@@ -28,15 +31,14 @@ def grow_tree(tree: Behaviour, include_gui: bool = True, run_once: bool = False)
         tree = new_tree
 
     if include_gui:
-        root = py_trees.composites.Parallel("RootNodeWithGUI")
+        root = py_trees.composites.Parallel("RootNodeWithGUI",policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False))
         root.add_child(VisualizationManager("VisManager"))
         root.add_child(tree)
 
         behavior_tree = BehaviourTree(root)
     else:
         behavior_tree = BehaviourTree(tree)
-
-    behavior_tree.setup(20)
+    behavior_tree.setup(node= node, timeout=20)
 
     return behavior_tree
 

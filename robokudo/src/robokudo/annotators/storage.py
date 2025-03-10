@@ -47,8 +47,8 @@ class StorageWriter(robokudo.annotators.core.BaseAnnotator):
         result = self.storage.store_cas_dict(flat_cas)
         if not result.acknowledged:
             print(f'mongo db error when trying to store cas')
-            return py_trees.Status.FAILURE
+            return py_trees.common.Status.FAILURE
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

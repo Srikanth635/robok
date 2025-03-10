@@ -68,7 +68,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
         # Overwrite active_regions, if location is explicitly mentioned
         if query is not None:
             queried_location = query.obj.location
-            if queried_location != "" and queried_location != self.active_region :
+            if queried_location != "" and queried_location != self.active_region:
                 self.rk_logger.info(f"Setting region filter to check for location '{queried_location}'")
                 active_regions = dict()
                 try:
@@ -128,7 +128,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 # get transformation of cam to world
                 st = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
                 camera_translation = st.translation
-                camera_rotation = st.rotation
+                camera_rotation =st.rotation
 
                 translation_region_frame = np.array(translation_region_frame)
                 rotation_region_frame = np.array(

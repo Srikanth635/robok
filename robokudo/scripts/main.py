@@ -1,133 +1,173 @@
 #!/usr/bin/env python3
-import os
-
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 import argparse
 import logging
-import rclpy
-from rclpy.node import Node
-import re
+import os
 import sys
+import threading
+import traceback
 
+# ROS imports
+import rclpy
+from rclpy.executors import SingleThreadedExecutor
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.parameter import Parameter
 
+# PyTrees
 import py_trees
 import py_trees_ros.trees
-from timeit import default_timer as timer
 
+# RoboKudo imports
 import robokudo.defs
 import robokudo.garden
-from robokudo.utils.tree import setup_with_descendants_rk
+from robokudo.utils.module_loader import ModuleLoader   # <-- REFACTORED MODULE_LOADER
+from robokudo.annotators.query import QueryActionServer
+from robokudo.identifier import BBIdentifier
 from robokudo.utils.logging_configuration import configure_logging
-from robokudo.utils.module_loader import ModuleLoader
-from robokudo.utils.file_loader import FileLoader
+
+# For time measurements or additional logic
+from timeit import default_timer as timer
 
 
-##############################################################################
-# Main
-##############################################################################
+# Silence some TensorFlow GPU logs if needed
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
 
-def run_ae(ae_name: str, ae_root: py_trees_ros.trees.BehaviourTree, tickrate: int = 5):
+def run_ae(ae_name: str,
+           node: rclpy.node.Node,
+           ae_root: py_trees_ros.trees.BehaviourTree,
+           tickrate: int = 20):
     """
-    Run Analysis Engine (AE) given the AE behavior tree root.
-
-    Parameters
-    ----------
-    ae_name : str
-        name of the AE
-    ae_root: py_trees_ros.trees.BehaviourTree
-        root of the AE behavior tree
-    tickrate: int
-        The rate in hz which is used to tick the Behavior Tree
+    Run an Analysis Engine (AE) by periodically ticking the Behavior Tree.
     """
-    logger=logging.getLogger('logger')
-    logger.info(f"running AE with name '{ae_name}'...")
+    logger = logging.getLogger('robokudo_main')
+    logger.info(f"Running AE named '{ae_name}'...")
 
     blackboard = py_trees.blackboard.Blackboard()
     blackboard.set("CAS", None)
+    tick_count = 0
 
-    rate = rclpy.rate.Rate(tickrate)  # in hz
-    i = 0
-    while  rclpy.ok():
+    def tick_tree():
+        nonlocal tick_count
         try:
-            # logger.info(f"--------- Tick {i} ---------")
-            assert (isinstance(ae_root, py_trees.BehaviourTree))
+            logger.warning(f"--------- Tick {tick_count} ---------")
             start = timer()
             ae_root.tick()
             end = timer()
-            # logger.info(f"Execution took {end - start} seconds\n")
+            logger.warning(f"Tick took {end - start:.4f} seconds")
+            if ae_root.root.children and ae_root.root.children[0].status == py_trees.common.Status.FAILURE:
+                # If your top-level child fails, maybe shut down
+                rclpy.shutdown()
+            tick_count += 1
+        except Exception as e:
+            logger.error(f"Exception: {e}")
+            logger.error("Traceback:\n" + traceback.format_exc())
 
-            if ae_root.root.children[0].status == py_trees.Status.FAILURE:
-                rclpy.signal_shutdown("GUI exit called.")
+    # Create a timer to drive the behavior tree at `tickrate`
+    node.create_timer(1.0 / tickrate, tick_tree)
 
-            i = i + 1
 
-        except KeyboardInterrupt:
-            break
+def main():
+    """
+    Entry point for the RoboKudo system, setting up ROS, parsing arguments,
+    loading the requested Analysis Engine, and spinning the ROS executors.
+    """
+    # 1. Parse CLI arguments (prefix_chars='_'):
+    parser = argparse.ArgumentParser(prefix_chars='_')
+    parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo",
+                        help='Analysis Engine to run (module name in descriptors/analysis_engines/).')
+    parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1,
+                        default=robokudo.defs.PACKAGE_NAME,
+                        help='ROS package name containing the AE (default: robokudo).')
+    parser.add_argument('_headless', action='store_true',
+                        help='If set, runs without a GUI.')
+    parser.set_defaults(headless=False)
+    parser.add_argument('_nodesuffix', dest='nodesuffix', type=str, nargs='?', const=1, default="",
+                        help='A suffix to add to the ROS node name.')
+    parser.add_argument('_tickrate', dest='tickrate', type=int, nargs='?', const=1, default=5,
+                        help='Rate (Hz) to tick the Behavior Tree.')
+    args = parser.parse_args()
 
+    # 2. Initialize RCL
+    rclpy.init(args=sys.argv)
+
+    # 3. Logging setup
+    logger = logging.getLogger('robokudo_main')
+    logger.setLevel(logging.INFO)
+    # If you want to load a logging config from a YAML file:
+    #   from ament_index_python.packages import get_package_share_directory
+    #   log_cfg_file = Path(get_package_share_directory('robokudo')) / 'scripts' / 'logging_levels.yaml'
+    #   configure_logging(logging_config_file_name=log_cfg_file)
+
+    # 4. Create a main ROS node
+    node_name = robokudo.defs.PACKAGE_NAME + args.nodesuffix
+    node1 = rclpy.create_node(node_name, parameter_overrides=[
+        Parameter("default_snapshot_stream", Parameter.Type.BOOL, True),
+        Parameter("default_snapshot_period", Parameter.Type.DOUBLE, 2.0),
+    ])
+    logger.info(f"Created node: {node_name}")
+
+    # 5. Create any action servers or supporting nodes
+    query_action_server = QueryActionServer(name="query")
+    blackboard = py_trees.blackboard.Blackboard()
+    blackboard.set(BBIdentifier.QUERY_SERVER, query_action_server)
+
+    # 6. Start executors in separate threads
+    executor_main = SingleThreadedExecutor()
+    executor_asrv = SingleThreadedExecutor()
+
+    executor_main.add_node(node1)
+    executor_asrv.add_node(query_action_server)
+
+    def spin_executor(exec_):
         try:
-            rate.sleep()
-        except rclpy.exceptions.ROSTimeMovedBackwardsException:
-            # This might happen when bag files are looped with sim time.
+            exec_.spin()
+        except KeyboardInterrupt:
             pass
 
+    thread_main = threading.Thread(target=spin_executor, args=(executor_main,), daemon=True)
+    thread_asrv = threading.Thread(target=spin_executor, args=(executor_asrv,), daemon=True)
+    thread_main.start()
+    thread_asrv.start()
 
-def main(ae: str, ros_pkg: str, include_gui: bool = True, tickrate: int = 5):
-    module_loader = ModuleLoader()
+    # 7. Dynamically load the requested Analysis Engine (AE) using the **refactored** ModuleLoader
+    loader = ModuleLoader()
+    logger.info(f"Loading AE '{args.ae}' from package '{args.ros_pkg}'...")
+    loaded_ae = loader.load_ae(ros_pkg_name=args.ros_pkg, module_name=args.ae)
 
-    loaded_ae = module_loader.load_ae(ros_pkg_name=ros_pkg, module_name=ae)
-    ae_root = robokudo.garden.grow_tree(loaded_ae.implementation(), include_gui=include_gui)
-    # mimic the setup_with_descendants available in newer versions of py_trees
+    # 8. Build your Behavior Tree from the loaded AE
+    #    (Assuming loaded_ae.implementation() returns a py_trees root or something similar)
+    ae_root = robokudo.garden.grow_tree(
+        loaded_ae.implementation(),
+        node=node1,
+        include_gui=not args.headless
+    )
+
+    # If you have a custom version of `setup_with_descendants`, call it:
     robokudo.utils.tree.setup_with_descendants_rk(ae_root)
-    run_ae(ae_name=ae, ae_root=ae_root, tickrate=tickrate)
 
-def get_logging_levels_path():
-    package_path = robokudo.utils.file_loader.FileLoader().get_ros_pkg_path(robokudo.defs.PACKAGE_NAME)
-    print(package_path)
+    # 9. Start ticking the Behavior Tree
+    run_ae(
+        ae_name=args.ae,
+        node=node1,
+        ae_root=ae_root,
+        tickrate=args.tickrate
+    )
 
-    ll_path = package_path.joinpath("scripts").joinpath("logging_levels.yaml")
-    if not ll_path.exists():
-        raise OSError(f"there is no logging_levels.yaml at '{ll_path}'")
-    return ll_path
-
-
-
-
-
+    # 10. Wait for shutdown
+    try:
+        thread_main.join()
+        thread_asrv.join()
+    except KeyboardInterrupt:
+        logger.info("Keyboard interrupt received; shutting down.")
+    finally:
+        node1.destroy_node()
+        query_action_server.destroy_node()
+        executor_main.shutdown()
+        executor_asrv.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':
-
-    parser = argparse.ArgumentParser(prefix_chars='_')
-    parser.add_argument('_ae', dest='ae', type=str, nargs='?', const=1, default="demo",
-                        help='Analysis Engine to run')
-    parser.add_argument('_ros_pkg', dest='ros_pkg', type=str, nargs='?', const=1,
-                        default=robokudo.defs.PACKAGE_NAME,
-                        help='ROS package containing the Analysis Engine to run')
-    parser.add_argument('_headless', action='store_true',
-                        help='Boolean parameter to define, if RoboKudo should run with a GUI (true) or headless ('
-                             'false).')
-    parser.set_defaults(headless=False)
-    parser.add_argument('_nodesuffix', dest='nodesuffix', type=str, nargs='?', const=1, default="",
-                        help='A suffix to be added to the ROS node of RoboKudo')
-    parser.add_argument('_tickrate', dest='tickrate', type=int, nargs='?', const=1, default=5,
-                        help='The rate in hz which is used to tick the Behavior Tree')
-
-    args = parser.parse_args()
-    rclpy.init(args=sys.argv)
-
-    if not re.match("^[A-Za-z0-9_-]*$", args.ae):
-        print(f"Invalid AE name supplied: {args.ae} contains chars other than alphanum, - and _.")
-        sys.exit(1)
-    node = Node(robokudo.defs.PACKAGE_NAME + args.nodesuffix)
-    logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
-    logger.info(f"initialized ros node with name '{robokudo.defs.PACKAGE_NAME}'")
-
-    ll_path = get_logging_levels_path()
-    configure_logging(logging_config_file_name=ll_path)
-
-    main(ae=args.ae, ros_pkg=args.ros_pkg, include_gui=not args.headless, tickrate=args.tickrate)
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    main()

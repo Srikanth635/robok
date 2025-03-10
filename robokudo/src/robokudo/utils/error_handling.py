@@ -41,15 +41,15 @@ def catch_and_raise_to_blackboard(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
         # This wrapper should NOT be used on ThreadedAnnotators!  See docstring.
-        # assert (not (isinstance(args[0], robokudo.annotators.core.ThreadedAnnotator)))
+        #assert (not (isinstance(args[0], robokudo.annotators.core.ThreadedAnnotator)))
         if has_blackboard_exception():
-            return py_trees.Status.FAILURE
+            return py_trees.common.Status.FAILURE
         try:
             r = function(*args, **kwargs)
         except Exception as e:
             traceback.print_exc()
             raise_to_blackboard(e)
-            return py_trees.Status.FAILURE
+            return py_trees.common.Status.FAILURE
         return r
 
     return wrapper

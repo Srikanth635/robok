@@ -1,0 +1,188 @@
+import cv2
+import numpy
+import numpy as np
+import numpy.typing as npt
+import open3d as o3d
+
+import robokudo.utils.transform
+
+
+def put_obb_on_target_obb(input_obb, target_obb):
+    """
+    We assume that positive z is 'up'
+    """
+    put_on_translation = numpy.eye(4)
+    # set the z(height) based on the extents of the input_obb
+    # OBB origins are center of bounds
+    put_on_translation[2, 3] = input_obb.extent[2] / 2 + target_obb.extent[2] / 2
+
+    return transform_obb_relative_to_obb_center(input_obb, target_obb, put_on_translation)
+
+
+def transform_obb_relative_to_obb_center(input_obb, target_obb, transform: npt.NDArray):
+    target_obb_transform = robokudo.utils.transform.get_transform_matrix(target_obb.R, target_obb.center)
+    input_to_target_transform = np.matmul(target_obb_transform, transform)
+
+    # Build a new OBB from the input_obb by reusing the size
+    # of the input OBB and then use the transformation we computed
+    transformed_obb = o3d.geometry.OrientedBoundingBox(center=input_to_target_transform[:3, 3],
+                                                       R=input_to_target_transform[:3, :3],
+                                                       extent=input_obb.extent)
+    return transformed_obb
+
+
+def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
+                             mask_scale_factor=None, crop_to_ref=None):
+    """
+    Generate a binary mask image by projecting the input_cloud to the ref_image mask
+
+    TODO: Use the actual cam info here and not the PrimeSenseDefault
+
+    :param input_cloud: 3d points which should be projected to the result maskimage
+    :param ref_image: A reference image for the dimensionality of the mask
+    :param cam_intrinsics: Camera intrinsics that have been used to generate input_cloud
+    :param mask_scale_factor: If your color and depth image size mismatch, l
+    you might have to scale your depth-based mask image to the dimensions of your color image.
+    Please provide that factor here. Example: Kinect has 1280x images were as the depth images are only 640x .
+    This would require a scale factor of 2.0
+    :param crop_to_ref: This is usually set to True, if mask_scale_factor has been set. Crop the result of the scale
+    operation to the size of ref_image (0:height) and (0:width)
+    :return: A binary mask image for OpenCV
+    """
+    # K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
+    #     o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
+    K = cam_intrinsics.intrinsic_matrix
+    cropped_3d_points = numpy.asarray(input_cloud.points)
+    uvd = cropped_3d_points @ K.T
+    cropped_x = (uvd[:, 0] / uvd[:, 2]).astype(int)
+    cropped_y = (uvd[:, 1] / uvd[:, 2]).astype(int)
+    height, width, d = ref_image.shape
+    mask = numpy.zeros((height, width, d), numpy.uint8)
+    mask[cropped_y, cropped_x] = (255, 255, 255)
+
+    if mask_scale_factor:
+        mask = cv2.resize(mask, None, fx=mask_scale_factor, fy=mask_scale_factor, interpolation=cv2.INTER_NEAREST)
+
+    if crop_to_ref:
+        mask = mask[0: height, 0: width]
+
+    return mask
+
+
+def scale_o3d_cam_intrinsics(cam_intrinsic: o3d.camera.PinholeCameraIntrinsic,
+                             scalex: float, scaley: float) -> o3d.camera.PinholeCameraIntrinsic:
+    """
+    Create and return a  new cam intrinsic by scaling an input cam_intrinsic
+    based on a scale factor scalex and scaley.
+    Scaling will be done by multipling the factor with the relevant properties.
+    Example: new_height = height * scaley
+
+    :param cam_intrinsic:
+    :param scalex: Scale factor for width/x
+    :param scaley: Scale factor for height/y
+    """
+    new_cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
+
+    width = int(cam_intrinsic.width * scalex)
+    height = int(cam_intrinsic.height * scaley)
+    fx = cam_intrinsic.intrinsic_matrix[0][0] * scalex
+    cx = cam_intrinsic.intrinsic_matrix[0][2] * scalex
+    fy = cam_intrinsic.intrinsic_matrix[1][1] * scaley
+    cy = cam_intrinsic.intrinsic_matrix[1][2] * scaley
+
+    new_cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
+
+    return new_cam_intrinsic
+
+
+def o3d_cam_intrinsics_from_ros_cam_info(cam_info):
+    cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
+    width = cam_info.width
+    height = cam_info.height
+    fx = cam_info.K[0]
+    cx = cam_info.K[2]
+    fy = cam_info.K[4]
+    cy = cam_info.K[5]
+    cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
+
+    return cam_intrinsic
+
+
+def concatenate_clouds(clouds: list) -> o3d.geometry.PointCloud:
+    """
+    Combine a list of clouds into a single PointCloud, respecting the set colors.
+
+    :param clouds: List of open3d.geometry.PointCloud
+    :return: A single PointCloud, containing the same points and colors
+    """
+    visualization_cloud = o3d.geometry.PointCloud()
+
+    all_points = np.concatenate([c.points for c in clouds])
+    all_colors = np.concatenate([c.colors for c in clouds])
+    visualization_cloud.points = o3d.utility.Vector3dVector(all_points)
+    visualization_cloud.colors = o3d.utility.Vector3dVector(all_colors)
+
+    return visualization_cloud
+
+
+def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.NDArray,
+                                      mask: npt.NDArray,
+                                      cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
+                                      depth_truncate: float = 9.0) -> o3d.geometry.PointCloud:
+    """
+    Generate a pointcloud from an object mask, rgb and depth image.
+    Important: The depth_image will be changed when executing this function. Provide a copy if necessary.
+
+    Constraints:
+      - RGB, Depth image and Mask must be of the same resolution.
+
+
+    :param rgb_image: An image in RGB order. Please note, that cv2 normally uses BGR order. So you have to convert first.
+    :param depth_image: A depth image
+    :param mask: a numpy array of dtype np.uint8
+    :param cam_intrinsics: Camera intrinsics for the rgb and depth image
+    :param depth_truncate: During cloud creation, ignore points beyond this many meters
+    """
+    # Generate a new depth image by keeping all values of the depth image where the mask is 255.
+    # The rest will be set to 0
+    depth_image = np.where(mask == 255, depth_image, 0)
+    o3d_color = o3d.geometry.Image(rgb_image)
+    o3d_depth = o3d.geometry.Image(depth_image)
+    rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
+                                                                    convert_rgb_to_intensity=False,
+                                                                    depth_trunc=depth_truncate)
+
+    return o3d.geometry.PointCloud.create_from_rgbd_image(rgbd_image, cam_intrinsics)
+
+
+def create_line_for_visualization(origin: list, target: list, color: list) -> o3d.geometry.LineSet:
+    """
+    Create a LineSet that you can use to visualize a line between two points
+
+    :param origin: 3 element list: [x,y,z]
+    :param target: 3 element list: [x,y,z]
+    :param color: 3 element list: [r,g,b]
+    :return: o3d.geometry.LineSet
+    """
+    o3d_pointing_points = [origin, target]
+    o3d_pointing_lines = [[0, 1]]
+    line_set = o3d.geometry.LineSet()
+    line_set.points = o3d.utility.Vector3dVector(o3d_pointing_points)
+    line_set.lines = o3d.utility.Vector2iVector(o3d_pointing_lines)
+    line_set.colors = o3d.utility.Vector3dVector([color])
+    return line_set
+
+
+def create_sphere_from_translation(origin: numpy.ndarray, color: list, radius: float):
+    """
+    Create an o3d sphere for visualization.
+
+    :param origin: 3d translation vector
+    :param color: 3 element list with entries 0-1 for RGB
+    :param radius: radius of sphere in meters
+    :return: o3d sphere
+    """
+    sphere = o3d.geometry.TriangleMesh.create_sphere(radius=radius)
+    sphere.paint_uniform_color(color)
+    sphere.translate(origin)
+    return sphere

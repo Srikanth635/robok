@@ -161,7 +161,10 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             # Fail if no contours have been found
             # TODO Handle failures in a pipeline properly in the Sequence/Pipeline!
             raise Exception(f"Couldn't find contour")
+            # self.send_empty_query_answer()
+            # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
 
+        # Visualization purposes
         result = copy.deepcopy(resized_color)
         result = cv2.bitwise_and(result, result, mask=hsv_mask)
 
@@ -173,6 +176,25 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         sorted_areas = sorted(filtered_contour_areas, reverse=True)
         largest_elements = sorted_areas[:self.descriptor.parameters.num_of_objects]
         filtered_contours = [contours[i] for i, area in enumerate(contour_areas) if area in largest_elements]
+
+        # self.send_empty_query_answer()
+        # return py_trees.Status.SUCCESS  # TODO See above: This should actually be FAILURE and then catch it
+
+        # contour_with_size = [(c, cv2.contourArea(c)) for c in contours]
+        # contour_with_size_sorted = sorted(contour_with_size, key=lambda tup: tup[1], reverse=True)
+
+        # largest_contour = contours[contour_idx_with_largest_area]
+
+        # amount_of_contours = 50
+        # contours_to_display = numpy.asarray([x for (x, y) in contour_with_size_sorted])
+        # contours_to_display = contours_to_display[0:amount_of_contours]
+        # Draw only the boundaries around the detected shape
+        # cv2.drawContours(image=result, contours=contours, contourIdx=-1, color=(0, 255, 0), thickness=2,
+        #                  lineType=cv2.LINE_AA)
+
+        # Draw a 'mask' based on the contours
+        # This will completly mask out the area inside a contour instead of just drawing contour points
+        # List to store ObjectHypothesis instances
         object_hypotheses = []
         visualized_geometries = []
         for i, contour in enumerate(filtered_contours):
@@ -186,6 +208,11 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             biggest_contour_mask = cv2.erode(biggest_contour_mask, kernel,
                                              iterations=self.descriptor.parameters.erosion_iterations)
             biggest_contour_mask_rgb = cv2.cvtColor(biggest_contour_mask, cv2.COLOR_GRAY2BGR)
+
+        # Cluster creation
+        # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
+        # https://github.com/isl-org/Open3D/issues/1662
+        # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
             color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
             depth_masked = copy.deepcopy(self.depth)
 
@@ -273,3 +300,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             self.display_mode = self.ViewMode.masked_object
         if key == ord('2'):
             self.display_mode = self.ViewMode.depth_mask
+"""ROS1 TO ROS2 
+The ROS2 version uses the built-in parameter declaration system of ROS2 nodes.
+ This system also allows for parameters to be changed at runtime.
+ """

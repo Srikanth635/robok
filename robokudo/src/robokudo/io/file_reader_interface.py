@@ -2,7 +2,7 @@ import re
 import json
 
 import cv2
-import rospkg
+import ament_index_python.packages
 from typing import Optional
 
 import robokudo.io.camera_interface
@@ -67,10 +67,10 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
 
         # Compute the targeted directory by considering the target_ros_package variable
         if camera_config.target_ros_package:
-            rospack = rospkg.RosPack()
+            #rospack = rospkg.RosPack()
             try:
-                package_path = Path(rospack.get_path(camera_config.target_ros_package))
-            except:
+                package_path = Path(ament_index_python.packages.get_package_share_directory(camera_config.target_ros_package))
+            except ament_index_python.packages.PackageNotFoundError:
                 raise Exception(
                     f"FileReaderInterface: ROS package with name '{camera_config.target_ros_package}' does not exist. "
                     f"Please adjust your camera config.")

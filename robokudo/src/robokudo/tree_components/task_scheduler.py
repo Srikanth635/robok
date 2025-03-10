@@ -4,6 +4,10 @@ from typing import Optional
 import py_trees
 
 import robokudo.utils.tree
+from py_trees.composites import Sequence
+
+
+
 
 
 class TaskSchedulerBase(py_trees.behaviour.Behaviour):
@@ -34,11 +38,11 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
 
         # Make sanity checks that we are in a correctly configured environment
         parent = self.parent
-        assert (isinstance(parent, py_trees.Sequence))
+        assert (isinstance(parent, Sequence))
 
         assert (parent.children[0] == self)
 
-    def plan_new_job(self) -> Optional[py_trees.Sequence]:
+    def plan_new_job(self) -> Optional[Sequence]:
         """
         Get the new job that should be applied by the JobScheduler.
 
@@ -59,7 +63,7 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
         """
 
         parent = self.parent
-        assert (isinstance(parent, py_trees.composites.Sequence))
+        assert (isinstance(parent, Sequence))
 
         new_job = self.plan_new_job()
 
@@ -98,13 +102,13 @@ class IterativeTaskScheduler(TaskSchedulerBase):
             robokudo.utils.tree.setup_with_descendants_on_behavior(tree)
         return True
 
-    def plan_new_job(self) -> Optional[py_trees.Sequence]:
+    def plan_new_job(self) -> Optional[Sequence]:
         parent = self.parent
-        assert (isinstance(parent, py_trees.composites.Sequence))
+        assert (isinstance(parent, Sequence))
 
         assert (len(self.tree_list) > 0)
 
-        new_job = py_trees.Sequence("Task")
+        new_job = Sequence(name="Task",memory=True)
         new_subtree = self.tree_list[self.idx]
         new_job.add_child(new_subtree)
 

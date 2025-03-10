@@ -16,4 +16,4 @@ class Redraw(robokudo.annotators.core.BaseAnnotator):
         annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
         annotator_output_pipeline_map_buffer.map[self.get_parent_pipeline().name].redraw = True
 
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

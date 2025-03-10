@@ -1,6 +1,5 @@
 import logging
 from timeit import default_timer
-
 import py_trees
 
 from robokudo.annotators.outputs import AnnotatorOutputs
@@ -12,15 +11,17 @@ import robokudo.annotators.core
 import robokudo.utils.tree
 
 
+
 class Pipeline(py_trees.composites.Sequence):
     """
     A RoboKudo pipeline composed of annotators and their own cas
     """
     def __init__(self, name="Sequence", children=None, *args, **kwargs):
-        super().__init__(name, children, *args, **kwargs)
+        super().__init__(name, memory=True, children=children)
         self.cas = None
         self.cas_start_timer = None
         self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+
 
         self.create_new_cas()
         # self.update_gui_for_this_pipeline = False
@@ -30,7 +31,7 @@ class Pipeline(py_trees.composites.Sequence):
         self.cas = CAS()
         self.cas_start_timer = default_timer()
 
-    def setup(self, timeout):
+    def setup(self, timeout=None, node=None,visitor=None):
         blackboard = py_trees.blackboard.Blackboard()
         annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
         assert(isinstance(annotator_output_pipeline_map_buffer,
@@ -64,7 +65,7 @@ class Pipeline(py_trees.composites.Sequence):
     def update(self):
         super().update()
         self.rk_logger.debug("%s.update()" % self.__class__.__name__)
-        if self.status == py_trees.Status.FAILURE:
+        if self.status == py_trees.common.Status.FAILURE:
             self.rk_logger.debug("%s: Previous execution was a failure. Update GUI." % self.status)
             blackboard = py_trees.blackboard.Blackboard()
             annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
@@ -77,12 +78,12 @@ class Pipeline(py_trees.composites.Sequence):
         """
         self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
-        if new_status == py_trees.Status.SUCCESS:
+        if new_status == py_trees.common.Status.SUCCESS:
             blackboard = py_trees.blackboard.Blackboard()
             annotator_output_pipeline_map_buffer = blackboard.get("annotator_output_pipeline_map_buffer")
             annotator_output_pipeline_map_buffer.map[self.name].redraw = True
 
-        if new_status == py_trees.Status.SUCCESS or new_status == py_trees.Status.FAILURE:
+        if new_status == py_trees.common.Status.SUCCESS or new_status == py_trees.common.Status.FAILURE:
             self.feedback_message = f'Processing took {(default_timer() - self.cas_start_timer):.4f}s'
             self.rk_logger.debug(f'Pipeline Processing took in total {(default_timer() - self.cas_start_timer):.4f}s')
             self.cas_start_timer = default_timer()

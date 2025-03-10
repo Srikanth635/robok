@@ -1,5 +1,6 @@
 from py_trees.behaviour import Behaviour
 import robokudo.utils.error_handling
+import py_trees
 
 
 class ClearErrors(Behaviour):
@@ -16,7 +17,7 @@ class ClearErrors(Behaviour):
     def update(self):
         robokudo.utils.error_handling.clear_blackboard_exception()
 
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
 
 
