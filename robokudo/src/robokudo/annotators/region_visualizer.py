@@ -84,11 +84,11 @@ class RegionVisualizer(robokudo.annotators.core.ThreadedAnnotator):
                 transform_listener = robokudo.io.tf_listener_proxy.instance()
                 newest = rospy.Time(0)
                 try:
-                    transform_listener.waitForTransform("/" + self.world_frame_name, region.frame_id, newest,
+                    transform_listener.waitForTransform(self.world_frame_name, region.frame_id, newest,
                                                         rospy.Duration(2.0))
 
                     translation_region_frame, rotation_region_frame = \
-                        transform_listener.lookupTransform("/" + self.world_frame_name, region.frame_id, newest)
+                        transform_listener.lookupTransform(self.world_frame_name, region.frame_id, newest)
 
                 except Exception as err:
                     print(f"Camera Interface lookup_transform: Exception caught: {err}")
