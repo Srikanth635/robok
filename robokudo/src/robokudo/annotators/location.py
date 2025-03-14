@@ -18,6 +18,7 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     The purpose of this location annotator is to receive a list of intriguing regions and incorporate the
     corresponding region names into the location annotations for objects that reside within those specific regions.
     """
+
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):
@@ -53,6 +54,8 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             object_indices = obb.get_point_indices_within_bounding_box(object_hypothesis.points.points)
             # Total number of object indices
             total_indices = len(object_hypothesis.points.points)
+            if total_indices == 0:
+                continue
             # Calculate the percentage
             percentage_indices_inside = (len(object_indices) / total_indices) * 100
             if percentage_indices_inside >= self.descriptor.parameters.percentage:
@@ -84,11 +87,13 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         for region_name, region in active_regions.items():
 
             if len(self.descriptor.parameters.desired_regions) == 0:
-                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix, object_hypotheses)
+                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix,
+                                                       object_hypotheses)
 
             elif region_name in self.descriptor.parameters.desired_regions:
                 assert (isinstance(region, robokudo.semantic_map.SemanticMapEntry))
-                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix, object_hypotheses)
+                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix,
+                                                       object_hypotheses)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
