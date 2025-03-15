@@ -1,9 +1,14 @@
+import numpy
 import numpy as np
 import py_trees
 import pytest
+import robokudo.cas
 import robokudo.utils
 import robokudo.utils.file_loader
+import robokudo.types.annotation
+import robokudo.types.tf
 from robokudo.utils.cv_helper import adjust_roi
+import robokudo.utils.annotator_helper
 
 
 @pytest.fixture(scope=u'module')
@@ -18,9 +23,11 @@ def function_setup(request, module_setup):
     """
     pass
 
+
 @pytest.fixture
 def image():
     return np.zeros((100, 100), dtype=np.uint8)  # Create a 100x100 black image
+
 
 def test_adjust_roi_grow(image):
     roi = (40, 40, 20, 20)
@@ -28,11 +35,13 @@ def test_adjust_roi_grow(image):
 
     assert adjusted_roi == (30, 30, 40, 40)
 
+
 def test_adjust_roi_shrink(image):
     roi = (40, 40, 20, 20)
     adjusted_roi = adjust_roi(image, roi, -5)
 
     assert adjusted_roi == (45, 45, 10, 10)
+
 
 def test_adjust_roi_shrink_to_minimum(image):
     roi = (40, 40, 20, 20)
@@ -40,11 +49,13 @@ def test_adjust_roi_shrink_to_minimum(image):
 
     assert adjusted_roi == (50, 50, 1, 1)
 
+
 def test_adjust_roi_boundary_conditions_grow(image):
     roi = (40, 40, 20, 20)
     adjusted_roi = adjust_roi(image, roi, 60)
 
     assert adjusted_roi == (0, 0, 100, 100)
+
 
 def test_adjust_roi_boundary_conditions_shrink(image):
     roi = (40, 40, 20, 20)
@@ -52,12 +63,12 @@ def test_adjust_roi_boundary_conditions_shrink(image):
 
     assert adjusted_roi == (50, 50, 1, 1)
 
+
 def test_adjust_roi_no_change(image):
     roi = (40, 40, 20, 20)
     adjusted_roi = adjust_roi(image, roi, 0)
 
     assert adjusted_roi == roi
-
 
 
 class TestUtils(object):
@@ -171,4 +182,32 @@ class TestUtils(object):
         with pytest.raises(OSError):
             file_loader.get_path_to_file_in_ros_package("robokudo", "skdaopsi2098392183robokud0.xml")
 
+    def test_transform_helper(self, function_setup):
+        cas = robokudo.cas.CAS()
 
+        # Create a fake cam to world transform
+        cam_to_world = robokudo.types.tf.StampedTransform()
+        cam_to_world.child_frame = 'map'
+        cam_to_world.frame = 'head_rgbd_sensor_rgb_frame'
+        cam_to_world.rotation = [0.6586514783471038, -0.009324217076086938, 0.006825388323024484, -0.7523594241593126]
+        cam_to_world.translation = [2.6818742474793744, 1.9778799779168073, 0.9607137539544703]
+        cam_to_world.timestamp = None  # rospy.Time[1741809308248347990] would be an example value if needed
+
+        cas.views[robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
+
+        pos = robokudo.types.annotation.PoseAnnotation()
+        pos.source = "test"
+        pos.translation.insert(0, 1)
+        pos.translation.insert(1, 2)
+        pos.translation.insert(2, 3)
+
+        pos.rotation.insert(0, 0)
+        pos.rotation.insert(1, 0)
+        pos.rotation.insert(2, 0)
+        pos.rotation.insert(3, 1)
+
+        pose_in_world = robokudo.utils.annotator_helper.transform_pose_from_cam_to_world(cas, pos)
+        pose_back = robokudo.utils.annotator_helper.transform_pose_from_world_to_cam(cas, pose_in_world)
+
+        numpy.testing.assert_array_almost_equal(pos.translation, pose_back.translation)
+        numpy.testing.assert_array_almost_equal(pos.rotation, pose_back.rotation)
