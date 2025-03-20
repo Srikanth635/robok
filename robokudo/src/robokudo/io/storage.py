@@ -1,9 +1,8 @@
 import io
 import os
-import pickle
 import sys
 import open3d as o3d
-from typing import Optional, Any, Dict, Callable
+from typing import Optional, Any, Dict, Callable, Union
 
 import numpy
 import rospy
@@ -11,8 +10,10 @@ import rospy_message_converter.message_converter
 from pymongo import MongoClient
 
 import robokudo.analysis_engine
-import robokudo.cas
+from robokudo.cas import CAS, CASViews
 import robokudo.utils.serialization as serializer
+
+
 
 
 class Storage:
@@ -121,25 +122,46 @@ class Storage:
         return numpy.load(memfile)
 
     # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
+    @staticmethod
     def ros_cam_info_to_mongo(cam_info):
         return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
 
     # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
+    @staticmethod
     def ros_cam_info_from_mongo(mongo_cam_info):
         return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
                                                                                            mongo_cam_info)
 
+    @staticmethod
+    def camera_intrinsic_to_mongo(camera_intrinsic: o3d.camera.PinholeCameraIntrinsic) -> Dict[str, Union[int, float]]:
+        intrinsic_matrix = camera_intrinsic.intrinsic_matrix       # 3 x 3
+        result = {
+            "width": camera_intrinsic.width,
+            "height": camera_intrinsic.height,
+            "fx": intrinsic_matrix[0, 0],
+            "fy": intrinsic_matrix[1, 1],
+            "cx": intrinsic_matrix[0, 2],
+            "cy": intrinsic_matrix[1, 2]
+        }
+        return result
+
+    @staticmethod
+    def camera_intrinsic_from_mongo(camera_intrinsic_dict: Dict[str, Union[int, float]]) \
+            -> o3d.camera.PinholeCameraIntrinsic:
+        return o3d.camera.PinholeCameraIntrinsic(**camera_intrinsic_dict)
+
+    @staticmethod
     def rk_stamped_transform_to_mongo(stamped_transform):
         result = stamped_transform.__dict__
         time = result['timestamp']  # this is a ros type that has no __dict__
         result['timestamp'] = {
             'secs': time.secs,
-            'nsecs': time.nsecs,
+            'nsecs': time.nsecs
         }
         return result
 
+    @staticmethod
     def rk_stamped_transform_from_mongo(stamped_transform_dict):
-        pass
         st = robokudo.types.tf.StampedTransform()
         st.rotation = stamped_transform_dict['rotation']
         st.translation = stamped_transform_dict['translation']
@@ -147,7 +169,7 @@ class Storage:
         st.child_frame = stamped_transform_dict['child_frame']
         st.timestamp = rospy.Time(
             secs=stamped_transform_dict['timestamp']['secs'],
-            nsecs=stamped_transform_dict['timestamp']['nsecs'],
+            nsecs=stamped_transform_dict['timestamp']['nsecs']
         )
 
         return st
@@ -156,24 +178,28 @@ class Storage:
 
     # TODO This should be overwritable in the Descriptor/Config. Atleast the Views you want to save/restore.
     view_configuration = {
-        'color_image': {
+        CASViews.COLOR_IMAGE: {
             'to_mongo': lambda x: Storage.nd_array_to_numpy_binary(x),
-            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x),
+            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x)
         },
-        'depth_image': {
+        CASViews.DEPTH_IMAGE: {
             'to_mongo': lambda x: Storage.nd_array_to_numpy_binary(x),
-            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x),
+            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x)
         },
-        'color2depth_ratio': {
+        CASViews.COLOR2DEPTH_RATIO: {
             'from_mongo': lambda x: tuple(x),  # mongodb will serialize and load to lists
         },
-        'cam_info': {
+        CASViews.CAM_INFO: {
             'to_mongo': lambda x: Storage.ros_cam_info_to_mongo(x),
-            'from_mongo': lambda x: Storage.ros_cam_info_from_mongo(x),
+            'from_mongo': lambda x: Storage.ros_cam_info_from_mongo(x)
         },
-        'viewpoint_cam_to_world': {
+        CASViews.CAM_INTRINSIC: {
+            'to_mongo': lambda x: Storage.camera_intrinsic_to_mongo(x),
+            'from_mongo': lambda x: Storage.camera_intrinsic_from_mongo(x)
+        },
+        CASViews.VIEWPOINT_CAM_TO_WORLD: {
             'to_mongo': lambda x: Storage.rk_stamped_transform_to_mongo(x),
-            'from_mongo': lambda x: Storage.rk_stamped_transform_from_mongo(x),
+            'from_mongo': lambda x: Storage.rk_stamped_transform_from_mongo(x)
         }
     }
 
@@ -221,18 +247,18 @@ class Storage:
 
             cas_document['views'][view_name] = view_data
 
-    def load_annotations_from_mongo_in_cas(self, cas_document: Dict, cas: robokudo.cas.CAS) -> None:
+    def load_annotations_from_mongo_in_cas(self, cas_document: Dict, cas: CAS) -> None:
         """
         Restore the annotations from the database and insert them into the CAS.
         If no (pickled) annotations are available, cas will be untouched.
 
         :param cas_document: A dict representing a frame of a CAS in the database
-        :param cas: The robokudo.cas.CAS instance where the annotations shall be inserted to
+        :param cas: The 'robokudo.cas.CAS' instance where the annotations shall be inserted to
         """
         if cas_document['annotations']:
             cas.annotations = serializer.unflatten(cas_document['annotations'])
 
-    def generate_dict_from_real_cas(self, cas: robokudo.cas.CAS) -> Dict:
+    def generate_dict_from_real_cas(self, cas: CAS) -> Dict:
         """
         Generate dict that we can put in mongo from CAS
         :param cas: Input CAS that should be used to create a dict-representation of it.
