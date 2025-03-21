@@ -18,8 +18,8 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         """
         cv_camera_config = robokudo.descriptors.camera_configs.config_cv_camera_without_depth.CameraConfig()
         cv_camera_config.device = 0     # usb webcam
-        #cv_camera_config.device = "/home/use_name/Videos/my_video.webm"
-        #cv_camera_config.device = "/home/use_name/Pictures/my_image.jpg"
+        #cv_camera_config.device = "/home/user_name/Videos/my_video.webm"
+        #cv_camera_config.device = "/home/user_name/Pictures/my_image.jpg"
         #cv_camera_config.device = "https://raw.githubusercontent.com/cram2/pycram/refs/heads/dev/doc/images/boxy.gif"
 
         cv_camera_config.loop_mode = 1

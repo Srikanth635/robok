@@ -1,6 +1,5 @@
 import copy
 import os
-import pickle
 
 import open3d as o3d
 import pytest
@@ -83,16 +82,16 @@ class TestStorage:
 
     def test_store_and_retrieve_cas(self, storage_instance, cas_data):
         result = store_cas_in_storage(storage_instance, cas_data)
-        # # Generate a dict from the CAS and store it
-        # flat_cas = storage_instance.generate_dict_from_real_cas(cas_data)
-        # flat_cas['view_ids'] = {}
-        #
-        # # step 1: persist each view
-        # storage_instance.store_views_in_mongo(flat_cas)
-        #
-        # # step 2: persist cas and pointers to each view
-        # del flat_cas['views']
-        # result = storage_instance.store_cas_dict(flat_cas)
+        # Generate a dict from the CAS and store it
+        flat_cas = storage_instance.generate_dict_from_real_cas(cas_data)
+        flat_cas['view_ids'] = {}
+
+        # step 1: persist each view
+        storage_instance.store_views_in_mongo(flat_cas)
+
+        # step 2: persist cas and pointers to each view
+        del flat_cas['views']
+        result = storage_instance.store_cas_dict(flat_cas)
 
         assert result.acknowledged
 
@@ -125,15 +124,15 @@ class TestStorage:
 
         result = store_cas_in_storage(storage_instance, cas_data)
 
-        # flat_cas = storage_instance.generate_dict_from_real_cas(cas_data)
-        # flat_cas['view_ids'] = {}
-        #
-        # # step 1: persist each view
-        # storage_instance.store_views_in_mongo(flat_cas)
-        #
-        # # step 2: persist cas and pointers to each view
-        # del flat_cas['views']
-        # result = storage_instance.store_cas_dict(flat_cas)
+        flat_cas = storage_instance.generate_dict_from_real_cas(cas_data)
+        flat_cas['view_ids'] = {}
+
+        # step 1: persist each view
+        storage_instance.store_views_in_mongo(flat_cas)
+
+        # step 2: persist cas and pointers to each view
+        del flat_cas['views']
+        result = storage_instance.store_cas_dict(flat_cas)
 
         assert result.acknowledged
 
@@ -145,13 +144,13 @@ class TestStorage:
 
         retrieved_cas = robokudo.cas.CAS()
         retrieved_cas_record['views'] = {}
-        storage_instance.store_views_from_mongo_in_cas(retrieved_cas_record)
+        storage_instance.load_views_from_mongo_in_cas(retrieved_cas_record)
 
         # Bring flat CAS representation into the proper CAS class
         for view_name, view_content in retrieved_cas_record['views'].items():
             retrieved_cas.set(view_name, view_content)
 
-        storage_instance.store_annotations_from_mongo_in_cas(retrieved_cas_record, retrieved_cas)
+        storage_instance.load_annotations_from_mongo_in_cas(retrieved_cas_record, retrieved_cas)
 
         # Compare the most important views: COLOR and DEPTH Image
         assert np.array_equal(cas_data.views[CASViews.COLOR_IMAGE], retrieved_cas.views[CASViews.COLOR_IMAGE])
@@ -170,8 +169,7 @@ class TestStorage:
         # Compare PointCloud
         test_pcd = create_point_cloud()
 
-        # TODO: Implement and test that PointClouds can be read back
-        # np.testing.assert_array_equal(
-        #     np.asarray(test_pcd.points),
-        #     np.asarray(retrieved_oh.points)
-        # )
+        np.testing.assert_array_equal(
+            np.asarray(test_pcd.points),
+            np.asarray(retrieved_oh.points.points)
+        )

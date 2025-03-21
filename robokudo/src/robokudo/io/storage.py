@@ -1,9 +1,8 @@
 import io
 import os
-import pickle
 import sys
 import open3d as o3d
-from typing import Optional, Any, Dict, Callable
+from typing import Optional, Any, Dict, Callable, Union
 
 import numpy
 import rospy
@@ -11,7 +10,10 @@ import rospy_message_converter.message_converter
 from pymongo import MongoClient
 
 import robokudo.analysis_engine
-import robokudo.cas
+from robokudo.cas import CAS, CASViews
+import robokudo.utils.serialization as serializer
+
+
 
 
 class Storage:
@@ -22,119 +24,12 @@ class Storage:
     and the representation that MongoDB can store (mainly Dict).
     """
 
-    class Serializer:
-        """
-        TODO: Make this just the main interface to get serializers,
-              but refactor the actual serialization into own classes.
-        """
-        # Registry for custom serializers/deserializers
-        _SERIALIZER_REGISTRY: Dict[type, Dict[str, Callable]] = None
-
-        @staticmethod
-        def load_serializers():
-            Storage.Serializer.register_type(target_type=o3d.geometry.PointCloud,
-                                             serializer=Storage.Serializer.serialize_point_cloud,
-                                             deserializer=Storage.Serializer.deserialize_point_cloud)
-
-        @staticmethod
-        def serializer_registry():
-            if Storage.Serializer._SERIALIZER_REGISTRY is None:
-                Storage.Serializer._SERIALIZER_REGISTRY = {}
-                Storage.Serializer.load_serializers()
-
-            return Storage.Serializer._SERIALIZER_REGISTRY
-
-        @staticmethod
-        def register_type(target_type: type, serializer: Callable, deserializer: Callable):
-            """Register custom serialization and deserialization functions for a type."""
-            Storage.Serializer.serializer_registry()[target_type] = {
-                "serializer": serializer,
-                "deserializer": deserializer,
-            }
-
-        @staticmethod
-        def serialize_point_cloud(point_cloud: o3d.geometry.PointCloud) -> Dict[str, Optional[numpy.ndarray]]:
-            """
-            Serialize an Open3D PointCloud object into a dictionary.
-
-            Args:
-                point_cloud (o3d.geometry.PointCloud): The PointCloud object to serialize.
-
-            Returns:
-                Dict[str, Optional[np.ndarray]]: A dictionary containing the point cloud data (points, colors, normals).
-            """
-            return {
-                "type": "open3d.geometry.PointCloud",
-                "points": numpy.asarray(point_cloud.points),
-                "colors": numpy.asarray(point_cloud.colors) if point_cloud.has_colors() else None,
-                "normals": numpy.asarray(point_cloud.normals) if point_cloud.has_normals() else None,
-            }
-
-        @staticmethod
-        def deserialize_point_cloud(data: Dict[str, Optional[numpy.ndarray]]) -> o3d.geometry.PointCloud:
-            """
-            Deserialize a dictionary into an Open3D PointCloud object.
-
-            Args:
-                data (Dict[str, Optional[np.ndarray]]): A dictionary containing the point cloud data.
-
-            Returns:
-                o3d.geometry.PointCloud: The reconstructed PointCloud object.
-            """
-            point_cloud = o3d.geometry.PointCloud()
-            point_cloud.points = o3d.utility.Vector3dVector(data["points"])
-            if data["colors"] is not None:
-                point_cloud.colors = o3d.utility.Vector3dVector(data["colors"])
-            if data["normals"] is not None:
-                point_cloud.normals = o3d.utility.Vector3dVector(data["normals"])
-            return point_cloud
-
     BLACKLISTED_TYPES = (type(lambda x: x),)  # Example: functions
 
     def is_blacklisted(obj):
         """Check if an object is of a blacklisted type."""
         return isinstance(obj, Storage.BLACKLISTED_TYPES)
 
-    def preprocess_for_pickle(obj):
-        """
-        Recursively preprocess a nested structure to make it pickleable.
-        - Traverses dictionaries, lists, tuples, and custom objects.
-        - Replaces blacklisted or unpicklable objects with `None` (or other placeholder).
-        """
-        if Storage.is_blacklisted(obj):
-            return None  # Replace blacklisted objects
-
-        # if isinstance(obj, o3d.geometry.PointCloud):
-        #     return Storage.Serializer.serialize_point_cloud(obj)
-        #
-        obj_type = type(obj)
-        if obj_type in Storage.Serializer.serializer_registry():
-            # Use custom serializer if the type is registered
-            serializer = Storage.Serializer.serializer_registry()[obj_type]["serializer"]
-            return serializer(obj)
-
-        if isinstance(obj, dict):
-            return {key: Storage.preprocess_for_pickle(value) for key, value in obj.items()}
-
-        if isinstance(obj, list):
-            return [Storage.preprocess_for_pickle(item) for item in obj]
-
-        if isinstance(obj, tuple):
-            return tuple(Storage.preprocess_for_pickle(item) for item in obj)
-
-        if hasattr(obj, "__dict__"):  # Check if the object has attributes to traverse
-            # Create a shallow copy and process its attributes
-            obj_copy = obj.__class__.__new__(obj.__class__)  # Create an empty instance
-            for key, value in obj.__dict__.items():
-                setattr(obj_copy, key, Storage.preprocess_for_pickle(value))
-            return obj_copy
-
-        # For other cases, check if the object is picklable
-        try:
-            pickle.dumps(obj)
-            return obj
-        except (pickle.PickleError, TypeError):
-            return None  # Replace unpicklable objects
     @staticmethod
     def instantiate_mongo_client():
         # Fetch environment variables which might have been used to configure
@@ -213,11 +108,13 @@ class Storage:
     def drop_database(self):
         self.client.drop_database(self.db_name)
 
+    @staticmethod
     def nd_array_to_numpy_binary(arr):
         memfile = io.BytesIO()
         numpy.save(memfile, arr)
         return memfile.getvalue()
 
+    @staticmethod
     def numpy_binary_to_nd_array(bin):
         memfile = io.BytesIO()
         memfile.write(bin)
@@ -225,25 +122,46 @@ class Storage:
         return numpy.load(memfile)
 
     # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
+    @staticmethod
     def ros_cam_info_to_mongo(cam_info):
         return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
 
     # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
+    @staticmethod
     def ros_cam_info_from_mongo(mongo_cam_info):
         return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
                                                                                            mongo_cam_info)
 
+    @staticmethod
+    def camera_intrinsic_to_mongo(camera_intrinsic: o3d.camera.PinholeCameraIntrinsic) -> Dict[str, Union[int, float]]:
+        intrinsic_matrix = camera_intrinsic.intrinsic_matrix       # 3 x 3
+        result = {
+            "width": camera_intrinsic.width,
+            "height": camera_intrinsic.height,
+            "fx": intrinsic_matrix[0, 0],
+            "fy": intrinsic_matrix[1, 1],
+            "cx": intrinsic_matrix[0, 2],
+            "cy": intrinsic_matrix[1, 2]
+        }
+        return result
+
+    @staticmethod
+    def camera_intrinsic_from_mongo(camera_intrinsic_dict: Dict[str, Union[int, float]]) \
+            -> o3d.camera.PinholeCameraIntrinsic:
+        return o3d.camera.PinholeCameraIntrinsic(**camera_intrinsic_dict)
+
+    @staticmethod
     def rk_stamped_transform_to_mongo(stamped_transform):
         result = stamped_transform.__dict__
         time = result['timestamp']  # this is a ros type that has no __dict__
         result['timestamp'] = {
             'secs': time.secs,
-            'nsecs': time.nsecs,
+            'nsecs': time.nsecs
         }
         return result
 
+    @staticmethod
     def rk_stamped_transform_from_mongo(stamped_transform_dict):
-        pass
         st = robokudo.types.tf.StampedTransform()
         st.rotation = stamped_transform_dict['rotation']
         st.translation = stamped_transform_dict['translation']
@@ -251,7 +169,7 @@ class Storage:
         st.child_frame = stamped_transform_dict['child_frame']
         st.timestamp = rospy.Time(
             secs=stamped_transform_dict['timestamp']['secs'],
-            nsecs=stamped_transform_dict['timestamp']['nsecs'],
+            nsecs=stamped_transform_dict['timestamp']['nsecs']
         )
 
         return st
@@ -260,42 +178,49 @@ class Storage:
 
     # TODO This should be overwritable in the Descriptor/Config. Atleast the Views you want to save/restore.
     view_configuration = {
-        'color_image': {
+        CASViews.COLOR_IMAGE: {
             'to_mongo': lambda x: Storage.nd_array_to_numpy_binary(x),
-            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x),
+            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x)
         },
-        'depth_image': {
+        CASViews.DEPTH_IMAGE: {
             'to_mongo': lambda x: Storage.nd_array_to_numpy_binary(x),
-            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x),
+            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x)
         },
-        'color2depth_ratio': {
+        CASViews.COLOR2DEPTH_RATIO: {
             'from_mongo': lambda x: tuple(x),  # mongodb will serialize and load to lists
         },
-        'cam_info': {
+        CASViews.CAM_INFO: {
             'to_mongo': lambda x: Storage.ros_cam_info_to_mongo(x),
-            'from_mongo': lambda x: Storage.ros_cam_info_from_mongo(x),
+            'from_mongo': lambda x: Storage.ros_cam_info_from_mongo(x)
         },
-        'viewpoint_cam_to_world': {
+        CASViews.CAM_INTRINSIC: {
+            'to_mongo': lambda x: Storage.camera_intrinsic_to_mongo(x),
+            'from_mongo': lambda x: Storage.camera_intrinsic_from_mongo(x)
+        },
+        CASViews.VIEWPOINT_CAM_TO_WORLD: {
             'to_mongo': lambda x: Storage.rk_stamped_transform_to_mongo(x),
-            'from_mongo': lambda x: Storage.rk_stamped_transform_from_mongo(x),
+            'from_mongo': lambda x: Storage.rk_stamped_transform_from_mongo(x)
         }
     }
 
-    def store_views_in_mongo(self, cas: robokudo.cas.CAS):
+    def store_views_in_mongo(self, cas_dict: Dict) -> None:
         """
         Store the views present in cas.views.
         Please note that this method will change cas. So make a deepcopy if you want to leave your
         true CAS untouched!
-        :param cas: CAS to persist. Will be changed in the process.
+        :param cas_dict: CAS as a dictionary to persist
         """
         for view in Storage.view_configuration:
-            if view not in cas['views']:
+            if view not in cas_dict['views']:
                 print(f'You want to store view "{view}" but it is not in the CAS. Ignoring...')
                 continue
 
-            # get a transform function or get identity function if no special function is set
-            to_mongo_fun = Storage.view_configuration[view].get('to_mongo', lambda x: x)
-            mongo_view_data = to_mongo_fun(cas['views'][view])
+            mongo_view_data = cas_dict['views'][view]
+            if mongo_view_data is not None:
+                # get a transform function or get identity function if no special function is set
+                to_mongo_fun = Storage.view_configuration[view].get('to_mongo', lambda x: x)
+                mongo_view_data = to_mongo_fun(mongo_view_data)
+
             # Construct the document (record) we want to save in the DB
             mongo_view_document = {
                 'data': mongo_view_data
@@ -305,46 +230,46 @@ class Storage:
                 print(f'Mongo DB Error when trying to store view "{view}"')
                 sys.exit(1)
 
-            cas['view_ids'][view] = result.inserted_id
+            cas_dict['view_ids'][view] = result.inserted_id
 
-    def store_views_from_mongo_in_cas(self, cas_document: dict):
+    def load_views_from_mongo_in_cas(self, cas_document: Dict) -> None:
         for view_name, view_id in cas_document['view_ids'].items():
             view_document = self.db[view_name].find_one({'_id': view_id})
             if not view_document:
                 print(f"Couldn't find View '{view_name}' with id={view_id}")
                 sys.exit(1)
-            # Put the view document into the CAS we are restoring - Respect transform method if present
-            from_mongo_fun = Storage.view_configuration[view_name].get('from_mongo', lambda x: x)
-            view_data = from_mongo_fun(view_document['data'])
+
+            view_data = view_document['data']
+            if view_data is not None:
+                # Put the view document into the CAS we are restoring - Respect transform method if present
+                from_mongo_fun = Storage.view_configuration[view_name].get('from_mongo', lambda x: x)
+                view_data = from_mongo_fun(view_data)
+
             cas_document['views'][view_name] = view_data
 
-    def store_annotations_from_mongo_in_cas(self, cas_document: dict, cas: robokudo.cas.CAS):
+    def load_annotations_from_mongo_in_cas(self, cas_document: Dict, cas: CAS) -> None:
         """
         Restore the annotations from the database and insert them into the CAS.
         If no (pickled) annotations are available, cas will be untouched.
 
         :param cas_document: A dict representing a frame of a CAS in the database
-        :param cas: The robokudo.cas.CAS instance where the annotations shall be inserted to
+        :param cas: The 'robokudo.cas.CAS' instance where the annotations shall be inserted to
         """
-        if isinstance(cas_document['annotations'], bytes):
-            cas.annotations = pickle.loads(cas_document['annotations'])
+        if cas_document['annotations']:
+            cas.annotations = serializer.unflatten(cas_document['annotations'])
 
-    def generate_dict_from_real_cas(self, cas: robokudo.cas.CAS):
+    def generate_dict_from_real_cas(self, cas: CAS) -> Dict:
         """
         Generate dict that we can put in mongo from CAS
         :param cas: Input CAS that should be used to create a dict-representation of it.
         :return: A dict with references to parts of the input CAS.
         """
-        # TODO to support annotations, we have to convert these to dicts/something-mongo-understands in the future.
-
-        annotations = cas.annotations
-        cleaned_annotations = Storage.preprocess_for_pickle(annotations)  # Without any types that can't be pickled
-        serialized_annotations = pickle.dumps(cleaned_annotations)
+        serialized_annotations = serializer.flatten(cas.annotations)
 
         result = {'timestamp': cas.timestamp, 'timestamp_readable': cas.timestamp_readable,
                   'annotations': serialized_annotations, 'views': cas.views}
 
         return result
 
-    def store_cas_dict(self, cas_dict):
+    def store_cas_dict(self, cas_dict: Dict):
         return self.db.cas.insert_one(cas_dict)
