@@ -34,8 +34,8 @@ Processing steps of annotator:
 """
 
 
-class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
-    def __init__(self, name="SizeAnnotatorBB"):
+class SizeBBAnnotator(robokudo.annotators.core.BaseAnnotator):
+    def __init__(self, name="SizeBBAnnotator"):
         """
         Default construction. Minimal one-time init!
         """
