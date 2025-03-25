@@ -29,7 +29,7 @@ run:
     - python3 -V
     - pwd
     - find .
-    - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-colcon-common-extensions python3-rosdep python3-pip git git-lfs apt-utils curl ros-iron-rqt-py-trees ros-iron-cv-bridge ros-iron-tf2-ros cloc
+    - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-colcon-common-extensions python3-rosdep python3-pip git git-lfs apt-utils curl ros-iron-cv-bridge ros-iron-tf2-ros cloc
     - git lfs install
     - source /opt/ros/iron/setup.bash
     - mkdir -p ~/robokudo_ws/src
