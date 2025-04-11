@@ -134,6 +134,8 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
                 # TODO Rewrite with a generic conversion module for each of the types
                 if isinstance(oh_annotation, robokudo.types.annotation.SemanticColor):
                     object_designator.color.append(oh_annotation.color)
+                if isinstance(oh_annotation, robokudo.types.annotation.Classification):
+                    object_designator.type = oh_annotation.classname
 
                 if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
                     import geometry_msgs
