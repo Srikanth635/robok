@@ -1,3 +1,4 @@
 [submodule "robokudo_msgs"]
 	path = robokudo_msgs
 	url = https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_msgs
+	branch = ros2_iron

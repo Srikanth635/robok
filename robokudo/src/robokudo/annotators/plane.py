@@ -39,6 +39,9 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     def compute(self):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
+        color_image = self.get_cas().get(CASViews.COLOR_IMAGE)   # shape [H, W, 3], usually RGB
+        depth_image = self.get_cas().get(CASViews.DEPTH_IMAGE)   # shape [H, W], float or uint16
+        cam_intrinsics = self.get_cas().get(CASViews.CAM_INTRINSIC)
         # print(f"Loaded cloud with {len(cloud.points)} points")
 
         plane_model, inliers = cloud.segment_plane(distance_threshold=0.02,
