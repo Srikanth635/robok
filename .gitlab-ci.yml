@@ -23,6 +23,7 @@ cache:
 stages:
   - build
   - stats
+  - docs
 
 services:
   - name: mongo:latest
@@ -108,5 +109,12 @@ calculate-loc:
   artifacts:
     paths:
       - loc_badge.svg
+  only:
+    - main
+
+deploy-docs:
+  stage: docs
+  script:
+    - "curl -X POST --fail -F token=$RK_WEBSITE_KEY -F ref=main https://gitlab.informatik.uni-bremen.de/api/v4/projects/30426/trigger/pipeline"
   only:
     - main
