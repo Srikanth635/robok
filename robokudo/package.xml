@@ -54,8 +54,7 @@
 
 
 <depend>robokudo_msgs</depend>
-<depend>robokudo_zero_shot_classification</depend>
-<depend>robokudo_yolo</depend>
+
 
 <!-- <depend>python3-rospy-message-converter</depend>-->
 <!-- <depend>ddynamic_reconfigure_python</depend> -->
