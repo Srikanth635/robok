@@ -50,7 +50,6 @@
 <depend>std_srvs</depend>
 <depend>py_trees_ros</depend>
 <depend>py_trees</depend>
-<depend>py_trees_ros_interfaces</depend>
 
 
 <depend>robokudo_msgs</depend>
