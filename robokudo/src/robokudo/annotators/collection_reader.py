@@ -1,3 +1,22 @@
+"""Sensor data collection and CAS initialization.
+
+This module provides an annotator for:
+
+* Reading sensor data from multiple interfaces
+* Initializing the CAS with sensor data
+* Managing multiple collection readers
+* Handling data synchronization
+
+The module uses:
+
+* Camera interface abstraction
+* Pipeline CAS management
+* Data availability monitoring
+* Query preservation
+
+.. note::
+   This is typically the first annotator in a pipeline.
+"""
 from dataclasses import dataclass
 from timeit import default_timer as timer
 
@@ -7,18 +26,39 @@ import robokudo.io
 
 
 class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """
-    The CollectionReaderAnnotator s usually the first annotator in the pipeline.
-    Its main task is the reading of sensor data and  setting it into the CAS.
-    The collection reader itself doesn't know how to read sensor data.
-    For this, it uses a separate class 'CollectionReader' which is having camera interfaces
-    that know how to deal with each sensor.
+    """Sensor data collection and CAS initialization.
+    
+    This annotator:
+    
+    * Reads sensor data from camera interfaces
+    * Initializes new CAS instances
+    * Manages multiple collection readers
+    * Monitors data availability
+    * Preserves existing queries
+    
+    .. note::
+       Uses separate camera interfaces for different sensor types.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for collection reader."""
 
         def __init__(self, camera_config, camera_interface):
+            """Initialize descriptor with camera configuration.
+
+            :param camera_config: Configuration for camera interface
+            :type camera_config: object
+            :param camera_interface: Interface for reading camera data
+            :type camera_interface: robokudo.io.CameraInterface
+            """
             class Parameters:
+                """Parameters for configuring collection reader.
+
+                :ivar camera_config: Configuration for camera interface
+                :type camera_config: object
+                :ivar camera_interface: Interface for reading camera data
+                :type camera_interface: robokudo.io.CameraInterface
+                """
                 def __init__(self):
                     self.camera_config = camera_config
                     self.camera_interface = camera_interface
@@ -26,8 +66,12 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.parameters = Parameters()
 
     def __init__(self, descriptor, name="CollectionReader"):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the collection reader.
+
+        :param descriptor: Configuration descriptor
+        :type descriptor: CollectionReaderAnnotator.Descriptor
+        :param name: Name of this annotator instance, defaults to "CollectionReader"
+        :type name: str, optional
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
@@ -38,12 +82,25 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.iterations_since_last_data_warn_threshold = 40
 
     def setup(self, timeout):
+        """Set up the collection reader.
+
+        :param timeout: Setup timeout duration
+        :type timeout: float
+        :return: True if setup successful
+        :rtype: bool
+        """
         self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
     def initialise(self):
-        """
-        Called when first tick is received and anytime status is not running after.
+        """Initialize the collection reader.
+        
+        Called when:
+        
+        * First tick is received
+        * Status changes from non-running
+        
+        Clears feedback messages for all children.
         """
         self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
@@ -53,18 +110,29 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             child.feedback_message = ''
 
     def add_collection_reader(self, descriptor: Descriptor):
-        """
-        Add a descriptor to the collection reader to read sensor data from another camera interface.
+        """Add another collection reader descriptor.
+
+        :param descriptor: Configuration descriptor for additional reader
+        :type descriptor: CollectionReaderAnnotator.Descriptor
         """
         interface_type = descriptor.parameters.camera_interface.interface_type
         self.collection_readers.append(descriptor)
         self.logger.debug(f"added descriptor to collection readers with camera interface '{interface_type}'")
 
     def update(self):
-        """
-        Called every time the behavior is ticked.
-        """
+        """Process sensor data and update CAS.
 
+        The method:
+        
+        * Checks for new data from all readers
+        * Creates new CAS when data available
+        * Preserves existing queries
+        * Updates feedback messages
+        * Monitors data availability
+        
+        :return: SUCCESS if data processed, RUNNING if waiting
+        :rtype: py_trees.Status
+        """
         if self.start_timer is None:
             self.start_timer = timer()
 
@@ -112,8 +180,9 @@ class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
             return py_trees.Status.RUNNING
 
     def terminate(self, new_status):
-        """
-        Called whenever behavior switches to !RUNNING state.
-        new_status can be SUCCESS, FAILURE or INVALID
+        """Handle behavior termination.
+
+        :param new_status: New status (SUCCESS, FAILURE or INVALID)
+        :type new_status: py_trees.Status
         """
         self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))

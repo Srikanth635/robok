@@ -1,3 +1,22 @@
+"""
+Query handling annotator for RoboKudo.
+
+This module provides an annotator that handles queries from external ROS nodes.
+It supports:
+
+* Spawning an action server for query handling
+* Type-agnostic query processing
+* Asynchronous query response
+* Integration with ROS action system
+* CAS annotation with query data
+
+The module is used for:
+
+* External system integration
+* Query-based perception
+* Interactive perception tasks
+* Asynchronous data exchange
+"""
 import copy
 import logging
 import queue
@@ -14,22 +33,42 @@ import robokudo.defs
 
 
 class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """
-    This Annotator spawns an Action Server that listens for Queries from external ROS nodes.
-    It will then annotate the CAS and put the Query into CASViews.QUERY.
+    """Handle external queries through ROS action server.
 
-    The Annotator and the Actionserver are type-agnostic, which means that you are not bound
-    to a specific type of query. You can pass these from your AE to this QueryAnnotator.
+    This annotator spawns an action server that listens for queries from external
+    ROS nodes. It annotates the CAS with received queries and supports type-agnostic
+    query handling through configurable message types.
 
-    Look up the QueryReply Class to see how to the result is generated.
+    :ivar query_service: Action server instance
+    :type query_service: actionlib.SimpleActionServer
+    :ivar feedback_instance: Feedback message template
+    :type feedback_instance: robokudo_msgs.msg.QueryFeedback
+    :ivar result_instance: Result message template
+    :type result_instance: robokudo_msgs.msg.QueryResult
+    :ivar action_type: Action message type
+    :type action_type: type
+    :ivar action_name: Action server name
+    :type action_name: str
     """
 
     def __init__(self, name="QueryAnnotator",
                  feedback_instance=robokudo_msgs.msg.QueryFeedback(),
                  result_instance=robokudo_msgs.msg.QueryResult(),
                  action_type=robokudo_msgs.msg.QueryAction,
-                 action_name="~query",
-                 ):
+                 action_name="~query"):
+        """Initialize the query annotator.
+
+        :param name: Annotator name, defaults to "QueryAnnotator"
+        :type name: str, optional
+        :param feedback_instance: Feedback message template, defaults to QueryFeedback()
+        :type feedback_instance: robokudo_msgs.msg.QueryFeedback, optional
+        :param result_instance: Result message template, defaults to QueryResult()
+        :type result_instance: robokudo_msgs.msg.QueryResult, optional
+        :param action_type: Action message type, defaults to QueryAction
+        :type action_type: type, optional
+        :param action_name: Action server name, defaults to "~query"
+        :type action_name: str, optional
+        """
         super().__init__(name)
         self.query_service = None
         self.feedback_instance = feedback_instance
@@ -38,6 +77,13 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.action_name = action_name
 
     def initialise(self):
+        """Initialize query handling.
+
+        Sets up the action server if not already initialized.
+        Stores server instance on blackboard for access by other nodes.
+
+        :return: None
+        """
         self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
         blackboard = py_trees.Blackboard()
@@ -51,6 +97,14 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
             blackboard.set(BBIdentifier.QUERY_SERVER, self.action_server)
 
     def update(self):
+        """Process new queries and update CAS.
+
+        Checks for new queries from action server and updates CAS if found.
+        Provides feedback about query status.
+
+        :return: SUCCESS if query processed, RUNNING if waiting
+        :rtype: py_trees.Status
+        """
         self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
 
         assert self.action_server is not None  # this should be initialized by now
@@ -68,19 +122,34 @@ class QueryAnnotator(robokudo.annotators.core.BaseAnnotator):
 
 
 class QueryReply(robokudo.annotators.core.BaseAnnotator):
-    """
-    A test class which simply generates an empty Query Answer to check
-    if the Action server can reply properly.
-    Create a single, empty Object Designator that will be send to the caller.
+    """Test class for generating empty query responses.
+
+    Creates a single empty ObjectDesignator to test action server reply functionality.
     """
 
     def __init__(self, name="QueryReply"):
+        """Initialize query reply generator.
+
+        :param name: Annotator name, defaults to "QueryReply"
+        :type name: str, optional
+        """
         super().__init__(name=name)
 
     def initialise(self):
+        """Initialize reply generator.
+
+        :return: None
+        """
         self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
 
     def update(self):
+        """Generate test query response.
+
+        Creates an empty ObjectDesignator with a test pose and adds it to blackboard.
+
+        :return: SUCCESS after generating response
+        :rtype: py_trees.Status
+        """
         self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
         blackboard = py_trees.Blackboard()
         result = robokudo_msgs.msg.QueryResult()
@@ -106,17 +175,37 @@ class QueryReply(robokudo.annotators.core.BaseAnnotator):
 
 
 class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
-    """
-    This class reads in the annotations done by the previous Annotators
-    and generates Object Designators from them.
-    These will be placed into the Blackboard so that a running Query Action Server can pick the information
-    up and send it as a query reply.
+    """Generate query results from CAS annotations.
+
+    This annotator reads annotations from the CAS and generates ObjectDesignators
+    for query responses. It handles:
+
+    * Converting annotations to ROS messages
+    * Packaging object information
+    * Setting query response on blackboard
     """
 
     def __init__(self, name="GenerateQueryResult"):
+        """Initialize query result generator.
+
+        :param name: Annotator name, defaults to "GenerateQueryResult"
+        :type name: str, optional
+        """
         super().__init__(name=name)
 
     def update(self):
+        """Generate query result from current CAS annotations.
+
+        For each ObjectHypothesis in CAS:
+        * Creates ObjectDesignator
+        * Adds color information if available
+        * Adds classification if available
+        * Adds pose information if available
+        * Packages into query result
+
+        :return: SUCCESS after generating result
+        :rtype: py_trees.Status
+        """
         blackboard = py_trees.Blackboard()
         annotations = self.get_cas().annotations
         object_hypotheses_count = 0
@@ -167,20 +256,39 @@ class GenerateQueryResult(robokudo.annotators.core.BaseAnnotator):
 
 
 class QueryActionServer(object):
+    """ROS action server for handling perception queries.
+
+    Provides asynchronous query handling through ROS action interface.
+    Manages query state and response generation.
+
+    :ivar _action_name: Name of ROS action
+    :type _action_name: str
+    :ivar _as: Action server instance
+    :type _as: actionlib.SimpleActionServer
+    :ivar new_query: Latest received query
+    :type new_query: robokudo_msgs.msg.QueryGoal
+    :ivar query: Currently processing query
+    :type query: robokudo_msgs.msg.QueryGoal
+    :ivar _feedback: Feedback message template
+    :type _feedback: robokudo_msgs.msg.QueryFeedback
+    :ivar _result: Result message template
+    :type _result: robokudo_msgs.msg.QueryResult
+    """
+
     def __init__(self, name,
                  feedback_instance=robokudo_msgs.msg.QueryFeedback(),
                  result_instance=robokudo_msgs.msg.QueryResult(),
-                 action_type=robokudo_msgs.msg.QueryAction,
-                 ):
-        """
-        Construct the action server to handle queries coming in via ROS actions.
-        Please be aware, that action server callbacks are happening async to your Behavior Tree.
-        This means, that changes in the state of the action server can happen at any time during the tree tick.
+                 action_type=robokudo_msgs.msg.QueryAction):
+        """Initialize the action server.
 
-        :param name: the name of the action i.e the topic you can reach it with. For example: /robokudo/query
-        :param feedback_instance: An instance of the feedback message for your Action
-        :param result_instance:  An instance of the result message for your Action
-        :param action_type: The type of your action. Not an instance! e.g. robokudo_msgs.msg.QueryAction
+        :param name: Action name (topic)
+        :type name: str
+        :param feedback_instance: Feedback message template
+        :type feedback_instance: robokudo_msgs.msg.QueryFeedback
+        :param result_instance: Result message template
+        :type result_instance: robokudo_msgs.msg.QueryResult
+        :param action_type: Action message type
+        :type action_type: type
         """
         self._action_name = name
         self._as = actionlib.SimpleActionServer(self._action_name, action_type,
@@ -194,6 +302,12 @@ class QueryActionServer(object):
         self._result = result_instance
 
     def reset_bookkeeping_vars(self):
+        """Reset internal state variables.
+
+        Clears query state and blackboard variables.
+
+        :return: None
+        """
         self.query = None
         self.new_query = None
         self.preempt_message_printed = False
@@ -205,21 +319,48 @@ class QueryActionServer(object):
         # feedback_queue.queue.clear()
 
     def send_result(self, result):
+        """Send action result and reset state.
+
+        :param result: Query result to send
+        :type result: robokudo_msgs.msg.QueryResult
+        :return: None
+        """
         self._result = result
         self.reset_bookkeeping_vars()
 
         self._as.set_succeeded(self._result)
 
     def is_active(self):
+        """Check if query is being processed.
+
+        :return: True if query active, False otherwise
+        :rtype: bool
+        """
         return self.query is not None
 
     def start_processing(self):
-        """
-        Tell the ActionServer that we are now starting the execution and it can start the monitoring/response process.
+        """Start processing new query.
+
+        Clears new query flag to indicate processing has started.
+
+        :return: None
         """
         self.new_query = None
 
     def execute_cb(self, goal):
+        """Action server execution callback.
+
+        Handles:
+        * Query reception and validation
+        * Processing status monitoring
+        * Preemption requests
+        * Error handling
+        * Result generation and sending
+
+        :param goal: Query goal from client
+        :type goal: robokudo_msgs.msg.QueryGoal
+        :return: None
+        """
         # Warning: Exception happening in this callback might not crash your program and hide.
         # When it is not executed completely, look for lines that throw.
 

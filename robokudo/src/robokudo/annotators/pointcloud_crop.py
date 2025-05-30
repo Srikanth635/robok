@@ -1,3 +1,15 @@
+"""Point cloud cropping and visualization.
+
+This module provides an annotator for:
+
+* Cropping point clouds using axis-aligned bounding boxes
+* Supporting both sensor and world coordinate frames
+* Generating and visualizing point cloud masks
+* Combining masks with color images
+
+.. note::
+   Cropping can be done in either sensor coordinates (default) or world coordinates.
+"""
 import copy
 import logging
 from timeit import default_timer
@@ -17,13 +29,45 @@ from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 import robokudo.utils.annotator_helper
 
 class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """
-    Crop a subset of points from a pointcloud data based on min/max X,Y,Z values.
-    The crop is either done in sensor coordinates (default) or relative to the world frame.
+    """Point cloud cropping using axis-aligned bounding boxes.
+    
+    This annotator:
+    
+    * Crops point clouds using min/max X,Y,Z bounds
+    * Supports cropping in sensor or world coordinates
+    * Generates visualization masks
+    * Combines masks with color images
+    
+    .. warning::
+       When using world coordinates, requires valid camera-to-world transform in CAS.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for point cloud cropping."""
+
         class Parameters:
+            """Parameters for configuring point cloud cropping.
+
+            Bounding box parameters:
+            
+            :ivar min_x: Minimum X coordinate, defaults to -2.0
+            :type min_x: float
+            :ivar min_y: Minimum Y coordinate, defaults to -2.0
+            :type min_y: float
+            :ivar min_z: Minimum Z coordinate, defaults to -9.0
+            :type min_z: float
+            :ivar max_x: Maximum X coordinate, defaults to 2.0
+            :type max_x: float
+            :ivar max_y: Maximum Y coordinate, defaults to 2.0
+            :type max_y: float
+            :ivar max_z: Maximum Z coordinate, defaults to 3.0
+            :type max_z: float
+            
+            Coordinate frame:
+            
+            :ivar relative_to_world: Whether to crop in world coordinates, defaults to False
+            :type relative_to_world: bool
+            """
             def __init__(self):
                 self.min_x = -2.0
                 self.min_y = -2.0
@@ -37,16 +81,34 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="PointcloudCropAnnotator", descriptor=Descriptor()):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the point cloud cropper.
+
+        :param name: Name of this annotator instance, defaults to "PointcloudCropAnnotator"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: PointcloudCropAnnotator.Descriptor, optional
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
 
-
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
+        """Process and crop point cloud data.
+
+        The method:
+        
+        * Loads point cloud and camera data from CAS
+        * Optionally transforms to world coordinates
+        * Crops using axis-aligned bounding box
+        * Generates visualization mask
+        * Updates CAS with cropped cloud
+        * Creates combined visualization
+        
+        :return: SUCCESS after processing
+        :rtype: py_trees.Status
+        :raises Exception: If world transform not found when needed
+        """
         start_timer = default_timer()
 
         # q = self.get_cas().get(CASViews.QUERY)

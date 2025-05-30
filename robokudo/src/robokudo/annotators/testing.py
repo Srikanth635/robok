@@ -1,3 +1,22 @@
+"""
+Testing annotators for RoboKudo.
+
+This module provides annotators for testing and debugging purposes.
+It supports:
+
+* Empty annotator for baseline testing
+* Failing annotator for error handling testing
+* Simulated processing delays
+* Visual output generation
+* Status feedback testing
+
+The module is used for:
+
+* System testing
+* Error handling verification
+* Performance testing
+* Debug visualization
+"""
 import copy
 import time
 
@@ -12,17 +31,46 @@ from robokudo.utils.error_handling import catch_and_raise_to_blackboard
 
 
 class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
+    """
+    A slow annotator that demonstrates long-running processing using ThreadedAnnotator.
+
+    This annotator simulates a time-consuming process by adding a configurable delay
+    and generating visual output. It is useful for:
+
+    * Testing thread handling
+    * Performance monitoring
+    * Timeout behavior verification
+    * Visual feedback testing
+
+    :ivar sleep_in_s: Duration to sleep in seconds
+    :type sleep_in_s: float
+    """
+
     def __init__(self, name="SlowAnnotator", sleep_in_s=1):
+        """
+        Initialize the slow annotator.
+
+        :param name: Name of the annotator instance, defaults to "SlowAnnotator"
+        :type name: str, optional
+        :param sleep_in_s: Sleep duration in seconds, defaults to 1
+        :type sleep_in_s: float, optional
+        """
         super().__init__(name)
         self.sleep_in_s = sleep_in_s
 
-    """
-    A slow Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
-    """
-
     def compute(self):
         """
-        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        Perform the main computation with artificial delay.
+
+        This method:
+        
+        * Retrieves the color image from CAS
+        * Adds timestamp and visual markers
+        * Sleeps for configured duration
+        * Sets feedback message
+
+        :return: Success status after completion
+        :rtype: py_trees.Status
         """
         self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
 
@@ -49,12 +97,35 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
 
 class EmptyAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """
+    Basic annotator that generates empty visual output.
+
+    This annotator creates a black image and sets it as output.
+    Used for testing visualization and output handling.
+
+    :ivar sleep_in_s: Sleep duration in seconds
+    :type sleep_in_s: float
+    """
+
     def __init__(self, name="EmptyAnnotator", sleep_in_s=1):
+        """
+        Initialize the empty annotator.
+
+        :param name: Annotator name, defaults to "EmptyAnnotator"
+        :type name: str, optional
+        :param sleep_in_s: Sleep duration in seconds, defaults to 1
+        :type sleep_in_s: float, optional
+        """
         super().__init__(name)
 
     def update(self):
         """
-        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        Generate empty visual output.
+
+        Creates a black image and sets it as the annotator output.
+
+        :return: SUCCESS status
+        :rtype: py_trees.Status
         """
         vis = numpy.zeros((640, 480, 3), dtype="uint8")
         self.get_annotator_output_struct().set_image(vis)
@@ -64,19 +135,42 @@ class EmptyAnnotator(robokudo.annotators.core.BaseAnnotator):
 
 class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     """
-    A 'caffe' Annotator which is just an example of a long-running annotator utilizing the ThreadedAnnotator class.
+    Annotator that simulates failures for testing with a long-running annotator using the ThreadedAnnotator class.
+
+    This annotator alternates between success and failure states,
+    with configurable delays. Used for testing error handling.
+
+    :ivar counter: Counter for alternating between success and failure
+    :type counter: int
     """
 
     def __init__(self, name="FailingAnnotator"):
+        """
+        Initialize the failing annotator.
+
+        :param name: Annotator name, defaults to "FailingAnnotator"
+        :type name: str, optional
+        """
         super().__init__(name)
         self.counter = 0
 
     def initialise(self):
+        """
+        Initialize the annotator state.
+
+        Called on first tick and whenever status changes from non-running.
+        """
         super().initialise()
 
     def compute(self):
         """
-        This method is doing the heavy lifting of the annotator, if it takes to long to run.
+        Simulate processing with alternating success/failure.
+
+        Sleeps for a fixed duration and alternates between success and failure
+        states based on an internal counter.
+
+        :return: SUCCESS or FAILURE status
+        :rtype: py_trees.Status
         """
         self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
         time.sleep(0.5)  # in s
@@ -95,13 +189,34 @@ class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
 class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
     """
-    A collection reader that just waits for a couple of iterations until it lets go and the rest
-    of the pipeline can continue.
+    A simulated collection reader for testing pipeline behavior.
+
+    This annotator simulates a collection reader by:
+
+    * Waiting for a configurable number of iterations
+    * Creating synthetic CAS data
+    * Managing feedback messages
+    * Testing pipeline flow control
+
+    Used for:
+
+    * Pipeline integration testing
+    * Flow control verification
+    * Feedback message handling
+    * CAS creation testing
+
+    :ivar counter: Internal counter for tracking iterations
+    :type counter: int
+    :ivar collection_readers: List of collection reader descriptors
+    :type collection_readers: list
     """
 
     def __init__(self, name="FakeCollectionReader"):
         """
-        Default construction. Minimal one-time init!
+        Initialize the fake collection reader.
+
+        :param name: Name of the annotator instance, defaults to "FakeCollectionReader"
+        :type name: str, optional
         """
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % (self.__class__.__name__))
@@ -110,12 +225,23 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
         # self.rk_logger.debug("%s" % (get_line_context(self)))
 
     def setup(self, timeout):
+        """
+        Set up the collection reader.
+
+        :param timeout: Maximum time to wait for setup completion
+        :type timeout: float
+        :return: True if setup successful
+        :rtype: bool
+        """
         self.rk_logger.debug("%s.setup()" % self.__class__.__name__)
         return True
 
     def initialise(self):
         """
-        Called when first tick is received and anytime status is not running after.
+        Initialize the reader state.
+
+        Called on first tick and whenever status changes from non-running.
+        Resets counter and clears feedback messages for all children in sequence.
         """
         self.rk_logger.debug("%s.initialise()" % (self.__class__.__name__))
         self.counter = 0
@@ -127,7 +253,17 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
 
     def update(self):
         """
-        Called every time the behavior is ticked.
+        Update the reader state and generate synthetic data.
+
+        This method:
+
+        * Increments internal counter
+        * Creates new CAS data after 3 iterations
+        * Sets appropriate feedback messages
+        * Updates processing status
+
+        :return: Current processing status (RUNNING or SUCCESS)
+        :rtype: py_trees.common.Status
         """
         self.counter += 1
         new_status = py_trees.common.Status.SUCCESS if self.counter == 3 else py_trees.common.Status.RUNNING
@@ -147,27 +283,82 @@ class FakeCollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
 
     def terminate(self, new_status):
         """
-        Called whenever behavior switches to !RUNNING state.
-        new_status can be SUCCESS, FAILURE or INVALID
+        Clean up when transitioning to non-running state.
+
+        :param new_status: New status being transitioned to
+        :type new_status: py_trees.common.Status
         """
         self.rk_logger.debug("%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
 
 class ScopedAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Show how analysis scopes are used"""
+    """
+    Demonstrates the usage of analysis scopes in annotators.
+
+    This annotator shows how to:
+
+    * Define and use analysis scopes
+    * Handle different data types in the scope
+    * Process object hypotheses and scene data
+    * Manage scope parameters
+
+    The annotator can operate in two modes:
+    
+    * Object Hypothesis Analysis - processes individual object hypotheses
+    * Scene Analysis - processes scene-level data
+
+    .. note::
+        This is primarily a demonstration annotator for educational purposes.
+    """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """
+        Descriptor class defining the annotator's parameters.
+
+        :ivar parameters: Configuration parameters for the annotator
+        :type parameters: ScopedAnnotator.Descriptor.Parameters
+        """
+        
         class Parameters:
+            """
+            Parameter class for the ScopedAnnotator.
+
+            :ivar analysis_scope: List of data types to analyze
+            :type analysis_scope: list
+            """
             def __init__(self):
+                """Initialize parameters with default analysis scope."""
                 self.analysis_scope = [CASViews.COLOR_IMAGE, CASViews.CLOUD]
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="ScopedAnnotator", descriptor=Descriptor()):
+        """
+        Initialize the scoped annotator.
+
+        :param name: Name of the annotator instance, defaults to "ScopedAnnotator"
+        :type name: str, optional
+        :param descriptor: Descriptor instance with parameters, defaults to Descriptor()
+        :type descriptor: ScopedAnnotator.Descriptor, optional
+        """
         super().__init__(name, descriptor)
 
     @catch_and_raise_to_blackboard
     def update(self):
+        """
+        Process data based on the current analysis scope.
+
+        This method:
+
+        * Retrieves data based on the analysis scope
+        * Determines the processing mode (OH or Scene analysis)
+        * Processes object hypotheses if present
+        * Handles scene-level analysis otherwise
+
+        :return: Processing status
+        :rtype: py_trees.Status
+        :raises: Any exceptions are caught and raised to the blackboard
+        """
         # self.descriptor.parameters.analysis_scope = [robokudo.types.scene.ObjectHypothesis]  # test overwrite
         # self.descriptor.parameters.analysis_scope = [CASViews.COLOR_IMAGE, CASViews.CLOUD]  # test overwrite
         self.descriptor.parameters.analysis_scope = []  # test overwrite => error case

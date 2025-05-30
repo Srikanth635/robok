@@ -1,3 +1,15 @@
+"""Image preprocessing and point cloud generation.
+
+This module provides an annotator for:
+
+* Converting RGB-D camera data to point clouds
+* Handling color and depth image synchronization
+* Managing camera intrinsic parameters
+* Providing visualization modes for debugging
+
+.. note::
+   Depth values are expected to be in millimeters.
+"""
 import copy
 from timeit import default_timer
 
@@ -16,24 +28,51 @@ from robokudo.cas import CASViews
 
 
 class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """
-    This annotator converts existing camera data stored in the CAS into PointClouds.
+    """RGB-D image preprocessor and point cloud generator.
+    
+    This annotator:
+    
+    * Converts RGB-D camera data to point clouds
+    * Handles color/depth image synchronization
+    * Manages camera intrinsic parameters
+    * Provides visualization modes for debugging
+    
+    .. warning::
+       Requires properly configured camera intrinsics and color-to-depth ratio.
     """
 
     class ViewMode:
+        """Visualization mode enumeration.
+        
+        :cvar color: Display color image (1)
+        :type color: int
+        :cvar depth: Display depth image (2)
+        :type depth: int
+        """
         color = 1
         depth = 2
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for image preprocessing."""
+
         class Parameters:
+            """Parameters for configuring preprocessing.
+
+            :ivar depth_trunc: Maximum depth distance in meters, points beyond are discarded
+            :type depth_trunc: float
+            """
             def __init__(self):
                 self.depth_trunc = 9.0  # distance parameter used in the cloud creation. Larger dists will be discarded.
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="ImagePreprocessor", descriptor=Descriptor()):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the image preprocessor.
+
+        :param name: Name of this annotator instance, defaults to "ImagePreprocessor"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: ImagePreprocessorAnnotator.Descriptor, optional
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
@@ -43,6 +82,20 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.display_mode = self.ViewMode.color
 
     def update(self):
+        """Process RGB-D images and generate point cloud.
+
+        The method:
+        
+        * Loads color and depth images from CAS
+        * Synchronizes and scales images
+        * Converts to Open3D format
+        * Generates point cloud
+        * Updates visualization based on view mode
+
+        :return: SUCCESS after processing
+        :rtype: py_trees.Status
+        :raises RuntimeError: If color-to-depth ratio is not set
+        """
         start_timer = default_timer()
 
         self.depth = self.get_cas().get(CASViews.DEPTH_IMAGE)
@@ -90,6 +143,16 @@ class ImagePreprocessorAnnotator(robokudo.annotators.core.BaseAnnotator):
         return py_trees.Status.SUCCESS
 
     def key_callback(self, key):
+        """Handle keyboard input for view mode switching.
+
+        :param key: ASCII value of pressed key
+        :type key: int
+        
+        Available keys:
+        
+        * '1': Switch to color view mode
+        * '2': Switch to depth view mode
+        """
         if key == ord('1'):
             self.display_mode = self.ViewMode.color
         if key == ord('2'):

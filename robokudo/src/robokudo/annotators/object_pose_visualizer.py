@@ -1,3 +1,8 @@
+"""Object pose visualization for RoboKudo.
+
+This module provides an annotator for visualizing the poses of detected objects
+in both 2D (image overlays) and 3D (coordinate frames) representations.
+"""
 import copy
 from timeit import default_timer
 
@@ -17,14 +22,37 @@ from robokudo.cas import CASViews
 
 
 class ObjectPoseVisualizer(robokudo.annotators.core.BaseAnnotator):
-    """Show the Poses of ObjectHypotheses present in the CAS"""
+    """Annotator for visualizing object poses in the CAS.
+
+    This annotator creates visualizations of object poses by:
+
+    * Drawing pose information on the color image
+    * Creating 3D coordinate frames at each object's pose
+    * Displaying the coordinate frames alongside the point cloud
+    """
 
     def __init__(self, name="ObjectPoseVisualizer"):
+        """Initialize the object pose visualizer.
+
+        :param name: Name of the annotator instance, defaults to "ObjectPoseVisualizer"
+        :type name: str, optional
+        """
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
+        """Update the visualization with current object poses.
+
+        Creates visualizations containing:
+
+        * Color image with pose information
+        * 3D coordinate frames for each object's pose
+        * Point cloud data
+
+        :return: SUCCESS after creating visualizations
+        :rtype: py_trees.common.Status
+        """
         start_timer = default_timer()
 
         visualization_img = self.get_cas().get_copy(CASViews.COLOR_IMAGE)

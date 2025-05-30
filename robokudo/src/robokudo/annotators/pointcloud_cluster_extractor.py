@@ -1,3 +1,16 @@
+"""Point cloud clustering and object detection.
+
+This module provides annotators for:
+
+* Extracting object clusters from point clouds above detected planes
+* Generating ROIs and masks for detected clusters
+* Visualizing detected clusters with unique colors
+
+The module uses DBSCAN clustering and oriented bounding boxes (OBB) for object detection.
+
+.. note::
+   The clustering process requires a plane annotation in the CAS to function.
+"""
 import copy
 from queue import Queue
 from timeit import default_timer
@@ -30,6 +43,27 @@ def generate_roi_with_mask_from_points(image_height: int, image_width: int,
                                        pc_cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
                                        cloud: o3d.geometry.PointCloud,
                                        color2depth_ratio=(1, 1)) -> (robokudo.types.cv.ImageROI, numpy.ndarray):
+    """Generate ROI and mask from projected point cloud points.
+
+    Projects 3D points to image plane and creates:
+    
+    * ROI bounding the projected points
+    * Binary mask of projected points
+    * Dilated mask to account for point sparsity
+
+    :param image_height: Height of the target image
+    :type image_height: int
+    :param image_width: Width of the target image
+    :type image_width: int
+    :param pc_cam_intrinsics: Camera intrinsic parameters
+    :type pc_cam_intrinsics: o3d.camera.PinholeCameraIntrinsic
+    :param cloud: Point cloud to project
+    :type cloud: o3d.geometry.PointCloud
+    :param color2depth_ratio: Scale ratio between color and depth images, defaults to (1, 1)
+    :type color2depth_ratio: tuple, optional
+    :return: Tuple of (ROI with mask, full image mask)
+    :rtype: tuple(robokudo.types.cv.ImageROI, numpy.ndarray)
+    """
     # TODO: Use robokudo.utils.o3d_helper.get_mask_from_pointcloud
 
     # Project 3D points to image plane for ROI generation
@@ -63,6 +97,22 @@ def generate_roi_with_mask_from_points(image_height: int, image_width: int,
 
 def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points: int,
                    rk_logger: rosgraph.roslogging.RospyLogger) -> list:
+    """Cluster points using DBSCAN algorithm.
+
+    :param input_cloud: Point cloud to cluster
+    :type input_cloud: o3d.geometry.PointCloud
+    :param eps: DBSCAN epsilon parameter (density threshold)
+    :type eps: float
+    :param min_points: Minimum points for a cluster
+    :type min_points: int
+    :param rk_logger: Logger instance for progress reporting
+    :type rk_logger: rosgraph.roslogging.RospyLogger
+    :return: List of point indices for each cluster
+    :rtype: list
+    
+    .. note::
+       Points labeled as noise (label=-1) are ignored in the output.
+    """
     # Only print progress of DBSCAN when in logging level DEBUG
     if rk_logger.level < 20:
         print_progress = True
@@ -84,16 +134,34 @@ def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points:
 
 
 class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
-    """
-    Annotator for object detection.
-    The main idea is to look for the Plane annotation in the CAS extract the points that belong to the plane,
-    constructs an oriented bounding box around it, pull it up to create volume above the plane and
-    then extract all the inlier points. After that, a clustering process is executed
-    and each cluster is annotated in the CAS.
+    """Object detection through point cloud clustering.
+
+    This annotator:
+    
+    * Finds a plane annotation in the CAS
+    * Extracts points above the plane
+    * Clusters points using DBSCAN
+    * Creates ObjectHypothesis annotations for each cluster
+    
+    .. warning::
+       Requires a Plane annotation in the CAS to function.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for point cloud clustering."""
+
         class Parameters:
+            """Parameters for configuring cluster extraction.
+
+            :ivar dbscan_min_cluster_count: Minimum points for DBSCAN cluster, defaults to 90
+            :type dbscan_min_cluster_count: int
+            :ivar min_cluster_count: Minimum total points for valid cluster, defaults to 1000
+            :type min_cluster_count: int
+            :ivar min_on_plane_point_count: Minimum points above plane, defaults to 90
+            :type min_on_plane_point_count: int
+            :ivar eps: DBSCAN epsilon parameter (density threshold), defaults to 0.04
+            :type eps: float
+            """
             def __init__(self):
                 self.dbscan_min_cluster_count = 90  # TODO why this is sensitive?
                 self.min_cluster_count = 1000
@@ -103,24 +171,31 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="PointCloudClusterExtractor", descriptor=Descriptor()):
+        """Initialize the cluster extractor.
+
+        :param name: Name of this annotator instance, defaults to "PointCloudClusterExtractor"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: PointCloudClusterExtractor.Descriptor, optional
+        """
         super().__init__(name, descriptor)
 
     def points_and_indices_from_plane(self, plane_model: robokudo.types.annotation.Plane,
                                       cloud: o3d.geometry.PointCloud) -> tuple:
-        """
-        Based on an input cloud and a plane model, extract all the points that are above that plane in the input cloud.
-        Returns various data structures for further analysis and visualization.
+        """Extract points above a detected plane.
 
-        :param plane_model:
-        :param cloud:
-        :return: A tuple consisting of:
-            plane_obb = The OBB around the points belonging to the plane_model in cloud
-            on_plane_obb = The OBB put above plane_obb, with the same width and depth, but extended upwards
-            on_plane_cloud = Points found in on_plane_obb
-            on_plane_cloud_indices = Indices of Points found in on_plane_obb
-            outlier_cloud = All points that do not belong to the plane/table itself.
+        :param plane_model: Detected plane model
+        :type plane_model: robokudo.types.annotation.Plane
+        :param cloud: Input point cloud
+        :type cloud: o3d.geometry.PointCloud
+        :return: Tuple of (plane OBB, above plane OBB, points above plane, point indices, outlier points)
+        :rtype: tuple
+        :raises Exception: If insufficient points found above plane
+        
+        .. note::
+           The function ensures the plane normal points upward by rotating
+           the OBB if necessary.
         """
-
         plane_model = plane_model[0]
         plane_cloud = cloud.select_by_index(plane_model.inliers)
 
@@ -168,7 +243,20 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
+        """Process point cloud to detect and annotate object clusters.
 
+        The method:
+        
+        * Extracts points above detected plane
+        * Clusters points using DBSCAN
+        * Creates ObjectHypothesis annotations for each cluster
+        * Generates ROIs and masks for visualization
+        * Visualizes clusters with unique colors
+
+        :return: SUCCESS if clusters found, FAILURE if no clusters or errors
+        :rtype: py_trees.Status
+        :raises Exception: If no plane model in CAS or insufficient points
+        """
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
         color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)
@@ -281,12 +369,33 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
 
 class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
-    """
-    Annotator for object detection. Simply takes an input cloud and clusters it.
+    """Simple point cloud clustering without plane detection.
+    
+    This annotator:
+    
+    * Clusters points directly using DBSCAN
+    * Creates ObjectHypothesis annotations for each cluster
+    * Visualizes clusters with unique colors
+    
+    .. note::
+       Unlike PointCloudClusterExtractor, this does not require a plane model.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for naive point cloud clustering."""
+
         class Parameters:
+            """Parameters for configuring cluster extraction.
+
+            :ivar dbscan_min_cluster_count: Minimum points for DBSCAN cluster, defaults to 90
+            :type dbscan_min_cluster_count: int
+            :ivar min_cluster_count: Minimum total points for valid cluster, defaults to 1000
+            :type min_cluster_count: int
+            :ivar min_on_plane_point_count: Minimum points above plane, defaults to 90
+            :type min_on_plane_point_count: int
+            :ivar eps: DBSCAN epsilon parameter (density threshold), defaults to 0.04
+            :type eps: float
+            """
             def __init__(self):
                 self.dbscan_min_cluster_count = 90  # TODO why this is sensitive?
                 self.min_cluster_count = 1000
@@ -296,11 +405,30 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="NaivePointCloudClusterExtractor", descriptor=Descriptor()):
+        """Initialize the naive cluster extractor.
+
+        :param name: Name of this annotator instance, defaults to "NaivePointCloudClusterExtractor"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: NaivePointCloudClusterExtractor.Descriptor, optional
+        """
         super().__init__(name, descriptor)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
+        """Process point cloud to detect and annotate object clusters.
 
+        The method:
+        
+        * Clusters points directly using DBSCAN
+        * Creates ObjectHypothesis annotations for each cluster
+        * Generates ROIs and masks for visualization
+        * Visualizes clusters with unique colors
+
+        :return: SUCCESS if clusters found, FAILURE if no clusters or errors
+        :rtype: py_trees.Status
+        :raises Exception: If insufficient points in clusters
+        """
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
         color2depth_ratio = self.get_cas().get(CASViews.COLOR2DEPTH_RATIO)

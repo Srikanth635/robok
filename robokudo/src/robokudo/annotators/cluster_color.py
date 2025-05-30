@@ -1,3 +1,14 @@
+"""
+Robokudo Color Analysis Module
+
+This module provides functionality for semantic color analysis of object hypotheses.
+It analyzes RGB regions of interest (ROIs) and masks to determine dominant colors
+using HSV color space segmentation.
+
+.. warning::
+   The non-numba version of color counting may contain bugs in color counting.
+"""
+
 import copy
 from enum import Enum
 from timeit import default_timer
@@ -21,6 +32,12 @@ from robokudo.cas import CASViews
 
 
 class Color(Enum):
+    """Enumeration of semantic colors used for classification.
+    
+    * Primary colors: RED, GREEN, BLUE
+    * Secondary colors: YELLOW, CYAN, MAGENTA  
+    * Grayscale: WHITE, BLACK, GREY
+    """
     RED = 0,
     YELLOW = 1,
     GREEN = 2,
@@ -34,11 +51,34 @@ class Color(Enum):
 
 
 class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Calculate the semantic color for every Object Hypothesis (cluster) that has a RGB ROI and
-    a Mask """
+    """Calculate the semantic color for every Object Hypothesis (cluster) that has a RGB ROI and a Mask.
+    
+    This annotator analyzes object hypotheses by:
+    
+    * Converting RGB image regions to HSV color space
+    * Using HSV thresholds to classify pixels into semantic color categories
+    * Counting pixel distributions for each color
+    * Annotating objects with their dominant colors
+    
+    The color classification uses configurable thresholds for:
+    
+    * Hue ranges for primary/secondary colors
+    * Saturation threshold for chromatic colors
+    * Value thresholds for black/white/grey
+    """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for the ClusterColorAnnotator.
+        
+        Defines parameters that control the color analysis behavior:
+        
+        * Number of color divisions in hue space
+        * Thresholds for color classification
+        * Minimum ratio for color annotation
+        """
+        
         class Parameters:
+            """Parameters for color analysis configuration."""
             def __init__(self):
                 self.num_of_colors = 6
                 self.color_range = 256 / self.num_of_colors
@@ -68,8 +108,12 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
     }
 
     def __init__(self, name="ClusterColorAnnotator", descriptor=Descriptor()):
-        """
-        Default construction. Minimal one-time init!
+        """Default construction. Minimal one-time init!
+        
+        :param name: Name of the annotator instance, defaults to "ClusterColorAnnotator"
+        :type name: str
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: ClusterColorAnnotator.Descriptor
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
@@ -101,15 +145,18 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.rk_logger.info(f'Pre-compilation took {(end_timer_jit - start_timer_jit):.4f}s')
 
     def count_colors_numba(self, hsv_image: npt.NDArray, mask: npt.NDArray) -> (int, dict):
-        """
-        Wrapper function for the numba version of the count colors method.
+        """Wrapper function for the numba version of the count colors method.
+        
         The wrapper handles the pythonic/object style data and prepares everything for the requirements
         of the numba method.
 
-        :param hsv_image:
-        :param mask:
+        :param hsv_image: Image in HSV color space
+        :type hsv_image: numpy.ndarray
+        :param mask: Binary mask indicating pixels to analyze
+        :type mask: numpy.ndarray
         :return: A tuple with the number of analyzed pixels (given by the mask) as well as a dict with the counted
-        colors. The key is a Color enum from this module.
+                colors. The key is a Color enum from this module.
+        :rtype: tuple(int, dict)
         """
 
         counted_pixel_sum, color_count = \
@@ -138,22 +185,31 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                                 min_value_white: int,
                                 number_of_colors: int,
                                 color_range: float) -> (int, npt.NDArray):
-        """
-        Iterate over the masked pixels on a given hsv image to count how many pixels can be assigned
+        """Iterate over the masked pixels on a given hsv image to count how many pixels can be assigned
         to the defined color ranges. Requires the numba library and passes the required parameters to avoid
         class access and object-mode from numba.
 
-        :param hsv_image:
-        :param mask:
-        :param total_amount_of_colors:
-        :param min_saturation_color:
-        :param min_value_color:
-        :param max_value_black:
-        :param min_value_white:
-        :param number_of_colors:
-        :param color_range:
+        :param hsv_image: Image in HSV color space
+        :type hsv_image: numpy.ndarray
+        :param mask: Binary mask indicating pixels to analyze
+        :type mask: numpy.ndarray
+        :param total_amount_of_colors: Total number of color categories
+        :type total_amount_of_colors: int
+        :param min_saturation_color: Minimum saturation for chromatic colors
+        :type min_saturation_color: int
+        :param min_value_color: Minimum value for chromatic colors
+        :type min_value_color: int
+        :param max_value_black: Maximum value for black classification
+        :type max_value_black: int
+        :param min_value_white: Minimum value for white classification
+        :type min_value_white: int
+        :param number_of_colors: Number of hue divisions
+        :type number_of_colors: int
+        :param color_range: Size of each hue division
+        :type color_range: float
         :return: A tuple with the number of analyzed pixels (given by the mask) as well as a numpy array with the counted
-        colors. The id refers the indices of the Color enum from this module.
+                colors. The id refers the indices of the Color enum from this module.
+        :rtype: tuple(int, numpy.ndarray)
         """
         width, height, channels = hsv_image.shape
         counted_pixel_sum = 0
@@ -195,14 +251,18 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         return counted_pixel_sum, color_count
 
     def count_colors(self, hsv_image: npt.NDArray, mask: npt.NDArray) -> (int, dict):
-        """
-        Non-numba version of the count_colors_numba_impl method.
+        """Non-numba version of the count_colors_numba_impl method.
         Use only if you can't use numba.
-        Warning: Seems to contain a bug in color counting.
+        
+        .. warning::
+           Seems to contain a bug in color counting.
 
-        :param hsv_image:
-        :param mask:
-        :return:
+        :param hsv_image: Image in HSV color space
+        :type hsv_image: numpy.ndarray
+        :param mask: Binary mask indicating pixels to analyze
+        :type mask: numpy.ndarray
+        :return: A tuple with the number of analyzed pixels and a dict with color counts
+        :rtype: tuple(int, dict)
         """
         all_image_pixel_values_in_mask = hsv_image[mask == 255]
 
@@ -251,6 +311,18 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         return len(all_image_pixel_values_in_mask), color_count
 
     def update(self):
+        """Process current scene to analyze colors of object hypotheses.
+        
+        Steps:
+        
+        * Gets current point cloud and color image
+        * Creates color annotations for each object hypothesis
+        * Updates visualization with color information
+        * Prepares 3D visualization geometries
+        
+        :return: SUCCESS after processing is complete
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
 
         cloud = self.get_cas().get(CASViews.CLOUD)
@@ -278,6 +350,20 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         return py_trees.Status.SUCCESS
 
     def create_color_annotations(self, color):
+        """Create color annotations for all object hypotheses.
+        
+        For each object hypothesis with a valid ROI mask:
+        
+        * Extract color image region and mask
+        * Convert to HSV color space
+        * Count pixel colors using numba-optimized implementation
+        * Sort colors by frequency
+        * Add color annotations for colors above ratio threshold
+        * Store color information for visualization
+        
+        :param color: Input color image
+        :type color: numpy.ndarray
+        """
         # Iterate over everything that is an Object hypothesis and calculate the colors
         object_hypotheses = self.get_cas().filter_annotations_by_type(self.descriptor.parameters.analysis_scope)
 
@@ -334,6 +420,19 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
             self.cluster_rois.append(roi)
 
     def draw_visualization(self, visualization_img):
+        """Draw visualization of detected colors on the image.
+        
+        For each ROI:
+        
+        * Draw bounding box in dominant color
+        * Add text label with ROI index and dominant color name
+        * Create color histogram showing distribution of detected colors
+        
+        :param visualization_img: Image to draw visualization on
+        :type visualization_img: numpy.ndarray
+        :return: Image with visualization overlays
+        :rtype: numpy.ndarray
+        """
         for i, roi in enumerate(self.cluster_rois):
             cci = self.cluster_color_info[i]
             dominant_color = cci[0][0]

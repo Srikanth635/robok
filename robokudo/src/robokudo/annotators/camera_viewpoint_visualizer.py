@@ -1,3 +1,8 @@
+"""Camera viewpoint visualization for RoboKudo.
+
+This module provides an annotator for visualizing camera viewpoints and reference frames
+in 3D space using Open3D.
+"""
 import copy
 import py_trees
 import numpy
@@ -12,20 +17,39 @@ from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 
 
 class CameraViewpointVisualizer(robokudo.annotators.core.BaseAnnotator):
-    """
-    This annotator shows the reference frame that might be set in the viewpoint.
-    For example a /map frame.
+    """Annotator for visualizing camera viewpoints and reference frames.
 
-    It will return failure if the viewpoint can't be found in the CAS.
+    This annotator displays the reference frame set in the viewpoint (e.g., /map frame)
+    along with the point cloud data. It creates a 3D visualization showing the
+    coordinate frame and the point cloud in the same space.
+
+    The annotator will fail if the required viewpoint transform cannot be found in the CAS.
+
+    :ivar name: Name of the annotator instance
+    :type name: str
     """
+
     def __init__(self, name="CameraViewpointVisualizer"):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the camera viewpoint visualizer.
+
+        :param name: Name of the annotator instance, defaults to "CameraViewpointVisualizer"
+        :type name: str, optional
         """
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def update(self):
+        """Update the visualization with current viewpoint and point cloud data.
+
+        Creates a visualization containing:
+
+        * A coordinate frame representing the world reference frame
+        * The current point cloud data
+
+        :return: SUCCESS if visualization was created, FAILURE if viewpoint not found
+        :rtype: py_trees.common.Status
+        :raises AssertionError: If viewpoint transform is of wrong type
+        """
         try:
             cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
         except:

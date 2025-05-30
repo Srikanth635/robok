@@ -1,3 +1,22 @@
+"""Image segmentation using GrabCut algorithm.
+
+This module provides an annotator for:
+
+* Refining object ROIs using GrabCut
+* Processing color image regions
+* Creating segmentation masks
+* Visualizing segmentation results
+
+The module uses:
+
+* OpenCV GrabCut implementation
+* ROI-based initialization
+* Iterative segmentation
+* Mask-based visualization
+
+.. warning::
+   Current implementation is incomplete and for reference only.
+"""
 import copy
 from timeit import default_timer
 
@@ -16,14 +35,49 @@ import open3d as o3d
 
 
 class GrabCutAnnotator(robokudo.annotators.core.ThreadedAnnotator):
-    """Refine the ROI of an Object Hypothesis with the GrabCut Algorithm"""
+    """Image segmentation using GrabCut algorithm.
+    
+    This annotator:
+    
+    * Refines object ROIs using GrabCut
+    * Processes color image regions
+    * Creates foreground/background models
+    * Generates segmentation masks
+    * Visualizes segmented regions
+    
+    .. warning::
+       Current implementation only processes one object and lacks annotation creation.
+    """
 
     def __init__(self, name="GrabCutAnnotator"):
+        """Initialize the GrabCut segmenter.
+
+        :param name: Name of this annotator instance, defaults to "GrabCutAnnotator"
+        :type name: str, optional
+        """
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
+        """Process object hypotheses using GrabCut.
+
+        The method:
+        
+        * Loads color image and object hypotheses
+        * For each hypothesis:
+          * Extracts ROI rectangle
+          * Creates initial mask
+          * Initializes foreground/background models
+          * Runs GrabCut segmentation
+          * Creates visualization
+        
+        .. note::
+           Currently only processes one object and lacks annotation creation.
+        
+        :return: SUCCESS after processing
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
 
         # TODO This implementation is incomplete and just serves as a quick reference what we can expect

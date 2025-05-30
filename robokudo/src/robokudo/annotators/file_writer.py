@@ -1,3 +1,22 @@
+"""Sensor data storage to filesystem.
+
+This module provides an annotator for:
+
+* Storing sensor data to local filesystem
+* Supporting color and depth images
+* Saving camera calibration info
+* Using consistent naming schemes
+
+The module uses:
+
+* OpenCV image writing
+* JSON serialization
+* Timestamp-based filenames
+* Configurable storage paths
+
+.. note::
+   Designed to work with robokudo.io.file_reader_interface.
+"""
 import copy
 import json
 from timeit import default_timer
@@ -11,14 +30,36 @@ from pathlib import Path
 
 
 class FileWriter(robokudo.annotators.core.BaseAnnotator):
-    """
-    This module provides methods to store sensor data into the local filesystem.
-    This way you can work on recorded data without having to use bag files.
-    It is intended to be used with robokudo.io.file_reader_interface
+    """Sensor data storage to filesystem.
+    
+    This annotator:
+    
+    * Writes color and depth images to files
+    * Saves camera calibration parameters
+    * Uses timestamp-based filenames
+    * Supports configurable storage paths
+    * Maintains consistent naming scheme
+    
+    .. note::
+       Target directory must exist and be writable.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for file writer."""
+
         class Parameters:
+            """Parameters for configuring file storage.
+
+            Storage parameters:
+            
+            :ivar target_dir: Directory to store files in, defaults to "/tmp/"
+            :type target_dir: str
+            :ivar filename_prefix: Prefix for generated filenames, defaults to "rk_"
+            :type filename_prefix: str
+            
+            .. note::
+               filename_prefix should match FileReader configuration.
+            """
             def __init__(self):
                 self.target_dir = "/tmp/"
                 self.filename_prefix = "rk_"  # make sure that this matches the FileReader filename_prefix
@@ -26,8 +67,12 @@ class FileWriter(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="FileWriter", descriptor=Descriptor()):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the file writer.
+
+        :param name: Name of this annotator instance, defaults to "FileWriter"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: FileWriter.Descriptor, optional
         """
         super().__init__(name, descriptor)
         self.initialized = False
@@ -42,18 +87,40 @@ class FileWriter(robokudo.annotators.core.BaseAnnotator):
             self.rk_logger.error(f"{self.descriptor.parameters.target_dir} is not existing or not a directory")
 
     def generate_full_file_path_(self, cas_view: str, file_extension: str):
-        """
-        Generate the full filename and path where data should be stored.
+        """Generate full filepath for storing data.
 
-        :param cas_view: One of the definitions from CASView.X
-        :param file_extension: .jpg, .png, etc.
-        :return: A string with the full path according to our naming scheme.
+        Creates a filepath using:
+        
+        * Configured prefix
+        * Current timestamp
+        * CAS view name
+        * File extension
+        
+        :param cas_view: CAS view identifier from CASViews
+        :type cas_view: str
+        :param file_extension: File extension without dot (e.g. "jpg")
+        :type file_extension: str
+        :return: Full filepath as string
+        :rtype: str
         """
         fn_prefix = self.descriptor.parameters.filename_prefix
         timestamp = self.get_cas().timestamp
         return str(self.target_dir_path.joinpath(f"{fn_prefix}{str(timestamp)}_{cas_view}.{file_extension}"))
 
     def update(self):
+        """Process and store sensor data.
+
+        The method:
+        
+        * Checks initialization status
+        * Loads color image, depth image and camera info
+        * Writes color image as JPG
+        * Writes depth image as PNG
+        * Saves camera info as JSON
+        
+        :return: SUCCESS after storing, FAILURE if not initialized
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
 
         if not self.initialized:

@@ -1,3 +1,22 @@
+"""3D pose estimation using oriented bounding boxes.
+
+This module provides an annotator for:
+
+* Calculating 3D poses for object hypotheses
+* Using z-axis aligned oriented bounding boxes
+* Supporting world frame alignment
+* Generating visualization markers
+
+The module uses:
+
+* 2D projection for rotation estimation
+* Minimum area rectangles for orientation
+* Coordinate frame transformations
+* Open3D visualization tools
+
+.. note::
+   By default, z-axis is aligned with world frame up direction.
+"""
 import copy
 import math
 from timeit import default_timer
@@ -19,13 +38,36 @@ from robokudo.cas import CASViews
 
 
 class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Calculate the 3D Position for every Object Hypothesis (cluster) that has 3d points.
-    The pose will be calculated by building a z-axis aligned Oriented Bounding Box for every cluster.
-    BB rotation is determined by projecting the cluster 3d points to the world transform and then calculate
-    a minimum area BB in 2d."""
+    """3D pose estimation using oriented bounding boxes.
+    
+    This annotator:
+    
+    * Calculates 3D poses for object point clusters
+    * Uses z-axis aligned oriented bounding boxes
+    * Projects points to 2D for rotation estimation
+    * Creates pose and bounding box annotations
+    * Supports axis alignment by box extents
+    
+    .. note::
+       Default behavior aligns z-axis with world frame up direction.
+    """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for pose estimation."""
+
         class Parameters:
+            """Parameters for configuring pose estimation.
+
+            Alignment parameters:
+            
+            :ivar align_x_axis_by_max_bbox_extent: Whether to align x-axis with longest box side, defaults to False
+            :type align_x_axis_by_max_bbox_extent: bool
+            
+            Visualization:
+            
+            :ivar bounding_box_visualization_color: RGB color for box visualization, defaults to [0,0,0]
+            :type bounding_box_visualization_color: list
+            """
             def __init__(self):
                 # The default behaviour of this Annotator orients the z-axis such that it always points up
                 # w.r.t the world frame.
@@ -37,23 +79,32 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="ClusterPoseBBAnnotator", descriptor=Descriptor()):
+        """Initialize the pose estimator.
+
+        :param name: Name of this annotator instance, defaults to "ClusterPoseBBAnnotator"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: ClusterPoseBBAnnotator.Descriptor, optional
+        """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def adjust_bb_orientation_by_bb_size(self, pose_orientation: npt.NDArray,
                                          bounding_box_extents: list) -> (npt.NDArray, list):
-        """
-        Aligns the 6D pose so that the X-axis points in the direction of the biggest side of the bounding box.
-        This will also change the extents of the bounding box, because the axes will be flipped and the
-        extents have to be adjusted accordingly.
+        """Align bounding box axes with extent dimensions.
 
-        Parameters:
-        - pose_orientation: numpy array, orientation of the pose as a rotation matrix (3x3).
-        - bounding_box_extents: numpy array, extents of the bounding box (x,y,z).
-
-        Returns:
-        - new_pose_orientation: numpy array, the aligned orientation of the bounding box.
-        - new_bounding_box_extents: numpy array, the re-arranged bounding box extent list.
+        Reorients the bounding box so that:
+        
+        * X-axis aligns with longest dimension
+        * Y-axis aligns with second longest
+        * Z-axis aligns with shortest dimension
+        
+        :param pose_orientation: Current orientation as 3x3 rotation matrix
+        :type pose_orientation: numpy.ndarray
+        :param bounding_box_extents: Current box dimensions [x,y,z]
+        :type bounding_box_extents: list
+        :return: Tuple of (aligned orientation matrix, reordered extents)
+        :rtype: tuple(numpy.ndarray, list)
         """
 
         # We want to rearrange the axes of the BB by its extents.
@@ -68,6 +119,22 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             new_bounding_box_extents)
 
     def update(self):
+        """Process object hypotheses and estimate poses.
+
+        The method:
+        
+        * Loads point cloud from CAS
+        * For each object hypothesis:
+          * Transforms points to world frame
+          * Projects to 2D for orientation estimation
+          * Calculates minimum area rectangle
+          * Creates oriented bounding box
+          * Generates pose and box annotations
+          * Creates visualization markers
+        
+        :return: SUCCESS after processing, FAILURE if transform not found
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
 
         cloud = self.get_cas().get(CASViews.CLOUD)

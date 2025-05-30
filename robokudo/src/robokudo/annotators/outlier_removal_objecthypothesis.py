@@ -1,3 +1,22 @@
+"""Statistical outlier removal and clustering for object hypotheses.
+
+This module implements statistical outlier removal based on standard deviation and
+number of neighbors in point clouds, followed by clustering to refine object hypotheses.
+The implementation works in-place to minimize memory usage.
+
+Key features:
+
+* Statistical outlier removal using point neighborhoods
+* DBSCAN clustering for object refinement
+* In-place point cloud modification
+* Configurable parameters per object class
+* Visualization of processed clusters
+
+Authors:
+* Sorin Arion
+* Naser Azizi
+"""
+
 import numpy as np
 import py_trees
 import rospy
@@ -11,19 +30,38 @@ from robokudo.cas import CASViews
 import robokudo.utils.error_handling
 from timeit import default_timer
 
-"""
-This module implements a statistical outlierremoval based on the standard deviation and
-number of neighbors in a point cloud. Afterwards a clustering is applied, to get for each 
-object-hypothesis the actual object. This implementation works in place, such that there is no 
-remaining copy of the old state for some point cloud. 
-
-Authors: Sorin Arion, Naser Azizi 
-"""
-
 
 class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """Annotator for statistical outlier removal and clustering refinement.
+
+    This annotator processes object hypotheses by:
+
+    * Removing statistical outliers from point clouds
+    * Clustering remaining points using DBSCAN
+    * Selecting largest cluster as refined object
+    * Updating object hypothesis point clouds in-place
+    * Providing visualization of processed clusters
+
+    The processing can be selectively disabled for specific object classes.
+    """
+
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for outlier removal and clustering."""
+
         class Parameters:
+            """Parameter container for outlier removal configuration.
+
+            :ivar dbscan_neighbors: Minimum points to form a cluster (DBSCAN min_samples)
+            :type dbscan_neighbors: int
+            :ivar dbscan_epsilon: DBSCAN neighborhood size
+            :type dbscan_epsilon: float
+            :ivar stat_neighbors: Number of neighbors for statistical analysis
+            :type stat_neighbors: int
+            :ivar stat_std: Standard deviation threshold for outlier removal
+            :type stat_std: float
+            :ivar skip_removal_on_classes: List of class names to skip processing
+            :type skip_removal_on_classes: list[str]
+            """
             def __init__(self):
                 # TODO Rename the dbscan_neighbors parameter. It is not about neighbors, but it is the MINIMUM
                 # amount of points to form a cluster
@@ -40,6 +78,15 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         parameters = Parameters()
 
     def dyn_rec_callback(self, config, level):
+        """Handle dynamic reconfigure parameter updates.
+
+        :param config: New parameter configuration
+        :type config: dict
+        :param level: Reconfigure level
+        :type level: int
+        :return: Updated configuration
+        :rtype: dict
+        """
         rospy.loginfo("Received reconf call: " + str(config))
         self.descriptor.parameters.dbscan_neighbors = config['dbscan_neighbors']
         self.descriptor.parameters.dbscan_epsilon = config['dbscan_epsilon']
@@ -48,8 +95,12 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         return config
 
     def __init__(self, name="OutlierRemovalOnObjectHypothesis", descriptor=Descriptor()):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the outlier removal annotator.
+
+        :param name: Name of this annotator instance, defaults to "OutlierRemovalOnObjectHypothesis"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: OutlierRemovalOnObjectHypothesisAnnotator.Descriptor, optional
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
@@ -63,7 +114,12 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self) -> py_trees.Status:
+        """Process object hypotheses to remove outliers and refine clusters.
 
+        :return: SUCCESS if processing completed, raises Exception if no clusters found
+        :rtype: py_trees.Status
+        :raises Exception: If no clusters are found after processing
+        """
         start_timer = default_timer()
         pcd_cluster = self.cluster_statistical_outlierremoval_pcd()
 
@@ -76,10 +132,19 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         return py_trees.Status.SUCCESS
 
     def cluster_statistical_outlierremoval_pcd(self):
-        """
-        Perform outlier removal and clustering on each object hypothesis.
+        """Process point clouds using statistical outlier removal and clustering.
 
-        :return: True, if atleast one of the object hypotheses could be optimized. False otherwise.
+        For each object hypothesis:
+
+        * Checks if processing should be skipped based on class
+        * Removes statistical outliers using configured parameters
+        * Clusters remaining points using DBSCAN
+        * Selects largest cluster as refined object
+        * Updates point cloud in-place
+        * Adds to visualization output
+
+        :return: True if at least one cluster was processed, False otherwise
+        :rtype: bool
         """
         annotations = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
         vis_geometries = []

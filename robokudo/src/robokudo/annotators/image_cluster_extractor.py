@@ -1,3 +1,18 @@
+"""Image-based object cluster extraction.
+
+This module provides functionality for extracting object clusters from color images using HSV color segmentation.
+The main class :class:`ImageClusterExtractor` implements color-based segmentation and contour detection to identify
+object clusters in RGB images.
+
+Key features:
+
+* HSV color space thresholding
+* Contour detection and filtering
+* 3D point cloud generation from depth data
+* ROI and mask generation
+* Query-based color parameter adjustment
+* Visualization of detected clusters
+"""
 import copy
 from timeit import default_timer
 
@@ -24,15 +39,59 @@ def on_trackbar(x):
 
 
 class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
-    """Find a cluster based on Color image segmentation."""
+    """Extract object clusters from images using color segmentation.
+
+    This annotator performs the following steps:
+
+    * Converts RGB image to HSV color space
+    * Applies HSV thresholding based on configured parameters
+    * Detects and filters contours based on size
+    * Generates point clouds from depth data for each contour
+    * Creates ObjectHypothesis annotations with ROIs and masks
+    * Provides visualization of detected clusters
+
+    The HSV thresholds can be adjusted dynamically based on color queries.
+
+    :ivar color: Input RGB color image
+    :type color: numpy.ndarray
+    :ivar depth: Input depth image
+    :type depth: numpy.ndarray
+    :ivar hsv: HSV converted color image
+    :type hsv: numpy.ndarray
+    :ivar cam_intrinsics: Camera intrinsic parameters
+    :type cam_intrinsics: o3d.camera.PinholeCameraIntrinsic
+    :ivar query: Current color query if any
+    :type query: robokudo.types.Query
+    :ivar display_mode: Current visualization mode
+    :type display_mode: ImageClusterExtractor.ViewMode
+    """
 
     class ViewMode:
+        """Visualization modes for the annotator output.
+
+        :cvar masked_object: Show masked RGB image of detected objects
+        :type masked_object: int
+        :cvar depth_mask: Show depth mask of detected objects
+        :type depth_mask: int
+        """
         masked_object = 1
         depth_mask = 2
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for ImageClusterExtractor.
+
+        Parameters:
+
+        * HSV thresholding ranges
+        * Contour filtering parameters
+        * Point cloud generation settings
+        * Color name to HSV range mappings
+        * Outlier removal parameters
+        """
         class Parameters:
+            """Parameter class containing all configurable settings."""
             def __init__(self):
+                """Initialize default parameter values."""
                 self.hsv_min = (150, 130, 85)
                 self.hsv_max = (200, 255, 255)
                 self.erosion_iterations = 2
@@ -105,11 +164,11 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.display_mode = self.ViewMode.masked_object
 
     def adjust_hsv_threshold_to_query(self) -> None:
-        """
-        This method checks if there is a valid query in the CAS of this annotator.
-        It checks if a specific color is requested and looks up the corresponding color thresholding parameters for it.
+        """Adjust HSV thresholds based on color query.
 
-        Will do nothing if no Query exists, or no color information is passed, or the color is not in the mapping.
+        Checks for a color query in the CAS and updates the HSV thresholding parameters
+        if a matching color is found in the color_name_to_hsv_range mapping.
+
         :return: None
         """
         try:
@@ -132,6 +191,21 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
+        """Process input images to detect and annotate object clusters.
+
+        The method:
+
+        * Scales color image to match depth image
+        * Converts to HSV and applies thresholding
+        * Detects and filters contours
+        * Generates point clouds for each contour
+        * Creates ObjectHypothesis annotations
+        * Generates visualization output
+
+        :return: SUCCESS if clusters found, FAILURE if no clusters
+        :rtype: py_trees.Status
+        :raises Exception: If no contours found or processing fails
+        """
         start_timer = default_timer()
 
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)
@@ -296,12 +370,24 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         return py_trees.Status.SUCCESS
 
     def send_empty_query_answer(self):
+        """Send empty query result when no objects are found.
+
+        Creates and sets an empty QueryResult message on the blackboard.
+
+        :return: None
+        """
         blackboard = py_trees.Blackboard()
         from robokudo.identifier import BBIdentifier
         import robokudo_msgs.msg
         blackboard.set(BBIdentifier.QUERY_ANSWER, robokudo_msgs.msg.QueryResult())
 
     def key_callback(self, key):
+        """Handle keyboard input to change visualization mode.
+
+        :param key: ASCII value of pressed key
+        :type key: int
+        :return: None
+        """
         if key == ord('1'):
             self.display_mode = self.ViewMode.masked_object
         if key == ord('2'):

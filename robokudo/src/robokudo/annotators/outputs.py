@@ -1,3 +1,22 @@
+"""
+Output management for RoboKudo annotators.
+
+This module provides classes for managing annotator outputs across pipelines.
+It supports:
+
+* Per-pipeline output organization
+* Structured output storage
+* Output type management
+* Pipeline-specific output mapping
+* Dynamic output initialization
+
+The module is used for:
+
+* Output data organization
+* Pipeline result management
+* Cross-pipeline data handling
+* Output type safety
+"""
 import logging
 
 import numpy as np
@@ -7,12 +26,21 @@ import robokudo.defs
 
 class AnnotatorOutputStruct:
     """
-    This class is the main data representation for visual outputs that the annotators generated.
-    These will get consumed by the GUI after the pipeline is ran or you have used the SetPipelineRedraw Behaviour.
-    Check out the GUI related classes for more details.
+    Container for annotator-specific outputs. These will get consumed by the GUI after the pipeline is ran or you have used the SetPipelineRedraw Behaviour. Check out the GUI related classes for more details.
+
+    This class stores and manages different types of outputs
+    (e.g. images, point clouds) for a single annotator.
+
+    :ivar image: Image output data
+    :type image: numpy.ndarray
+    :ivar point_cloud: Point cloud output data
+    :type point_cloud: open3d.geometry.PointCloud
     """
 
     def __init__(self):
+        """
+        Initialize an empty output structure.
+        """
         self.image = np.zeros((640, 480, 3), dtype="uint8")
         self.geometries = None
         #self.lock = None
@@ -39,11 +67,30 @@ class AnnotatorOutputStruct:
         self.render_next_time = True
 
 class AnnotatorOutputs:
+    """
+    Container for all annotator outputs in a pipeline.
+
+    This class manages output structures for multiple annotators
+    within a single pipeline.
+
+    :ivar outputs: Dictionary mapping annotator names to their outputs
+    :type outputs: dict[str, AnnotatorOutputStruct]
+    """
+
     def __init__(self):
+        """
+        Initialize an empty outputs container.
+        """
         self.outputs = {}
         self.redraw = True
 
     def init_annotator(self, annotator_name):
+        """
+        Initialize output structure for an annotator.
+
+        :param annotator_name: Name of the annotator
+        :type annotator_name: str
+        """
         self.outputs[annotator_name] = AnnotatorOutputStruct()
 
     def clear_outputs(self):
@@ -53,7 +100,20 @@ class AnnotatorOutputs:
 
 
 class AnnotatorOutputPerPipelineMap:
+    """
+    Container for annotator outputs across multiple pipelines.
+
+    This class manages output structures for all annotators across
+    all pipelines in the system.
+
+    :ivar map: Dictionary mapping pipeline names to their annotator outputs
+    :type map: dict[str, AnnotatorOutputs]
+    """
+
     def __init__(self):
+        """
+        Initialize an empty pipeline map.
+        """
         self.map = {} # Key: Pipeline Name, Value: AnnotatorOutputs
 
 
