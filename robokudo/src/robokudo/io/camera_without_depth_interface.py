@@ -1,3 +1,22 @@
+"""
+OpenCV camera interface for RGB-only devices in RoboKudo.
+
+This module provides an interface for OpenCV-compatible cameras and video sources
+that only provide RGB data without depth information. It supports:
+
+* Live camera streams
+* Video file playback
+* Single image loading
+* Contrast/brightness normalization
+* Configurable looping behavior
+
+The module is used for:
+
+* USB webcams
+* IP cameras
+* Video file playback
+* Image sequence processing
+"""
 from robokudo.io.camera_interface import CameraInterface
 import robokudo.cas
 from robokudo.cas import CASViews
@@ -13,10 +32,42 @@ TYPE_IMAGE: int = 2
 
 class OpenCVCameraWithoutDepthInterface(CameraInterface):
     """
-    An openCV camera without depth information.
+    An OpenCV-based interface for RGB-only cameras and video sources.
+
+    This class handles various types of RGB input sources through OpenCV:
+    * Live camera feeds (USB webcams, IP cameras)
+    * Video file playback
+    * Single image or image sequence loading
+
+    Supports features like:
+    * Automatic input type detection
+    * Configurable frame looping
+    * Image normalization
+    * Static camera calibration
+
+    :ivar video_capture: OpenCV video capture object
+    :type video_capture: cv2.VideoCapture
+    :ivar device_driver_flag: OpenCV-specific driver flags
+    :type device_driver_flag: int
+    :ivar stream_type: Type of input (video/camera/image)
+    :type stream_type: int
+    :ivar _loop_counter: Number of remaining playback loops
+    :type _loop_counter: int
+    :ivar _backup_color: Backup of image for single-image mode
+    :type _backup_color: numpy.ndarray or None
     """
 
     def __init__(self, camera_config):
+        """
+        Initialize the OpenCV camera interface.
+
+        Opens the video capture device and configures stream parameters based
+        on the input type (camera/video/image).
+
+        :param camera_config: Configuration for the camera interface
+        :type camera_config: Any
+        :raises IOError: If video stream/file cannot be opened
+        """
         super().__init__(camera_config)
 
         # open video stream
@@ -39,6 +90,15 @@ class OpenCVCameraWithoutDepthInterface(CameraInterface):
         self.rk_logger.info("OpenCVCameraWithoutDepthInterface initialized")
 
     def has_new_data(self):
+        """
+        Check if new frame data is available.
+
+        For video/camera streams, attempts to grab the next frame.
+        For single images, checks if backup image is available.
+
+        :return: True if new data is available, False otherwise
+        :rtype: bool
+        """
         if not self._has_new_data:
             # try to grab next frame
             self._has_new_data = self.video_capture.grab() or self._backup_color is not None
@@ -46,6 +106,18 @@ class OpenCVCameraWithoutDepthInterface(CameraInterface):
         return self._has_new_data
 
     def set_data(self, cas: robokudo.cas.CAS):
+        """
+        Update the Common Analysis Structure with latest frame data.
+
+        This method:
+        * Retrieves the next frame from video/camera or backup
+        * Handles looping behavior for videos and images
+        * Applies optional contrast/brightness normalization
+        * Updates the CAS with frame and camera data
+
+        :param cas: Common Analysis Structure to update
+        :type cas: robokudo.cas.CAS
+        """
         if not self.has_new_data():
             # no new frame available
             return

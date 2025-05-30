@@ -1,3 +1,19 @@
+"""
+File-based data reading interface for RoboKudo.
+
+This module provides interfaces for reading sensor data from the local filesystem.
+It supports reading:
+
+* RGB-D camera data (color and depth images)
+* Camera calibration information
+* Timestamped data sequences
+
+The module is primarily used for:
+
+* Unit testing with recorded data
+* Simple demos and examples
+* Development and debugging
+"""
 import re
 import json
 
@@ -16,22 +32,61 @@ from robokudo.cas import CASViews
 
 class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
     """
-    CameraInterface that can read stored data from your local filesystem.
-    Data must be read from a directory that shall have the following files:
-      - rk_TIMESTAMP_color_image.jpg
-      - rk_TIMESTAMP_depth_image.png
-      - rk_TIMESTAMP_cam_info.json
-    Please note that rk_ is the default prefix, but could be changed.
-    The data type (the part before the file extension) is derived from the CASViews.x that have been recorded.
+    A camera interface for reading stored data from the local filesystem.
 
-    Data from the filesystem is read once during initialization.
+    This interface reads sensor data from files in a specified directory.
+    Files must follow the naming convention:
+    * rk_TIMESTAMP_color_image.jpg - Color image data
+    * rk_TIMESTAMP_depth_image.png - Depth image data
+    * rk_TIMESTAMP_cam_info.json - Camera calibration data
 
-    Please consider using the StorageReaderInterface, as we rather focus on developing that interface.
-    This interface is mostly used for simple use cases in unit tests, small demos, etc.
+    The 'rk_' prefix is configurable. Data types in filenames must match
+    CASViews definitions.
+
+    .. note::
+        This interface is primarily for testing and demos. For production,
+        use StorageReaderInterface instead.
+
+    :ivar initialized: Whether the interface was successfully initialized
+    :type initialized: bool
+    :ivar target_dir: Target directory path as string
+    :type target_dir: str
+    :ivar target_dir_path: Target directory as Path object
+    :type target_dir_path: Path
+    :ivar filename_prefix: Prefix for data files, defaults to "rk_"
+    :type filename_prefix: str
+    :ivar loaded_paths: Dictionary mapping timestamps to file paths
+    :type loaded_paths: dict
+    :ivar loaded_data: Dictionary mapping timestamps to loaded data
+    :type loaded_data: dict
+    :ivar data_reader: Iterator for accessing loaded data
+    :type data_reader: DictIteratorReader
     """
 
     class DictIteratorReader:
+        """
+        Helper class for iterating over dictionary data in sequence.
+
+        This class provides cursor-based iteration over dictionary data,
+        maintaining the sequence order and supporting reset operations.
+
+        :ivar index: Current position in the sequence
+        :type index: int or None
+        :ivar data: Dictionary containing the data
+        :type data: dict
+        :ivar data_sequence: List defining iteration order
+        :type data_sequence: list
+        """
+
         def __init__(self, data=dict(), data_sequence=[]):
+            """
+            Initialize the dictionary iterator.
+
+            :param data: Dictionary containing the data, defaults to empty dict
+            :type data: dict, optional
+            :param data_sequence: List defining iteration order, defaults to empty list
+            :type data_sequence: list, optional
+            """
             self.index = None
             self.data = data
             self.data_sequence = data_sequence
@@ -41,18 +96,35 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
             self.reset_cursor()
 
         def reset_cursor(self):
+            """
+            Reset the iterator to the beginning of the sequence.
+
+            Sets index to 0 if there is data, None otherwise.
+            """
             if len(self.data_sequence) > 0:
                 self.index = 0
             else:
                 self.index = None
 
         def cursor_has_data(self):
+            """
+            Check if there is more data to read.
+
+            :return: True if more data is available, False otherwise
+            :rtype: bool
+            """
             if self.index is None:
                 return False
 
             return self.index < len(self.data_sequence)
 
         def get_next_data(self) -> Optional[dict]:
+            """
+            Get the next data item in the sequence.
+
+            :return: Next data item if available, None otherwise
+            :rtype: dict or None
+            """
             if not self.cursor_has_data():
                 return None
 
@@ -62,6 +134,16 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
             return data
 
     def __init__(self, camera_config):
+        """
+        Initialize the file reader interface.
+
+        Sets up the directory structure and loads all matching data files.
+        Raises exceptions for invalid configurations or missing files.
+
+        :param camera_config: Camera configuration object
+        :type camera_config: Any
+        :raises Exception: If target directory or ROS package is invalid
+        """
         super().__init__(camera_config)
         self.initialized = False
 
@@ -143,6 +225,15 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
         self.initialized = True
 
     def has_new_data(self):
+        """
+        Check if new data is available to read.
+
+        Handles looping behavior based on camera configuration and
+        maintains cursor position in the data sequence.
+
+        :return: True if new data is available, False otherwise
+        :rtype: bool
+        """
         if not self.initialized:
             return False
 
@@ -154,7 +245,29 @@ class FileReaderInterface(robokudo.io.camera_interface.CameraInterface):
 
 
 class RGBDFileReaderInterface(FileReaderInterface):
+    """
+    Specialized file reader interface for RGB-D camera data.
+
+    This class extends FileReaderInterface to handle the specific case of
+    reading RGB-D camera data, including color images, depth images, and
+    camera calibration information.
+
+    Inherits all instance variables from FileReaderInterface.
+    """
+
     def set_data(self, cas: robokudo.cas.CAS):
+        """
+        Set the next RGB-D data frame into the CAS.
+
+        This method:
+        * Reads the next color and depth images
+        * Applies any necessary fixes (e.g., Kinect height fix)
+        * Sets camera calibration and transformation data
+        * Updates the CAS with all loaded data
+
+        :param cas: Common Analysis Structure to update
+        :type cas: robokudo.cas.CAS
+        """
         data = self.data_reader.get_next_data()
 
         cas.set(CASViews.COLOR_IMAGE, data[CASViews.COLOR_IMAGE])
