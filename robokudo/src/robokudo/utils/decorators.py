@@ -1,6 +1,20 @@
-"""
-This module contains Python decorators that can be used to easily extend the functionality
-of your Annotators.
+"""Decorator utilities for RoboKudo annotators.
+
+This module provides decorators to extend annotator functionality.
+
+:module: decorators
+:synopsis: Decorator utilities for RoboKudo annotators
+:moduleauthor: RoboKudo Team
+
+:Dependencies:
+    * timeit
+    * collections.defaultdict
+    * robokudo.annotators.core
+
+:Functions:
+    * :func:`timer_decorator`: Log execution time of functions
+    * :func:`record_time`: Record execution time of annotator methods
+    * :func:`publish_variables`: Publish annotator variables after method execution
 """
 import timeit
 from collections import defaultdict
@@ -9,9 +23,24 @@ import robokudo.annotators.core
 
 
 def timer_decorator(func):
-    """Decorator that logs the execution time of a function.
-    In case rk_logger is available, the execution time is logged to the logger,
-    otherwise it is printed to the console.
+    """Log execution time of decorated function.
+
+    :param func: Function to be timed
+    :type func: callable
+    :return: Wrapped function that logs execution time
+    :rtype: callable
+
+    :Example:
+
+    .. code-block:: python
+
+        @timer_decorator
+        def my_function():
+            # Function code here
+            pass
+
+    .. note::
+        Uses rk_logger if available, otherwise prints to stdout
     """
 
     def wrapper(*args, **kwargs):
@@ -46,8 +75,24 @@ def timer_decorator(func):
 
 
 def record_time(func):
-    """Decorator that logs the execution time of a function.
-    Assumes to be only called on a member function of an Annotator.
+    """Record execution time of annotator method.
+
+    :param func: Annotator method to time
+    :type func: callable
+    :return: Wrapped method that records execution time
+    :rtype: callable
+
+    :Example:
+
+    .. code-block:: python
+
+        @record_time
+        def compute(self):
+            # Method code here
+            pass
+
+    .. note::
+        Only works on annotator instance methods
     """
     function_name = func.__name__
 
@@ -67,7 +112,26 @@ def record_time(func):
 
 
 def publish_variables(func):
-    """Decorator which is used to publish all collected variable outputs with the standard mechanism"""
+    """Publish annotator variables after method execution.
+
+    :param func: Annotator method to wrap
+    :type func: callable
+    :return: Wrapped method that publishes variables
+    :rtype: callable
+    :raises AssertionError: If not used on BaseAnnotator instance method
+
+    :Example:
+
+    .. code-block:: python
+
+        @publish_variables
+        def update(self):
+            # Method code here
+            pass
+
+    .. note::
+        Only works on BaseAnnotator instance methods
+    """
 
     def wrapper(*args, **kwargs):
         result = func(*args, **kwargs)

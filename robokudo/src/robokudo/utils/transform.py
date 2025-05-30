@@ -1,3 +1,23 @@
+"""Transformation utilities for RoboKudo.
+
+This module provides conversion methods for common transformation calculations.
+It operates on ROS types and NumPy data structures, independent of RK Annotation Types.
+For RK Annotation type conversions, see :mod:`robokudo.utils.type_conversion`.
+
+The module supports:
+
+* Converting between ROS poses and transformation matrices
+* Working with rotation matrices, quaternions and Euler angles
+* Handling coordinate frame transformations
+* Constructing transformations from geometric primitives
+
+Dependencies:
+
+* NumPy for numerical operations
+* TF for transformation calculations
+* ROS geometry_msgs for pose data types
+"""
+
 import math
 
 import numpy
@@ -7,19 +27,14 @@ import tf.transformations as transformations
 
 import geometry_msgs.msg
 
-"""
-This module provides conversion methods for usual transformation calculation one has to do.
-It is not dependent on RK Annotation Types. It should just calculate with ROS types and numpy datastructures.
-For type conversions on RK Annotation types, please check out robokudo.utils.type_conversion.
-"""
-
 
 def get_pose_from_transform_matrix(transform: npt.NDArray) -> geometry_msgs.msg.Pose:
-    """
-    Get a ROS geometry_msgs Pose from a 4x4 transformation matrix.
+    """Convert a 4x4 transformation matrix to a ROS pose.
 
-    :param transform: 4x4 transformation matrix
-    :return: Equivalent pose
+    :param transform: 4x4 homogeneous transformation matrix
+    :type transform: npt.NDArray
+    :return: Equivalent ROS pose
+    :rtype: geometry_msgs.msg.Pose
     """
     pose = geometry_msgs.msg.Pose()
 
@@ -40,11 +55,12 @@ def get_pose_from_transform_matrix(transform: npt.NDArray) -> geometry_msgs.msg.
 
 
 def get_transform_matrix_from_pose(pose: geometry_msgs.msg.Pose) -> npt.NDArray:
-    """
-    Get a 4x4 transformation matrix from a ROS geometry_msgs Pose.
+    """Convert a ROS pose to a 4x4 transformation matrix.
 
-    :param pose: Equivalent pose
-    :return: 4x4 transformation matrix
+    :param pose: Input ROS pose
+    :type pose: geometry_msgs.msg.Pose
+    :return: 4x4 homogeneous transformation matrix
+    :rtype: npt.NDArray
     """
     orientation = numpy.asarray([
         pose.orientation.x,
@@ -67,11 +83,14 @@ def get_transform_matrix_from_pose(pose: geometry_msgs.msg.Pose) -> npt.NDArray:
 
 
 def get_transform_matrix(rotation: npt.NDArray, translation: npt.NDArray) -> npt.NDArray:
-    """
-    rotation: 3x3
-    translation 3dim vector
+    """Create a 4x4 transformation matrix from rotation and translation.
 
-    returns 4x4 transformation matrix
+    :param rotation: 3x3 rotation matrix
+    :type rotation: npt.NDArray
+    :param translation: 3D translation vector
+    :type translation: npt.NDArray
+    :return: 4x4 homogeneous transformation matrix
+    :rtype: npt.NDArray
     """
     T = np.eye(4)
     T[:3, :3] = rotation
@@ -80,10 +99,12 @@ def get_transform_matrix(rotation: npt.NDArray, translation: npt.NDArray) -> npt
 
 
 def get_transform_matrix_from_translation(translation: npt.NDArray) -> npt.NDArray:
-    """
-    translation 3dim vector
+    """Create a 4x4 transformation matrix from translation only.
 
-    returns 4x4 transformation matrix
+    :param translation: 3D translation vector
+    :type translation: npt.NDArray
+    :return: 4x4 homogeneous transformation matrix with identity rotation
+    :rtype: npt.NDArray
     """
     T = np.eye(4)
     T[:3, 3] = translation
@@ -91,16 +112,28 @@ def get_transform_matrix_from_translation(translation: npt.NDArray) -> npt.NDArr
 
 
 def get_transform_matrix_for_rotation_around_axis(angle: float, axis: tuple) -> npt.NDArray:
+    """Create a 4x4 transformation matrix for rotation around an axis.
+
+    :param angle: Rotation angle in radians
+    :type angle: float
+    :param axis: 3D vector defining rotation axis
+    :type axis: tuple
+    :return: 4x4 homogeneous transformation matrix
+    :rtype: npt.NDArray
+    """
     return get_transform_matrix_from_q(transformations.quaternion_about_axis(angle, axis),
                                        numpy.asarray([0, 0, 0]))
 
 
 def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArray) -> npt.NDArray:
-    """
-    rotation: quaternion (x,y,z,w) in an array
-    translation 3dim vector
+    """Create a 4x4 transformation matrix from quaternion and translation.
 
-    returns 4x4 transformation matrix
+    :param quaternion: Rotation quaternion [x,y,z,w]
+    :type quaternion: npt.NDArray
+    :param translation: 3D translation vector
+    :type translation: npt.NDArray
+    :return: 4x4 homogeneous transformation matrix
+    :rtype: npt.NDArray
     """
     T = transformations.quaternion_matrix(quaternion)  # this is a 4x4 matrix without the translation part
     T[:3, 3] = translation
@@ -108,32 +141,44 @@ def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArra
 
 
 def get_rotation_matrix_from_euler_angles(x: float, y: float, z: float) -> npt.NDArray:
-    """
-    Euler angles in X,Y,Z order
+    """Create a 3x3 rotation matrix from Euler angles.
 
-    returns 3x3 rotation matrix
+    :param x: Rotation around X axis in radians
+    :type x: float
+    :param y: Rotation around Y axis in radians
+    :type y: float
+    :param z: Rotation around Z axis in radians
+    :type z: float
+    :return: 3x3 rotation matrix
+    :rtype: npt.NDArray
+
+    .. note::
+       Applies rotations in X,Y,Z order.
     """
     T = transformations.euler_matrix(x, y, z)
     return T[:3, :3]
 
 
 def get_rotation_matrix_from_q(quaternion: npt.NDArray) -> npt.NDArray:
-    """
-    rotation: quaternion (x,y,z,w) in an array
+    """Create a 3x3 rotation matrix from quaternion.
 
-    returns 3x3 rotation matrix
+    :param quaternion: Rotation quaternion [x,y,z,w]
+    :type quaternion: npt.NDArray
+    :return: 3x3 rotation matrix
+    :rtype: npt.NDArray
     """
     T = transformations.quaternion_matrix(quaternion)  # this is a 4x4 matrix without the translation part
     return T[:3, :3]
 
 
 def get_quaternion_from_rotation_matrix(rotation_matrix: npt.NDArray) -> npt.NDArray:
-    """
-    rotation: 3x3 rotation matrix
+    """Convert a 3x3 rotation matrix to quaternion.
 
-    returns quaternion(x,y,z,w) in an array
+    :param rotation_matrix: 3x3 rotation matrix
+    :type rotation_matrix: npt.NDArray
+    :return: Rotation quaternion [x,y,z,w]
+    :rtype: npt.NDArray
     """
-
     # the input of quaternion_from_matrix is 4x4
     T = np.eye(4)
     T[:3, :3] = rotation_matrix
@@ -142,44 +187,49 @@ def get_quaternion_from_rotation_matrix(rotation_matrix: npt.NDArray) -> npt.NDA
 
 
 def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
-    """
-    transform_matrix: 4x4 transformation matrix
+    """Extract quaternion from 4x4 transformation matrix.
 
-    returns quaternion(x,y,z,w) in an array
+    :param transform_matrix: 4x4 homogeneous transformation matrix
+    :type transform_matrix: npt.NDArray
+    :return: Rotation quaternion [x,y,z,w]
+    :rtype: npt.NDArray
     """
-
     return transformations.quaternion_from_matrix(transform_matrix)
 
 
 def get_translation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
-    """
-    transform_matrix: 4x4 transformation matrix
+    """Extract translation from 4x4 transformation matrix.
 
-    returns translation(x,y,z) in an array
+    :param transform_matrix: 4x4 homogeneous transformation matrix
+    :type transform_matrix: npt.NDArray
+    :return: 3D translation vector [x,y,z]
+    :rtype: npt.NDArray
     """
-
     return transform_matrix[:3, 3]
 
 
 def get_rotation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
-    """
-    transform_matrix: 4x4 transformation matrix
+    """Extract rotation matrix from 4x4 transformation matrix.
 
-    returns rotation 3x3
+    :param transform_matrix: 4x4 homogeneous transformation matrix
+    :type transform_matrix: npt.NDArray
+    :return: 3x3 rotation matrix
+    :rtype: npt.NDArray
     """
-
     return transform_matrix[:3, :3]
 
 
 def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArray:
-    """
-    Given a plane equation in the general form (a,b,c,d), calculate a transformation matrix
-    that can be used to transform a geometry onto that plane with the rotation based on the plane normal.
+    """Create transformation matrix from plane equation.
 
-    :param plane_equation: Numpy array containing 4 elements (a,b,c,d)
-    :return: A 4x4 transformation matrix
-    """
+    Creates a transformation that aligns with the plane defined by ax + by + cz + d = 0.
+    The transformation's Z axis aligns with the plane normal.
 
+    :param plane_equation: Plane coefficients [a,b,c,d]
+    :type plane_equation: npt.NDArray
+    :return: 4x4 homogeneous transformation matrix
+    :rtype: npt.NDArray
+    """
     # Build transform from plane equation
     # 1. Build translation
     [a, b, c, d] = plane_equation
@@ -204,15 +254,20 @@ def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArra
 
 
 def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -> npt.NDArray:
-    """
-    Constructs a rotation matrix based on the given pose orientation and axis order.
-    This method can be used if you want to exchange axes with each other, for example when the z axis shall
-    be switched with the x-axis.
+    """Construct rotation matrix with reordered axes.
 
-    :param pose_orientation: A matrix representing the pose orientation as a 3x3 rotation matrix
-    :param axis_order: A list of integers [a, b, c] where each element specifies the order of the axis
-                       (0 for the first axis, 1 for the second, and so on).
-    :return: A new rotation matrix based on the specified axis order.
+    Creates a rotation matrix by reordering the axes from an input orientation.
+    Useful for switching coordinate axes, e.g. exchanging Z with X axis.
+
+    :param pose_orientation: Input 3x3 rotation matrix
+    :type pose_orientation: npt.NDArray
+    :param axis_order: List [a,b,c] specifying axis order (0=X, 1=Y, 2=Z)
+    :type axis_order: list
+    :return: Reordered 3x3 rotation matrix
+    :rtype: npt.NDArray
+
+    .. note::
+       The third axis is computed as cross product of first two to ensure orthogonality.
     """
     # Initialize a matrix filled with zeros
     new_rotation = np.zeros((3, 3))

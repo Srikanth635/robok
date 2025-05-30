@@ -1,3 +1,20 @@
+"""Behavior tree utilities for RoboKudo.
+
+This module provides helper functions for working with py_trees behavior trees.
+It supports:
+
+* Traversing trees while excluding certain node types
+* Finding nodes by type or name
+* Setting up trees and their descendants
+* Managing parent-child relationships
+* Generating scoped names for behaviors
+
+Dependencies:
+
+* py_trees for behavior tree functionality
+* py_trees_ros for ROS integration
+"""
+
 from typing import Optional
 
 import py_trees
@@ -5,10 +22,22 @@ import py_trees_ros.trees
 
 
 def behavior_iterate_except_type(tree: py_trees.Behaviour, child_type, direct_descendants=False, include_tree=False):
-    """Generator similar to Behavior.iterate(). But this one doesn't traverse
-    nodes of a specific type. It also traverses in a post-order manner like Behavior.iterate().
-    @param include_tree will control if you want to include 'tree' itself in the enumeration,
-    like it is done in Behavior.iterate()"""
+    """Iterate over tree nodes excluding specified type.
+
+    Similar to Behavior.iterate() but skips nodes of a given type.
+    Traverses in post-order like Behavior.iterate().
+
+    :param tree: Root behavior to start iteration from
+    :type tree: py_trees.Behaviour
+    :param child_type: Node type to exclude from iteration
+    :type child_type: type
+    :param direct_descendants: Only iterate over direct children, defaults to False
+    :type direct_descendants: bool, optional
+    :param include_tree: Include root node in iteration, defaults to False
+    :type include_tree: bool, optional
+    :return: Generator yielding behavior nodes
+    :rtype: Iterator[py_trees.Behaviour]
+    """
     for child in tree.children:
         if isinstance(child, child_type):
             continue
@@ -24,8 +53,17 @@ def behavior_iterate_except_type(tree: py_trees.Behaviour, child_type, direct_de
 
 
 def find_parent_of_type(behaviour: py_trees.Behaviour, parent_type) -> Optional[py_trees.Behaviour]:
-    """Traverse the given behaviour up until we either hit the top of the tree or find a node of type parent_type.
-    :return: return the first parent with type == parent_type. None otherwise"""
+    """Find first ancestor of specified type.
+
+    Traverses up the tree until finding a node of the given type.
+
+    :param behaviour: Starting behavior node
+    :type behaviour: py_trees.Behaviour
+    :param parent_type: Type of parent to find
+    :type parent_type: type
+    :return: First parent of specified type, or None if not found
+    :rtype: Optional[py_trees.Behaviour]
+    """
     current_parent = behaviour.parent
     while current_parent is not None:
         if type(current_parent) == parent_type:
@@ -37,10 +75,17 @@ def find_parent_of_type(behaviour: py_trees.Behaviour, parent_type) -> Optional[
 
 def find_children_with_name(composite: py_trees.Composite, name: str, direct_descendants=False) -> \
         Optional[py_trees.Behaviour]:
-    """Iterate() the given composite over its children and return the first child
-    with child.name == name.
-    :return: Found child or None"""
+    """Find first child with matching name.
 
+    :param composite: Parent node to search in
+    :type composite: py_trees.Composite
+    :param name: Name to search for
+    :type name: str
+    :param direct_descendants: Only search direct children, defaults to False
+    :type direct_descendants: bool, optional
+    :return: First child with matching name, or None if not found
+    :rtype: Optional[py_trees.Behaviour]
+    """
     for child in composite.iterate(direct_descendants=direct_descendants):
         if child.name == name:
             return child
@@ -48,18 +93,28 @@ def find_children_with_name(composite: py_trees.Composite, name: str, direct_des
 
 
 def get_scoped_list_of_names(behaviour: py_trees.Behaviour, scoping_behaviour_type) -> list:
-    """This method can generate behaviour names which represent the structure of the tree.
-    For that, we can prefix (or scope) the name of the input behaviour with a scoping behaviour parent.
-    Imagine a tree like this:
-      Sequence ("Z")
-       |
-      Sequence ("Y")
-       |
-      Behaviour ("B")
-      
-    Then get_scoped_list(b,Sequence) would return a list of the instances [B,Y,Z]
-    
-    :return: The scoped name like described above"""
+    """Get list of ancestor names up to scoping type.
+
+    Creates a list of behavior names representing the tree structure.
+    Prefixes the input behavior's name with names of ancestors of the scoping type.
+
+    Example tree structure::
+
+        Sequence ("Z")
+         |
+        Sequence ("Y")
+         |
+        Behaviour ("B")
+
+    ``get_scoped_list(b,Sequence)`` returns ``["B","Y","Z"]``
+
+    :param behaviour: Starting behavior node
+    :type behaviour: py_trees.Behaviour
+    :param scoping_behaviour_type: Type of ancestors to include
+    :type scoping_behaviour_type: type
+    :return: List of behavior names from root to leaf
+    :rtype: list[str]
+    """
     current_parent = behaviour.parent
     list_of_names = [behaviour.name]
 
@@ -74,24 +129,42 @@ def get_scoped_list_of_names(behaviour: py_trees.Behaviour, scoping_behaviour_ty
 
 
 def get_scoped_name(behaviour: py_trees.Behaviour, scoping_behaviour_type, delimiter="/") -> str:
+    """Get scoped name string for behavior.
+
+    Joins ancestor names with delimiter to create a scoped name.
+
+    :param behaviour: Starting behavior node
+    :type behaviour: py_trees.Behaviour
+    :param scoping_behaviour_type: Type of ancestors to include
+    :type scoping_behaviour_type: type
+    :param delimiter: String to join names with, defaults to "/"
+    :type delimiter: str, optional
+    :return: Delimited string of ancestor names
+    :rtype: str
+    """
     return delimiter.join(get_scoped_list_of_names(behaviour, scoping_behaviour_type))
 
 
 def setup_with_descendants_rk(tree: py_trees_ros.trees.BehaviourTree, setup_timeout=0):
-    """
-    Call setup(0) on all children of tree.root
-    :param tree: A py_trees_ros.trees.BehaviourTree which already constains all trees that should be setup'ed
-    during startup.
-    :param setup_timeout: Timeout value that is passed to the setup of each child.
+    """Set up ROS behavior tree and all descendants.
+
+    :param tree: ROS behavior tree to set up
+    :type tree: py_trees_ros.trees.BehaviourTree
+    :param setup_timeout: Setup timeout in seconds, defaults to 0
+    :type setup_timeout: float, optional
+    :return: Result of setup operation
+    :rtype: bool
     """
     return setup_with_descendants_on_behavior(tree.root)
 
 
 def setup_with_descendants_on_behavior(tree: py_trees.Behaviour, setup_timeout=0):
-    """
-    Call setup(0) on all children of tree
-    :param tree: A Behaviour, which might also be a composition
-    :param setup_timeout: Timeout value that is passed to the setup of each child.
+    """Set up behavior tree node and all descendants.
+
+    :param tree: Root behavior node to set up
+    :type tree: py_trees.Behaviour
+    :param setup_timeout: Setup timeout in seconds, defaults to 0
+    :type setup_timeout: float, optional
     """
     for child in tree.children:
         for node in child.iterate():
@@ -100,12 +173,13 @@ def setup_with_descendants_on_behavior(tree: py_trees.Behaviour, setup_timeout=0
 
 
 def fix_parent_relationship_of_childs(behavior: py_trees.behaviour.Behaviour):
-    """
-    Iterate top-down over this tree and reset the parent relationship for all childs.
-    This may be required if you dynamically assign the same instance of a Behavior Tree node
-    into different parts of the BT or also have the same instance in multiple individual Behavior Trees.
+    """Fix parent references in behavior tree.
 
-    :param behavior: The behavior to start with. This is typically the root node of the tree you need to "repair"
+    Iterates top-down and resets parent relationships.
+    Useful when reusing behavior nodes in different trees.
+
+    :param behavior: Root behavior to start fixing from
+    :type behavior: py_trees.behaviour.Behaviour
     """
     for child in behavior.children:
         child.parent = behavior
@@ -113,11 +187,12 @@ def fix_parent_relationship_of_childs(behavior: py_trees.behaviour.Behaviour):
 
 
 def find_root(behavior: py_trees.Behaviour) -> Optional[py_trees.Behaviour]:
-    """
-    Find the root of this behavior tree
+    """Find root node of behavior tree.
 
-    :param behavior:
-    :return: A py_trees.Behaviour or None
+    :param behavior: Starting behavior node
+    :type behavior: py_trees.Behaviour
+    :return: Root node of tree, or None if not found
+    :rtype: Optional[py_trees.Behaviour]
     """
     current_parent = behavior.parent
     previous_node = behavior

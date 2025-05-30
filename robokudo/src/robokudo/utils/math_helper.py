@@ -1,5 +1,39 @@
+"""3D geometry math utilities for RoboKudo.
+
+This module provides utilities for 3D geometric calculations.
+
+:module: math_helper
+:synopsis: 3D geometric calculations and utilities
+:moduleauthor: RoboKudo Team
+
+:Dependencies:
+    None
+"""
+
+
 def intersection_point(P1, P2, t):
-    """Calculate the intersection point based on t value."""
+    """Calculate point along line segment using parameter t.
+
+    :param P1: Start point (x,y,z)
+    :type P1: tuple
+    :param P2: End point (x,y,z)
+    :type P2: tuple
+    :param t: Interpolation parameter [0,1]
+    :type t: float
+    :return: Interpolated point (x,y,z)
+    :rtype: tuple
+
+    :Example:
+
+    .. code-block:: python
+
+        P1 = (0, 0, 0)
+        P2 = (1, 1, 1)
+        mid = intersection_point(P1, P2, 0.5)  # Returns (0.5, 0.5, 0.5)
+
+    .. note::
+        Uses linear interpolation: P = P1 + t*(P2 - P1)
+    """
     x1, y1, z1 = P1
     x2, y2, z2 = P2
     x = x1 + t * (x2 - x1)
@@ -9,19 +43,54 @@ def intersection_point(P1, P2, t):
 
 
 def distance(point1, point2):
-    """Calculate the Euclidean distance between two points."""
+    """Calculate Euclidean distance between two 3D points.
+
+    :param point1: First point (x,y,z)
+    :type point1: tuple
+    :param point2: Second point (x,y,z)
+    :type point2: tuple
+    :return: Euclidean distance
+    :rtype: float
+
+    :Example:
+
+    .. code-block:: python
+
+        p1 = (0, 0, 0)
+        p2 = (1, 1, 1)
+        d = distance(p1, p2)  # Returns sqrt(3)
+    """
     x1, y1, z1 = point1
     x2, y2, z2 = point2
     return ((x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2) ** 0.5
 
 
 def intersecting_spheres(P1, P2, spheres):
-    """Check where the first intersection between the line segment described by P1 and P2
-    and the spheres in our parameters happens.
+    """Find intersections between line segment and multiple spheres.
 
-    spheres must be a list of triples (name, center, radius)
+    :param P1: Line segment start point (x,y,z)
+    :type P1: tuple
+    :param P2: Line segment end point (x,y,z)
+    :type P2: tuple
+    :param spheres: List of spheres, each as (name, center, radius)
+    :type spheres: list
+    :return: Sorted list of (distance, name, center, radius, intersection)
+    :rtype: list
 
-    Returns a list of tuples: (dist to P1, name, Center, radius, first_intersection_from_P1))
+    :Example:
+
+    .. code-block:: python
+
+        P1 = (0, 0, 0)
+        P2 = (1, 1, 1)
+        spheres = [
+            ("sphere1", (0.5, 0.5, 0.5), 0.1),
+            ("sphere2", (0.7, 0.7, 0.7), 0.1)
+        ]
+        intersections = intersecting_spheres(P1, P2, spheres)
+
+    .. note::
+        Returns intersections sorted by distance from P1
     """
     intersections = []
 
@@ -59,6 +128,32 @@ def intersecting_spheres(P1, P2, spheres):
 
 
 def does_line_intersect_sphere(P1, P2, C, r):
+    """Test if line segment intersects sphere.
+
+    :param P1: Line segment start point (x,y,z)
+    :type P1: tuple
+    :param P2: Line segment end point (x,y,z)
+    :type P2: tuple
+    :param C: Sphere center point (x,y,z)
+    :type C: tuple
+    :param r: Sphere radius
+    :type r: float
+    :return: True if line segment intersects sphere
+    :rtype: bool
+
+    :Example:
+
+    .. code-block:: python
+
+        P1 = (0, 0, 0)
+        P2 = (1, 1, 1)
+        C = (0.5, 0.5, 0.5)
+        r = 0.1
+        intersects = does_line_intersect_sphere(P1, P2, C, r)
+
+    .. note::
+        Uses quadratic equation to find intersection points
+    """
     # Extract coordinates
     x1, y1, z1 = P1
     x2, y2, z2 = P2

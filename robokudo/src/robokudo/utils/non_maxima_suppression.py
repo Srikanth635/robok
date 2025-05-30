@@ -1,26 +1,39 @@
-"""Implements Non-Maxima-Suppression (NMS).
+"""Non-Maxima-Suppression (NMS) implementation for object detection.
 
-Non-Maxima-Suppression (NMS) is a technique used to reduce the number of bounding boxes
-in an image. It is used to remove redundant overlapping boxes that are likely to be
-detections of the same object. This is done by selecting the box with the highest
-confidence score and removing all other boxes that overlap with it more than a given
-threshold. This process is repeated until there are no more boxes left.
+This module provides NMS implementations for filtering overlapping bounding boxes.
 
-Author: Lennart Heinbokel
-Created on: 2023-02-02
+:module: non_maxima_suppression
+:synopsis: Non-Maxima-Suppression for object detection
+:moduleauthor: Lennart Heinbokel
+
+:Dependencies:
+    None
+
+:Created:
+    2023-02-02
 """
 # pylint: disable=invalid-name
 
 
 def _iou(box1, box2):
-    """Calculates the intersection over union of two bounding boxes
+    """Calculate the intersection over union (IoU) of two bounding boxes.
 
-    Args:
-        box1: bounding box 1
-        box2: bounding box 2
+    :param box1: First bounding box coordinates (x1, y1, x2, y2) where:
+        * x1, y1: coordinates of the top-left corner
+        * x2, y2: coordinates of the bottom-right corner
+    :type box1: tuple
+    :param box2: Second bounding box coordinates in the same format as box1
+    :type box2: tuple
+    :return: The intersection over union value [0,1]
+    :rtype: float
 
-    Returns:
-        intersection over union of the two bounding boxes
+    :Example:
+
+    .. code-block:: python
+
+        box1 = (10, 10, 20, 20)
+        box2 = (15, 15, 25, 25)
+        iou = _iou(box1, box2)  # Returns overlap ratio
     """
     x11, y11, x12, y12 = box1
     x21, y21, x22, y22 = box2
@@ -41,15 +54,29 @@ def _iou(box1, box2):
 
 
 def non_max_suppression_(predictions, confidence_treshold=0.5, iou_threshold=0.4):
-    """Performs non-maxima suppression (NMS) on inference results
+    """Perform non-maxima suppression (NMS) on object detection results.
 
-    Args:
-        predictions: list containing tuples of bounding boxes, class probabilities and class labels
-        confidence_tresholdhold: confidence threshold for keeping bounding boxes
-        iou_threshold: intersection over union threshold for indicating whether two boxes overlap
+    :param predictions: List of tuples, where each tuple contains:
+        * bounding box coordinates (x1, y1, x2, y2)
+        * confidence score
+        * class label
+    :type predictions: list
+    :param confidence_treshold: Minimum confidence score for a box to be considered
+    :type confidence_treshold: float, optional
+    :param iou_threshold: IoU threshold above which boxes are considered to overlap
+    :type iou_threshold: float, optional
+    :return: Filtered list of predictions after applying NMS
+    :rtype: list
 
-    Returns:
-        list of non-max suppressed bounding boxes, class probabilities and class labels
+    :Example:
+
+    .. code-block:: python
+
+        predictions = [
+            ((10, 10, 20, 20), 0.9, "person"),
+            ((15, 15, 25, 25), 0.8, "person")
+        ]
+        filtered = non_max_suppression_(predictions)
     """
     predictions = [prediction for prediction in predictions if prediction[1] > confidence_treshold]
 
@@ -70,17 +97,33 @@ def non_max_suppression_(predictions, confidence_treshold=0.5, iou_threshold=0.4
 
 
 def class_based_nms(predictions, confidence_threshold=0.5, iou_threshold=0.4):
-    """Performs non-maximum suppression (NMS) on inference results, filtering only
-        overlapping boxes of the same class. This is done to avoid removing boxes of
-        different classes that overlap with each other.
+    """Perform class-based non-maximum suppression (NMS) on object detection results.
 
-    Args:
-        predictions: list containing tuples of bounding boxes, class probabilities and class labels
-        confidence_threshold: confidence threshold for keeping bounding boxes
-        iou_threshold: intersection over union threshold for indicating whether two boxes overlap
+    :param predictions: List of tuples, where each tuple contains:
+        * bounding box coordinates (x1, y1, x2, y2)
+        * confidence score
+        * class label
+    :type predictions: list
+    :param confidence_threshold: Minimum confidence score for a box to be considered
+    :type confidence_threshold: float, optional
+    :param iou_threshold: IoU threshold above which boxes are considered to overlap
+    :type iou_threshold: float, optional
+    :return: Filtered list of predictions after applying class-based NMS
+    :rtype: list
 
-    Returns:
-        list of non-maximum suppressed bounding boxes, class probabilities and class labels
+    :Example:
+
+    .. code-block:: python
+
+        predictions = [
+            ((10, 10, 20, 20), 0.9, "person"),
+            ((15, 15, 25, 25), 0.8, "car")
+        ]
+        filtered = class_based_nms(predictions)
+
+    .. note::
+        This function performs NMS independently for each class, which prevents
+        boxes of different classes from suppressing each other.
     """
     predictions = [prediction for prediction in predictions if prediction[1] > confidence_threshold]
 

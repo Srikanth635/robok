@@ -1,10 +1,39 @@
-"""
-@author: Max Gandyra
+"""JSON-based object serialization for RoboKudo.
 
-Based on: "https://github.com/jsonpickle/jsonpickle"
+This module provides utilities for serializing Python objects to JSON format.
 
-Can encode/decode any object as JSON-object and also store and load them from files/strings.
+:param json_backend: JSON module to use (e.g. json, ujson)
+:type json_backend: ModuleType, optional
+:param bytes_to_base64: Whether to encode bytes as base64
+:type bytes_to_base64: bool, optional
+:param use_bytes_references: Whether to use references for bytes objects
+:type use_bytes_references: bool, optional
+:param use_module_references: Whether to use references for modules
+:type use_module_references: bool, optional
+:param use_module_function_references: Whether to use references for module functions
+:type use_module_function_references: bool, optional
+:param use_set_references: Whether to use references for sets
+:type use_set_references: bool, optional
+:param use_string_references: Whether to use references for strings
+:type use_string_references: bool, optional
+:param use_tuple_references: Whether to use references for tuples
+:type use_tuple_references: bool, optional
+:param use_type_references: Whether to use references for types
+:type use_type_references: bool, optional
+:param replacement_names: Mapping of old to new module/class names
+:type replacement_names: dict, optional
 
+Dependencies
+-----------
+* json/orjson/rapidjson for JSON serialization
+* numpy for array serialization
+* open3d for point cloud serialization
+* base64 for binary data encoding
+
+See Also
+--------
+* :mod:`robokudo.utils.file_loader` : File path resolution
+* :mod:`robokudo.utils.transform` : Transform serialization
 """
 
 import io
@@ -48,6 +77,14 @@ JSON_BACKEND_LIST: ty.List[str] = ["ujson", "json"]
 
 
 def get_json_backend() -> types.ModuleType:
+    """Get the first available JSON serialization backend.
+
+    Tries to load backends in order from JSON_BACKEND_LIST until one succeeds.
+
+    :return: Loaded JSON backend module
+    :rtype: types.ModuleType
+    :raises ImportError: If no backend could be loaded
+    """
     try:
         return get_json_backend._backend
     except AttributeError:
@@ -141,7 +178,28 @@ def split_module_class_name(module_class_name: str) -> ty.List[str]:
 
 def class_to_module_class_name(cls: type,
                                replacement_names: ty.Optional[ty.Dict[str, str]] = None,) -> str:
-    """Returns the combination of the module and fully qualified name of the class."""
+    """Get the fully qualified name of a class.
+
+    Parameters
+    ----------
+    cls : type
+        The class to get the name for
+    replacement_names : dict, optional
+        Dictionary mapping old module.class names to new ones, by default None
+
+    Returns
+    -------
+    str
+        Combined module and class name in the format "module><class"
+
+    Notes
+    -----
+    This function handles special cases like:
+    
+    * Classes without modules
+    * Classes with __self__ attributes
+    * Name replacements for refactoring
+    """
     # try to use the fully-qualified name
     class_name = getattr(cls, "__qualname__", cls.__name__)
 
@@ -162,6 +220,25 @@ def class_to_module_class_name(cls: type,
 
 
 def locate_and_load_module(module_class_name: str, seperator: ty.Optional[str] = ".") -> type:
+    """Load a module from its fully qualified name.
+
+    Parameters
+    ----------
+    module_class_name : str
+        Fully qualified module/class name
+    seperator : str, optional
+        Separator between module parts, by default "."
+
+    Returns
+    -------
+    type
+        Loaded module class
+
+    Raises
+    ------
+    ImportError
+        If module cannot be loaded or does not exist
+    """
     if not len(module_class_name):
         raise ImportError("Given module/class path is empty.")
 
@@ -199,7 +276,33 @@ def module_class_name_to_class(module_class_name: str,
                                cache: ty.Optional[ty.Dict[str, type]] = None,
                                seperator: ty.Optional[str] = ".",
                                module_class_seperator: ty.Optional[str] = "><") -> type:
-    """Returns the class described via the combined module and fully qualified class name."""
+    """Load a class from its fully qualified name with caching.
+
+    Parameters
+    ----------
+    module_class_name : str
+        Fully qualified module/class name
+    replacement_names : dict, optional
+        Mapping of old to new module names
+    cache : dict, optional
+        Cache of previously loaded classes
+    seperator : str, optional
+        Separator between module parts, by default "."
+    module_class_seperator : str, optional
+        Separator between module and class, by default "><"
+
+    Returns
+    -------
+    type
+        Loaded class
+
+    Raises
+    ------
+    ImportError
+        If class cannot be loaded
+    ValueError
+        If module/class path format is invalid
+    """
     if replacement_names:
         # check if a replacement value for 'module_class_name' is available, e.g. because of renaming/refactoring.
         module_class_name = replacement_names.get(module_class_name, module_class_name)
@@ -315,21 +418,74 @@ def set_and_swap_placeholder_with_object(placeholder: _PlaceholderObject, obj: t
 
 # handlers for custom flatten/unflatten of certain object types/class
 class HandlerRegistry(object):
+    """Registry for custom object serialization handlers.
+
+    This class manages handlers for serializing custom objects to JSON format.
+    It supports:
+
+    * Registration of handlers for specific types
+    * Base class handlers for subclass serialization
+    * Primary and secondary handler chains
+    * Normal and base handler modes
+
+    Attributes
+    ----------
+    _primary_handlers : dict
+        Mapping of types to primary handlers
+    _secondary_handlers : dict
+        Mapping of types to secondary handlers
+    _primary_base_handlers : dict
+        Mapping of base types to primary handlers
+    _secondary_base_handlers : dict
+        Mapping of base types to secondary handlers
+    """
     class HandlerBase(ABC):
+        """Abstract base class for custom serialization handlers.
+
+        :param context: The Flatten or Unflatten context object
+        :type context: Union["Flatten", "Unflatten"]
+        """
+
         def __init__(self, context):
-            # uses either 'Flatten' or 'Unflatten' object as context
             self.context: ty.Union["Flatten", "Unflatten"] = context
 
         @classmethod
         def can_handle(cls, obj_cls: type) -> bool:
+            """Check if this handler can handle the given class.
+
+            :param obj_cls: The class to check
+            :type obj_cls: type
+            :return: True if can handle, False otherwise
+            :rtype: bool
+            """
             return True
 
         @abstractmethod
         def flatten(self, obj: object, data: ty.Dict) -> ty.Dict:
+            """Flatten an object to a dictionary format.
+
+            :param obj: Object to flatten
+            :type obj: object
+            :param data: Dictionary to store flattened data
+            :type data: dict
+            :return: Dictionary containing flattened object
+            :rtype: dict
+            :raises NotImplementedError: Must be implemented by subclass
+            """
             raise NotImplementedError()
 
         @abstractmethod
         def unflatten(self, data: ty.Dict, obj: ty.Optional[object]) -> object:
+            """Unflatten a dictionary back into an object.
+
+            :param data: Dictionary containing flattened data
+            :type data: dict
+            :param obj: Optional existing object to unflatten into
+            :type obj: object, optional
+            :return: Reconstructed object
+            :rtype: object
+            :raises NotImplementedError: Must be implemented by subclass
+            """
             raise NotImplementedError()
 
     def __init__(self):
@@ -342,14 +498,14 @@ class HandlerRegistry(object):
         self._secondary_base_handlers: ty.Dict[type, HandlerRegistry.HandlerBase] = {}  # used after normal object pickling
 
     def _get_handler_dicts(self, primary_handler: bool = True) \
-            -> ty.Tuple[ty.Dict[type, HandlerBase], ty.Dict[type, HandlerBase]]:
+            -> ty.Tuple[ty.Dict[type, HandlerRegistry.HandlerBase], ty.Dict[type, HandlerRegistry.HandlerBase]]:
         if primary_handler:
             return self._primary_handlers, self._primary_base_handlers
         else:
             return self._secondary_handlers, self._secondary_base_handlers
 
     def get(self, cls_or_name: ty.Union[str, type], primary_handler: bool = True,
-            default: ty.Optional[HandlerBase] = None) -> ty.Optional[HandlerBase]:
+            default: ty.Optional[HandlerRegistry.HandlerBase] = None) -> ty.Optional[HandlerRegistry.HandlerBase]:
         if is_string(cls_or_name):
             # get class/type
             cls_or_name = module_class_name_to_class(cls_or_name)
@@ -372,10 +528,10 @@ class HandlerRegistry(object):
         return default if handler is None else handler
 
     def register(self, cls_or_name: ty.Union[str, type],
-                 handler: ty.Optional[HandlerBase] = None,
+                 handler: ty.Optional[HandlerRegistry.HandlerBase] = None,
                  primary_handler: bool = True,
                  as_normal: bool = True,
-                 as_base: bool = False) -> ty.Optional[ty.Callable[[HandlerBase], HandlerBase]]:
+                 as_base: bool = False) -> ty.Optional[ty.Callable[[HandlerRegistry.HandlerBase], HandlerRegistry.HandlerBase]]:
         if handler is None:
             # use as decorator for 'HandlerBase' class
             def wrapper(handler_cls: HandlerRegistry.HandlerBase) -> HandlerRegistry.HandlerBase:
@@ -427,6 +583,41 @@ handler_registry: HandlerRegistry = HandlerRegistry()
 
 # flatten and encoding functions
 class Flatten(object):
+    """Convert Python objects to JSON-serializable format.
+
+    This class handles flattening complex Python objects into simple types
+    that can be serialized to JSON. It supports:
+
+    * Circular references
+    * Custom object handlers
+    * Maximum recursion depth
+    * Various reference types (bytes, modules, etc.)
+
+    Parameters
+    ----------
+    max_depth : int, optional
+        Maximum recursion depth, by default None (unlimited)
+    json_backend : ModuleType, optional
+        JSON module to use (e.g. json, ujson), by default None
+    bytes_to_base64 : bool, optional
+        Whether to encode bytes as base64, by default True
+    use_bytes_references : bool, optional
+        Whether to use references for bytes objects, by default True
+    use_module_references : bool, optional
+        Whether to use references for modules, by default True
+    use_module_function_references : bool, optional
+        Whether to use references for module functions, by default True
+    use_set_references : bool, optional
+        Whether to use references for sets, by default True
+    use_string_references : bool, optional
+        Whether to use references for strings, by default True
+    use_tuple_references : bool, optional
+        Whether to use references for tuples, by default True
+    use_type_references : bool, optional
+        Whether to use references for types, by default True
+    replacement_names : dict, optional
+        Mapping of old to new module/class names, by default None
+    """
     def __init__(self,
                  max_depth: ty.Optional[int] = None,
                  json_backend: ty.Optional[types.ModuleType] = None,
@@ -813,6 +1004,45 @@ def encode(obj: ty.Any,
            use_type_references: bool = True,
            replacement_names: ty.Optional[ty.Dict[str, str]] = None,
            *args, **kwargs) -> str:
+    """Encode a Python object to a JSON string.
+
+    This is a convenience function that combines flattening an object and
+    converting it to a JSON string.
+
+    :param obj: The Python object to encode
+    :type obj: Any
+    :param max_depth: Maximum recursion depth
+    :type max_depth: int, optional
+    :param json_backend: JSON module to use
+    :type json_backend: ModuleType, optional
+    :param bytes_to_base64: Whether to encode bytes as base64
+    :type bytes_to_base64: bool, optional
+    :param use_bytes_references: Whether to use references for bytes
+    :type use_bytes_references: bool, optional
+    :param use_module_references: Whether to use references for modules
+    :type use_module_references: bool, optional
+    :param use_module_function_references: Whether to use references for module functions
+    :type use_module_function_references: bool, optional
+    :param use_set_references: Whether to use references for sets
+    :type use_set_references: bool, optional
+    :param use_string_references: Whether to use references for strings
+    :type use_string_references: bool, optional
+    :param use_tuple_references: Whether to use references for tuples
+    :type use_tuple_references: bool, optional
+    :param use_type_references: Whether to use references for types
+    :type use_type_references: bool, optional
+    :param replacement_names: Mapping of old to new module/class names
+    :type replacement_names: dict, optional
+    :param *args: Additional arguments passed to json.dumps
+    :param **kwargs: Additional keyword arguments passed to json.dumps
+    :return: JSON string representation of the object
+    :rtype: str
+
+    See Also
+    --------
+    * :func:`decode` : Convert JSON string back to Python object
+    * :func:`flatten` : Convert object to JSON-serializable format
+    """
     if json_backend is None:
         json_backend: types.ModuleType = get_json_backend()
 
@@ -833,6 +1063,34 @@ def encode(obj: ty.Any,
 
 # unflatten and decoding functions
 class Unflatten(object):
+    """Convert JSON-serializable format back to Python objects.
+
+    This class handles unflattening simple JSON-serializable types back into
+    complex Python objects.
+
+    :param json_backend: JSON module to use (e.g. json, ujson)
+    :type json_backend: ModuleType, optional
+    :param bytes_to_base64: Whether bytes are base64 encoded
+    :type bytes_to_base64: bool, optional
+    :param use_bytes_references: Whether to handle bytes references
+    :type use_bytes_references: bool, optional
+    :param use_module_references: Whether to handle module references
+    :type use_module_references: bool, optional
+    :param use_module_function_references: Whether to handle module function references
+    :type use_module_function_references: bool, optional
+    :param use_set_references: Whether to handle set references
+    :type use_set_references: bool, optional
+    :param use_string_references: Whether to handle string references
+    :type use_string_references: bool, optional
+    :param use_tuple_references: Whether to handle tuple references
+    :type use_tuple_references: bool, optional
+    :param use_type_references: Whether to handle type references
+    :type use_type_references: bool, optional
+    :param replacement_names: Mapping of old to new module/class names
+    :type replacement_names: dict, optional
+    :param use_name_to_class_cache: Whether to cache loaded classes
+    :type use_name_to_class_cache: bool, optional
+    """
     def __init__(self,
                  json_backend: ty.Optional[types.ModuleType] = None,
                  bytes_to_base64: bool = True,
@@ -1238,6 +1496,45 @@ def decode(data: str,
            replacement_names: ty.Optional[ty.Dict[str, str]] = None,
            use_name_to_class_cache: bool = True,
            *args, **kwargs) -> ty.Any:
+    """Decode a JSON string back to a Python object.
+
+    This is a convenience function that combines parsing a JSON string and
+    unflattening it back into a Python object.
+
+    :param data: The JSON string to decode
+    :type data: str
+    :param json_backend: JSON module to use
+    :type json_backend: ModuleType, optional
+    :param bytes_to_base64: Whether bytes are base64 encoded
+    :type bytes_to_base64: bool, optional
+    :param use_bytes_references: Whether to handle bytes references
+    :type use_bytes_references: bool, optional
+    :param use_module_references: Whether to handle module references
+    :type use_module_references: bool, optional
+    :param use_module_function_references: Whether to handle module function references
+    :type use_module_function_references: bool, optional
+    :param use_set_references: Whether to handle set references
+    :type use_set_references: bool, optional
+    :param use_string_references: Whether to handle string references
+    :type use_string_references: bool, optional
+    :param use_tuple_references: Whether to handle tuple references
+    :type use_tuple_references: bool, optional
+    :param use_type_references: Whether to handle type references
+    :type use_type_references: bool, optional
+    :param replacement_names: Mapping of old to new module/class names
+    :type replacement_names: dict, optional
+    :param use_name_to_class_cache: Whether to cache loaded classes
+    :type use_name_to_class_cache: bool, optional
+    :param *args: Additional arguments passed to json.loads
+    :param **kwargs: Additional keyword arguments passed to json.loads
+    :return: Reconstructed Python object
+    :rtype: Any
+
+    See Also
+    --------
+    * :func:`encode` : Convert Python object to JSON string
+    * :func:`unflatten` : Convert JSON-serializable format back to object
+    """
     if json_backend is None:
         json_backend: types.ModuleType = get_json_backend()
 
@@ -1307,7 +1604,17 @@ from collections.abc import Iterator
 
 
 class IteratorHandler(HandlerRegistry.HandlerBase):
+    """Handler for serializing iterator objects.
+
+    This handler can serialize simple iterator objects by converting them to lists.
+    Only handles a limited number of elements defined by max_num_iter.
+
+    :ivar max_num_iter: Maximum number of elements to serialize from iterator
+    :type max_num_iter: int, optional
+    """
+
     class DummyIterator(object):
+        """Dummy class used as placeholder for iterator serialization."""
         pass
 
     # maximum number of elements that are flatten from an iterable/iterator object,
@@ -1316,6 +1623,15 @@ class IteratorHandler(HandlerRegistry.HandlerBase):
     max_num_iter: ty.Optional[int] = None
 
     def flatten(self, obj: ty.Iterator, data: ty.Dict) -> ty.Dict:
+        """Flatten an iterator to a dictionary format.
+
+        :param obj: Iterator to flatten
+        :type obj: Iterator
+        :param data: Dictionary to store flattened data
+        :type data: dict
+        :return: Dictionary containing flattened iterator data
+        :rtype: dict
+        """
         # overwrite '<object>' value with dummy class, because 'types.GeneratorType' objects cannot be created directly
         data[OBJECT] = self.context._class_to_module_class_name(IteratorHandler.DummyIterator)
 
@@ -1324,6 +1640,15 @@ class IteratorHandler(HandlerRegistry.HandlerBase):
         return data
 
     def unflatten(self, data: ty.Dict, obj: ty.Optional) -> Iterator:
+        """Unflatten a dictionary back into an iterator.
+
+        :param data: Dictionary containing flattened data
+        :type data: dict
+        :param obj: Ignored for iterators
+        :type obj: object, optional
+        :return: Reconstructed iterator
+        :rtype: Iterator
+        """
         return self.context._unflatten_list(data["data"])
 
 
@@ -1336,7 +1661,22 @@ handler_registry.register(cls_or_name=IteratorHandler.DummyIterator, handler=Ite
 # handler for subclasses of 'dict'
 # Warning: Can handle only some easy cases
 class DictSubClassHandler(HandlerRegistry.HandlerBase):
+    """Handler for serializing dictionary subclasses.
+
+    This handler can serialize dictionary subclasses that have additional attributes
+    beyond the standard dictionary content.
+    """
+
     def flatten(self, obj: ty.Dict, data: ty.Dict) -> ty.Dict:
+        """Flatten a dictionary subclass to a dictionary format.
+
+        :param obj: Dictionary subclass to flatten
+        :type obj: dict
+        :param data: Dictionary to store flattened data
+        :type data: dict
+        :return: Dictionary containing flattened object data
+        :rtype: dict
+        """
         # dictionary contend
         dict_data: ty.Dict = {}
         self.context._flatten_dict_object(obj, dict_data)
@@ -1353,6 +1693,15 @@ class DictSubClassHandler(HandlerRegistry.HandlerBase):
         return data
 
     def unflatten(self, data: ty.Dict, obj: ty.Optional[object]) -> ty.Dict:
+        """Unflatten a dictionary back into a dictionary subclass.
+
+        :param data: Dictionary containing flattened data
+        :type data: dict
+        :param obj: Dictionary subclass instance to unflatten into
+        :type obj: object, optional
+        :return: Reconstructed dictionary subclass
+        :rtype: dict
+        """
         # dictionary contend
         dict_data: ty.Dict = data.pop("data")
         self.context._unflatten_dict_object(dict_data, obj, False)
@@ -1370,7 +1719,22 @@ handler_registry.register(cls_or_name=dict, handler=DictSubClassHandler,
 # handler for subclasses of 'list'
 # Warning: Can handle only some easy cases
 class ListSubClassHandler(HandlerRegistry.HandlerBase):
+    """Handler for serializing list subclasses.
+
+    This handler can serialize list subclasses that have additional attributes
+    beyond the standard list content.
+    """
+
     def flatten(self, obj: ty.List, data: ty.Dict) -> ty.Dict:
+        """Flatten a list subclass to a dictionary format.
+
+        :param obj: List subclass to flatten
+        :type obj: list
+        :param data: Dictionary to store flattened data
+        :type data: dict
+        :return: Dictionary containing flattened object data
+        :rtype: dict
+        """
         # list contend
         data["data"] = self.context._flatten_list_object(obj)
 
@@ -1385,6 +1749,15 @@ class ListSubClassHandler(HandlerRegistry.HandlerBase):
         return data
 
     def unflatten(self, data: ty.Dict, obj: ty.Optional[ty.List]) -> ty.List:
+        """Unflatten a dictionary back into a list subclass.
+
+        :param data: Dictionary containing flattened data
+        :type data: dict
+        :param obj: List subclass instance to unflatten into
+        :type obj: list, optional
+        :return: Reconstructed list subclass
+        :rtype: list
+        """
         # list contend
         list_data = data.pop("data")
         self.context._unflatten_list_object(list_data, obj)
@@ -1404,7 +1777,22 @@ try:
     import numpy as np
 
     class NumpyHandler(HandlerRegistry.HandlerBase):
+        """Handler for serializing NumPy arrays and scalars.
+
+        This handler serializes NumPy arrays and scalar values using NumPy's
+        save/load functionality.
+        """
+
         def flatten(self, obj: ty.Union[np.ndarray, np.generic], data: ty.Dict) -> ty.Dict:
+            """Flatten a NumPy array/scalar to a dictionary format.
+
+            :param obj: NumPy array or scalar to flatten
+            :type obj: Union[np.ndarray, np.generic]
+            :param data: Dictionary to store flattened data
+            :type data: dict
+            :return: Dictionary containing flattened array data
+            :rtype: dict
+            """
             mem_file: io.BytesIO = io.BytesIO()
             np.save(mem_file, obj)
             data_bytes: bytes = mem_file.getvalue()
@@ -1419,6 +1807,16 @@ try:
 
         def unflatten(self, data: ty.Dict,
                       obj: ty.Optional) -> ty.Union[np.ndarray, np.generic]:
+            """Unflatten a dictionary back into a NumPy array/scalar.
+
+            :param data: Dictionary containing flattened data
+            :type data: dict
+            :param obj: Ignored for NumPy arrays
+            :type obj: object, optional
+            :return: Reconstructed NumPy array or scalar
+            :rtype: Union[np.ndarray, np.generic]
+            :raises ValueError: If data key is missing or None
+            """
             data_bytes: ty.Optional[bytes] = data.get("data", None)
 
             if data_bytes is None:
@@ -1455,7 +1853,22 @@ try:
     import open3d as o3d
 
     class Open3DPointCloudHandler(HandlerRegistry.HandlerBase):
+        """Handler for serializing Open3D point clouds.
+
+        This handler serializes Open3D point cloud objects using Open3D's
+        read/write functionality with temporary files.
+        """
+
         def flatten(self, obj: o3d.geometry.PointCloud, data: ty.Dict) -> ty.Dict:
+            """Flatten an Open3D point cloud to a dictionary format.
+
+            :param obj: Point cloud to flatten
+            :type obj: o3d.geometry.PointCloud
+            :param data: Dictionary to store flattened data
+            :type data: dict
+            :return: Dictionary containing flattened point cloud data
+            :rtype: dict
+            """
             # cannot use in mem file as open3d writer needs a 'real' file name
             temp_file = tempfile.NamedTemporaryFile(suffix=".pcd")
 
@@ -1473,16 +1886,24 @@ try:
             return data
 
         def unflatten(self, data: ty.Dict, obj: ty.Optional) -> o3d.geometry.PointCloud:
+            """Unflatten a dictionary back into an Open3D point cloud.
+
+            :param data: Dictionary containing flattened data
+            :type data: dict
+            :param obj: Ignored for point clouds
+            :type obj: object, optional
+            :return: Reconstructed point cloud
+            :rtype: o3d.geometry.PointCloud
+            :raises ValueError: If data key is missing or None
+            """
             data_bytes: ty.Optional[str] = data.get("data", None)
 
             if data_bytes is None:
-                raise ValueError("Could not find key 'data' or its value is 'None' in object <{}>.".format(data))
+                raise ValueError("Could not find key 'data' or its value is 'None' in object.")
 
             if self.context.bytes_to_base64:
-                # decode string to bytes
                 data_bytes: bytes = base64.b64decode(data_bytes.encode("utf-8"))
 
-            # cannot use in mem file as open3d reader needs a 'real' file name
             temp_file = tempfile.NamedTemporaryFile(suffix=".pcd")
             temp_file.write(data_bytes)
             temp_file.flush()

@@ -1,3 +1,26 @@
+"""Dynamic module loading utilities for Robokudo.
+
+This module provides functionality for dynamically loading Robokudo modules and components.
+It supports loading:
+
+* Analysis engines
+* Annotators
+* Camera configurations
+* Action servers
+* IO modules
+* Semantic maps
+* Object knowledge bases
+* Tree components
+* Types and utilities
+
+The module handles:
+
+* ROS package path resolution
+* Module type management
+* Dynamic module importing
+* File path resolution
+"""
+
 import logging
 import sys
 from enum import Enum
@@ -8,6 +31,22 @@ import robokudo.utils.file_loader
 
 
 class RobokudoModuleType(Enum):
+    """Enumeration of Robokudo module types.
+
+    Defines the standard module types and their paths within a ROS package.
+
+    :cvar ActionServer: Action server modules
+    :cvar Annotator: Annotator modules
+    :cvar AnalysisEngine: Analysis engine descriptors
+    :cvar CameraConfig: Camera configuration descriptors
+    :cvar IO: Input/output modules
+    :cvar SemanticMap: Semantic map descriptors
+    :cvar ObjectKnowledgeBase: Object knowledge base descriptors
+    :cvar TreeComponents: Behavior tree components
+    :cvar Types: Type definitions
+    :cvar Utils: Utility modules
+    :cvar Data: Data files
+    """
     ActionServer = Path("action_servers")
     Annotator = Path("annotators")
     AnalysisEngine = Path("descriptors").joinpath("analysis_engines")
@@ -22,23 +61,24 @@ class RobokudoModuleType(Enum):
 
 
 class ModuleLoader:
+    """Dynamic module loader for Robokudo components.
+
+    Handles loading of various Robokudo module types from ROS packages.
+    Provides path resolution and module importing functionality.
+    """
 
     def __init__(self):
+        """Initialize module loader with logger."""
         self.logger = logging.getLogger(self.__class__.__name__)
 
     def _get_ros_pkg_src_path(self, ros_pkg_name: str) -> Path:
-        """
-        Get the ros package src path given the name of the package.
+        """Get source path of ROS package.
 
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of a ros package
-
-        Returns
-        -------
-        ros_pkg_path : Path
-            path object with the ros package path
+        :param ros_pkg_name: Name of ROS package
+        :type ros_pkg_name: str
+        :return: Path to package source directory
+        :rtype: Path
+        :raises OSError: If source directory doesn't exist
         """
         file_loader = robokudo.utils.file_loader.FileLoader()
         package_path = file_loader.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
@@ -52,21 +92,16 @@ class ModuleLoader:
 
         return src_path
 
-    def _get_module_dir_path(self, package_src_path: Path, module_type: RobokudoModuleType):
-        """
-        Get the path of a directory in a robokudo module of a given ros package.
+    def _get_module_dir_path(self, package_src_path: Path, module_type: RobokudoModuleType) -> Path:
+        """Get directory path for module type.
 
-        Parameters
-        ----------
-        package_src_path : Path
-            path to the src of a robokudo ros package
-        module_type: RobokudoModuleType
-            type of the robokudo module to load
-
-        Returns
-        -------
-        module_dir_path : Path
-            path object with the directory path
+        :param package_src_path: Path to package source
+        :type package_src_path: Path
+        :param module_type: Type of module to locate
+        :type module_type: RobokudoModuleType
+        :return: Path to module directory
+        :rtype: Path
+        :raises SystemExit: If module directory doesn't exist
         """
         module_dir_path = package_src_path.joinpath(module_type.value)
 
@@ -79,22 +114,17 @@ class ModuleLoader:
 
     def _get_module_path(self, package_src_path: Path, module_type: RobokudoModuleType,
                          module_name: str) -> Path:
-        """
-        Get the path of a robokudo module given the ros package src path.
+        """Get full path to specific module.
 
-        Parameters
-        ----------
-        package_src_path : Path
-            path to the src of a robokudo ros package
-        module_type: RobokudoModuleType
-            type of the robokudo module to load
-        module_name: str
-            name of the module to load, e.g. the name of an analysis engine or annotator
-
-        Returns
-        -------
-        module_path : Path
-            path object with the module path
+        :param package_src_path: Path to package source
+        :type package_src_path: Path
+        :param module_type: Type of module to locate
+        :type module_type: RobokudoModuleType
+        :param module_name: Name of module to find
+        :type module_name: str
+        :return: Path to specific module
+        :rtype: Path
+        :raises SystemExit: If module doesn't exist
         """
         module_dir_path = self._get_module_dir_path(package_src_path=package_src_path,
                                                     module_type=module_type)
@@ -111,22 +141,16 @@ class ModuleLoader:
         return module_path
 
     def _load_module(self, ros_pkg_name: str, module_type: RobokudoModuleType, module_name: str):
-        """
-        Load a robokudo module from given the ros package.
+        """Load module from ROS package.
 
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of the ros package
-        module_type: RobokudoModuleType
-            type of the robokudo module to load
-        module_name: str
-            name of the module to load, e.g. the name of an analysis engine or annotator
-
-        Returns
-        -------
-        loaded_module
-            object of the module to load
+        :param ros_pkg_name: Name of ROS package
+        :type ros_pkg_name: str
+        :param module_type: Type of module to load
+        :type module_type: RobokudoModuleType
+        :param module_name: Name of module to load
+        :type module_name: str
+        :return: Loaded module object
+        :rtype: module
         """
         package_src_path = self._get_ros_pkg_src_path(ros_pkg_name=ros_pkg_name)
         module_path = self._get_module_path(package_src_path=package_src_path,
@@ -150,24 +174,17 @@ class ModuleLoader:
         return loaded_module
 
     def load_ae(self, ros_pkg_name: str, module_name: str):
-        """
-        Load an Analysis Engine (AE) given the AE module name and the ros package name.
+        """Load analysis engine from ROS package.
 
-        The ros package has to be in located in the same workspace.
-        The path to the AE within the package is meant to be:
-        $package_path/src/robokudo_example_package/descriptors/analysis_engines/.
+        The ROS package must be in the same workspace with path structure:
+        ``$package_path/src/robokudo_example_package/descriptors/analysis_engines/``
 
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of the ros package where the AE is located
-        module_name: str
-            name of the module to load, e.g. the name of an analysis engine or annotator
-
-        Returns
-        -------
-        ae_root
-            root of the AE
+        :param ros_pkg_name: Name of ROS package containing AE
+        :type ros_pkg_name: str
+        :param module_name: Name of analysis engine module
+        :type module_name: str
+        :return: Root of loaded analysis engine
+        :rtype: AnalysisEngine
         """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.AnalysisEngine
@@ -178,6 +195,15 @@ class ModuleLoader:
         return loaded_ae
 
     def load_annotator(self, ros_pkg_name: str, module_name: str):
+        """Load annotator from ROS package.
+
+        :param ros_pkg_name: Name of ROS package containing annotator
+        :type ros_pkg_name: str
+        :param module_name: Name of annotator module
+        :type module_name: str
+        :return: None (TODO: implement annotator loading)
+        :rtype: None
+        """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.Annotator
 
@@ -187,21 +213,14 @@ class ModuleLoader:
         return None
 
     def load_camera_config(self, ros_pkg_name: str, module_name: str):
-        """
-        Load a camera config module given the ros package and module name.
+        """Load camera configuration from ROS package.
 
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of the ros package where the camera config is located
-        module_name: str
-            name of the camera config module to load
-            annotator
-
-        Returns
-        -------
-        loaded_config
-            loaded camera config class
+        :param ros_pkg_name: Name of ROS package containing config
+        :type ros_pkg_name: str
+        :param module_name: Name of camera config module
+        :type module_name: str
+        :return: Loaded camera configuration
+        :rtype: CameraConfig
         """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.CameraConfig
@@ -212,21 +231,14 @@ class ModuleLoader:
         return loaded_config
 
     def load_action_server(self, ros_pkg_name: str, module_name: str):
-        """
-        Load an action server module given the ros package name where the module is located the
-        module name.
+        """Load action server from ROS package.
 
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of the ros package where the action server is located
-        module_name: str
-            name of action server module to load
-
-        Returns
-        -------
-        loaded_action_server
-            loaded action server class
+        :param ros_pkg_name: Name of ROS package containing action server
+        :type ros_pkg_name: str
+        :param module_name: Name of action server module
+        :type module_name: str
+        :return: Loaded action server
+        :rtype: ActionServer
         """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.ActionServer
@@ -237,6 +249,15 @@ class ModuleLoader:
         return loaded_action_server
 
     def load_io(self, ros_pkg_name: str, module_name: str):
+        """Load IO module from ROS package.
+
+        :param ros_pkg_name: Name of ROS package containing IO module
+        :type ros_pkg_name: str
+        :param module_name: Name of IO module
+        :type module_name: str
+        :return: Loaded IO module
+        :rtype: IOModule
+        """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.IO
 
@@ -246,23 +267,14 @@ class ModuleLoader:
         return None
 
     def load_object_knowledge_base(self, ros_pkg_name: str, module_name: str):
-        """
-        Load an ObjectKnowledgeBase given the module name and the ros package name.
+        """Load object knowledge base from ROS package.
 
-        The path to the AE within the package is meant to be:
-        $package_path/src/PACKAGE_NAME/descriptors/object_knowledge/.
-
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of the ros package where the semantic map is located
-        module_name: str
-            name of the module to load, e.g. the name of a object knowledge base
-
-        Returns
-        -------
-        object_knowledge_base
-            The object knowledge base
+        :param ros_pkg_name: Name of ROS package containing knowledge base
+        :type ros_pkg_name: str
+        :param module_name: Name of knowledge base module
+        :type module_name: str
+        :return: Loaded object knowledge base
+        :rtype: BaseObjectKnowledgeBase
         """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.ObjectKnowledgeBase
@@ -272,25 +284,15 @@ class ModuleLoader:
         loaded_object_knowledge_base = loaded_module.ObjectKnowledgeBase()
         return loaded_object_knowledge_base
 
-
     def load_semantic_map(self, ros_pkg_name: str, module_name: str):
-        """
-        Load an Analysis Engine (AE) given the AE module name and the ros package name.
+        """Load semantic map from ROS package.
 
-        The path to the AE within the package is meant to be:
-        $package_path/src/PACKAGE_NAME/descriptors/semantic_maps/.
-
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of the ros package where the semantic map is located
-        module_name: str
-            name of the module to load, e.g. the name of a semantic map
-
-        Returns
-        -------
-        ae_root
-            root of the AE
+        :param ros_pkg_name: Name of ROS package containing semantic map
+        :type ros_pkg_name: str
+        :param module_name: Name of semantic map module
+        :type module_name: str
+        :return: Loaded semantic map
+        :rtype: SemanticMap
         """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.SemanticMap
@@ -300,8 +302,16 @@ class ModuleLoader:
         loaded_sem_map = loaded_module.SemanticMap()
         return loaded_sem_map
 
-
     def load_tree_components(self, ros_pkg_name: str, module_name: str):
+        """Load tree components from ROS package.
+
+        :param ros_pkg_name: Name of ROS package containing components
+        :type ros_pkg_name: str
+        :param module_name: Name of tree components module
+        :type module_name: str
+        :return: Loaded tree components module
+        :rtype: module
+        """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.TreeComponents
 
@@ -311,6 +321,15 @@ class ModuleLoader:
         return None
 
     def load_types(self, ros_pkg_name: str, module_name: str):
+        """Load type definitions from ROS package.
+
+        :param ros_pkg_name: Name of ROS package containing types
+        :type ros_pkg_name: str
+        :param module_name: Name of types module
+        :type module_name: str
+        :return: Loaded types module
+        :rtype: module
+        """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.Types
 
@@ -320,6 +339,15 @@ class ModuleLoader:
         return None
 
     def load_utils(self, ros_pkg_name: str, module_name: str):
+        """Load utility module from ROS package.
+
+        :param ros_pkg_name: Name of ROS package containing utilities
+        :type ros_pkg_name: str
+        :param module_name: Name of utility module
+        :type module_name: str
+        :return: Loaded utility module
+        :rtype: module
+        """
         module_name = f"{module_name}.py"
         module_type = RobokudoModuleType.Utils
 
@@ -330,24 +358,18 @@ class ModuleLoader:
 
     def get_file_paths(self, ros_pkg_name: str, module_type: RobokudoModuleType,
                        dir_name: str, file_extension: str = None) -> List[Path]:
-        """
-        Get the path of a robokudo module given the ros package src path.
+        """Get paths to files in module directory.
 
-        Parameters
-        ----------
-        ros_pkg_name : str
-            name of the ros package where the AE is located
-        module_type: RobokudoModuleType
-            type of the robokudo module to load
-        dir_name: str
-            name of the directory where the files are located relative to the module
-        file_extension: str
-            extension of files to load, e.g. '.txt', '.png', '.yaml' etc.
-
-        Returns
-        -------
-        file_paths : List[Path]
-            list of file path objects
+        :param ros_pkg_name: Name of ROS package
+        :type ros_pkg_name: str
+        :param module_type: Type of module to search
+        :type module_type: RobokudoModuleType
+        :param dir_name: Name of directory to search
+        :type dir_name: str
+        :param file_extension: Optional file extension filter
+        :type file_extension: str, optional
+        :return: List of paths to matching files
+        :rtype: List[Path]
         """
         package_src_path = self._get_ros_pkg_src_path(ros_pkg_name=ros_pkg_name)
         module_dir_path = self._get_module_dir_path(package_src_path=package_src_path,
@@ -359,6 +381,7 @@ class ModuleLoader:
                 f"there is no directory called '{dir_name}' in the robokudo module directory "
                 f"'{module_dir_path}', expected: {dir_path}")
             sys.exit(1)
+
         self.logger.debug(
             f"found path to directory called '{dir_name}' of type '{module_type}': {dir_path}")
 
