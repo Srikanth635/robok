@@ -66,14 +66,14 @@ run:
     - source ~/robokudo_ws/devel/setup.bash; catkin build
   script:
     - cd ~
-    - ls -hal 
+    - ls -hal
     - cat .profile
     - env
     - cat ~/.bashrc
     - export RK_CI_RUN=true && env
     - echo $ROS_PACKAGE_PATH
-#    - echo "source ~/rk_venv/bin/activate"
-#    - rosrun robokudo main.py
+    #    - echo "source ~/rk_venv/bin/activate"
+    #    - rosrun robokudo main.py
     - source ~/robokudo_ws/devel/setup.bash; roscd robokudo/test
     - source ~/robokudo_ws/devel/setup.bash; roscore &
     - source ~/robokudo_ws/devel/setup.bash; python3 -m pytest
@@ -118,6 +118,6 @@ deploy-docs:
     - apt-get update -y
     - apt-get install -y curl
   script:
-    - "curl -X POST --fail -F token=$RK_WEBSITE_KEY -F ref=main https://gitlab.informatik.uni-bremen.de/api/v4/projects/30426/trigger/pipeline"
+    # - "curl -X POST --fail -F token=$RK_WEBSITE_KEY -F ref=main https://gitlab.informatik.uni-bremen.de/api/v4/projects/30426/trigger/pipeline"
   only:
     - main
