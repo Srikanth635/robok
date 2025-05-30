@@ -118,6 +118,6 @@ deploy-docs:
     - apt-get update -y
     - apt-get install -y curl
   script:
-    # - "curl -X POST --fail -F token=$RK_WEBSITE_KEY -F ref=main https://gitlab.informatik.uni-bremen.de/api/v4/projects/30426/trigger/pipeline"
+    - "curl -X POST --fail -F token=$RK_WEBSITE_KEY -F ref=main https://gitlab.informatik.uni-bremen.de/api/v4/projects/30426/trigger/pipeline"
   only:
     - main
