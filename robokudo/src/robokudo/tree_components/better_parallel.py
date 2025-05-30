@@ -1,3 +1,20 @@
+"""Enhanced parallel behavior tree components.
+
+This module provides enhanced parallel behavior tree components that improve upon
+the standard py_trees parallel implementation. It supports:
+
+* Configurable success policies
+* Synchronization options
+* Child status management
+* Improved interrupt handling
+
+The module is primarily used for:
+
+* Complex parallel task execution
+* Synchronized behavior coordination
+* Robust failure handling
+"""
+
 # thanks to simon
 # https://github.com/SemRoCo/giskardpy/blob/devel/src/giskardpy/tree/composites/better_parallel.py
 
@@ -5,74 +22,112 @@ import py_trees.composites
 from py_trees import common, Status
 
 
-# copy paste from py_trees 2.x
 class ParallelPolicy(object):
+    """Configurable policies for parallel behavior execution.
+
+    This class provides policy configurations that determine how parallel
+    behaviors complete based on their children's status.
+
+    :ivar synchronise: Whether to synchronize child execution
+    :type synchronise: bool
     """
-    Configurable policies for :py:class:`~py_trees.composites.Parallel` behaviours.
-    """
+
     class Base(object):
-        """
-        Base class for parallel policies. Should never be used directly.
+        """Base class for parallel policies.
+
+        .. warning::
+           Should never be used directly. Use derived policy classes instead.
+
+        :ivar synchronise: Whether to stop ticking successful children
+        :type synchronise: bool
         """
         def __init__(self, synchronise=False):
-            """
-            Default policy configuration.
-            Args:
-                synchronise (:obj:`bool`): stop ticking of children with status :py:data:`~py_trees.common.Status.SUCCESS` until the policy criteria is met
+            """Initialize base policy.
+
+            :param synchronise: Stop ticking successful children until policy met
+            :type synchronise: bool
             """
             self.synchronise = synchronise
 
     class SuccessOnAll(Base):
-        """
-        Return :py:data:`~py_trees.common.Status.SUCCESS` only when each and every child returns
-        :py:data:`~py_trees.common.Status.SUCCESS`. If synchronisation is requested, any children that
-        tick with :data:`~py_trees.common.Status.SUCCESS` will be skipped on subsequent ticks until
-        the policy criteria is met, or one of the children returns status :data:`~py_trees.common.Status.FAILURE`.
+        """Policy requiring all children to succeed.
+
+        Returns SUCCESS only when each child returns SUCCESS. With synchronization,
+        successful children are skipped until all succeed or one fails.
+
+        :ivar synchronise: Whether to stop ticking successful children
+        :type synchronise: bool
         """
         def __init__(self, synchronise=True):
-            """
-            Policy configuration.
-            Args:
-                synchronise (:obj:`bool`): stop ticking of children with status :py:data:`~py_trees.common.Status.SUCCESS` until the policy criteria is met
+            """Initialize SuccessOnAll policy.
+
+            :param synchronise: Stop ticking successful children until all succeed
+            :type synchronise: bool
             """
             super().__init__(synchronise=synchronise)
 
     class SuccessOnOne(Base):
-        """
-        Return :py:data:`~py_trees.common.Status.SUCCESS` so long as at least one child has :py:data:`~py_trees.common.Status.SUCCESS`
-        and the remainder are :py:data:`~py_trees.common.Status.RUNNING`
+        """Policy requiring only one child to succeed.
+
+        Returns SUCCESS when at least one child succeeds and others are RUNNING.
+
+        :ivar synchronise: Always False for this policy
+        :type synchronise: bool
         """
         def __init__(self):
-            """
-            No configuration necessary for this policy.
+            """Initialize SuccessOnOne policy.
+
+            No configuration needed as synchronization is always disabled.
             """
             super().__init__(synchronise=False)
 
     class SuccessOnSelected(Base):
-        """
-        Return :py:data:`~py_trees.common.Status.SUCCESS` so long as each child in a specified list returns
-        :py:data:`~py_trees.common.Status.SUCCESS`. If synchronisation is requested, any children that
-        tick with :data:`~py_trees.common.Status.SUCCESS` will be skipped on subsequent ticks until
-        the policy criteria is met, or one of the children returns status :data:`~py_trees.common.Status.FAILURE`.
+        """Policy requiring specific children to succeed.
+
+        Returns SUCCESS when all specified children succeed. With synchronization,
+        successful children are skipped until all specified succeed or one fails.
+
+        :ivar synchronise: Whether to stop ticking successful children
+        :type synchronise: bool
+        :ivar children: List of children that must succeed
+        :type children: list
         """
         def __init__(self, children, synchronise=True):
-            """
-            Policy configuraiton.
-            Args:
-                children ([:class:`~py_trees.behaviour.Behaviour`]): list of children to succeed on
-                synchronise (:obj:`bool`): stop ticking of children with status :py:data:`~py_trees.common.Status.SUCCESS` until the policy criteria is met
+            """Initialize SuccessOnSelected policy.
+
+            :param children: List of children that must succeed
+            :type children: list
+            :param synchronise: Stop ticking successful children until specified succeed
+            :type synchronise: bool
             """
             super().__init__(synchronise=synchronise)
             self.children = children
 
 
 class Parallel(py_trees.composites.Parallel):
-    def tick(self):
-        """
-        Tick over the children.
+    """Enhanced parallel behavior tree node.
 
-        Yields:
-            :class:`~py_trees.behaviour.Behaviour`: a reference to itself or one of its children
+    This class extends py_trees.composites.Parallel with:
+    
+    * Improved policy handling
+    * Better child status management
+    * Proper interrupt propagation
+    
+    .. note::
+       Children are ticked in sequence but may run concurrently.
+    """
+
+    def tick(self):
+        """Tick all children according to policy.
+
+        This method:
+        * Initializes if not running
+        * Ticks each child according to policy
+        * Updates status based on children and policy
+        * Handles interrupts for running children
+
+        :yield: Reference to self or children during traversal
+        :rtype: :class:`~py_trees.behaviour.Behaviour`
         """
         if self.status != Status.RUNNING:
             # subclass (user) handling

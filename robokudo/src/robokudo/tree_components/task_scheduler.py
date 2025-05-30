@@ -1,3 +1,17 @@
+"""Task scheduling components for behavior trees.
+
+This module provides base classes for implementing task schedulers in behavior trees.
+Task schedulers are responsible for dynamically arranging and managing behavior tree
+nodes during execution.
+
+The module supports:
+
+* Dynamic behavior arrangement
+* Task scheduling policies
+* Job sequence management
+* Tree structure validation
+"""
+
 import logging
 from typing import Optional
 
@@ -7,29 +21,39 @@ import robokudo.utils.tree
 
 
 class TaskSchedulerBase(py_trees.behaviour.Behaviour):
-    """
-    This Behaviour enables a dynamic arrangement of known Behaviours.
-    It assumes that it is placed in a certain configuration in a behaviour tree:
-        #
-        #          JOB_SCHEDULING [SEQUENCE]
-        #         /             |
-        #  JOB_SCHEDULER      JOB [SEQUENCE]
-        #                       |
-        #
-    During startup this class will save the Job Sequence which contains as a (direct) children all
-    the Annotators that might need to get scheduled.
+    """Base class for task scheduling behaviors.
 
-    Please note:
-    In order to use this class, please use one of the deriving classes.
+    This behavior enables dynamic arrangement of known behaviors in a tree.
+    It requires a specific tree structure:
+
+    .. code-block:: text
+
+        JOB_SCHEDULING [SEQUENCE]
+        /             |
+        JOB_SCHEDULER      JOB [SEQUENCE]
+                        |
+
+    :ivar fix_parent_relationships_after_plan: Whether to fix parent relationships after planning
+    :type fix_parent_relationships_after_plan: bool
     """
 
     def __init__(self, name="TaskSchedulerBase"):
+        """Initialize the task scheduler.
+
+        :param name: Name of the scheduler node
+        :type name: str
+        """
         super().__init__(name)
         self.logger = logging.getLogger(__name__)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
         self.fix_parent_relationships_after_plan = True
 
     def initialise(self):
+        """Initialize and validate tree structure.
+
+        Performs sanity checks to ensure the scheduler is in a correctly
+        configured environment.
+        """
         self.logger.debug("%s.initialise()" % self.__class__.__name__)
 
         # Make sanity checks that we are in a correctly configured environment
@@ -39,25 +63,29 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
         assert (parent.children[0] == self)
 
     def plan_new_job(self) -> Optional[py_trees.Sequence]:
-        """
-        Get the new job that should be applied by the JobScheduler.
+        """Plan the next job to be executed.
 
-        It is the responsibility of your method to return a valid py_trees.Sequence.
-        This means especially that you have to make sure that your parent and children relations
-        should be intact. This is important if you have to keep Instances of your Behaviours/Annotators
-        which might get changed when being put into different py_trees.Behaviours.
+        This method must be implemented by derived classes to return a valid
+        py_trees.Sequence representing the next job. The implementation must ensure
+        proper parent-child relationships in the returned sequence.
 
-        :return: py_trees.Sequence if it can be computed or None if no plan could be found.
+        :return: New job sequence or None if no plan found
+        :rtype: Optional[py_trees.Sequence]
         """
         return None
 
     def update(self):
-        """
-        Called every time the behavior is ticked.
+        """Update the scheduler state.
 
-        This will happen only once for the job scheduling.
-        """
+        This method:
+        * Gets a new job plan
+        * Removes old job if present
+        * Adds new job to tree
+        * Fixes parent relationships if needed
 
+        :return: SUCCESS if job planned and added, FAILURE otherwise
+        :rtype: :class:`py_trees.common.Status`
+        """
         parent = self.parent
         assert (isinstance(parent, py_trees.composites.Sequence))
 
@@ -79,26 +107,52 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
 
 
 class IterativeTaskScheduler(TaskSchedulerBase):
-    """
-    A Task Scheduler that cycles iteratively through a list of given subtrees.
-    Repeats from the beginning after the end of the list is reached.
+    """Task scheduler that cycles through a list of subtrees.
+
+    This scheduler iteratively executes each subtree in its list in sequence,
+    returning to the beginning after reaching the end.
+
+    :ivar tree_list: List of subtrees to cycle through
+    :type tree_list: list
+    :ivar idx: Current index in tree_list
+    :type idx: int
     """
 
     def __init__(self, name="IterativeTaskScheduler", tree_list=[]):
+        """Initialize the iterative scheduler.
+
+        :param name: Name of the scheduler node
+        :type name: str
+        :param tree_list: List of subtrees to cycle through
+        :type tree_list: list
+        """
         super().__init__(name)
         self.tree_list = tree_list
-
-        # Save a reference to the initial job with all the possible sub-behaviours
         self.idx = 0
 
+    # TODO Since we might have the same node in multiple trees, we should not call setup on the same node multiple times.
     def setup(self, timeout):
-        # TODO Since we might have the same node in multiple trees, we might call setup multiple times
-        #   => Find a way to get around this
+        """Set up all trees in the list.
+
+        .. note::
+           Since nodes may appear in multiple trees, setup may be called
+           multiple times on the same node.
+
+        :param timeout: Maximum time allowed for setup
+        :type timeout: float
+        :return: True if setup successful
+        :rtype: bool
+        """
         for tree in self.tree_list:
             robokudo.utils.tree.setup_with_descendants_on_behavior(tree)
         return True
 
     def plan_new_job(self) -> Optional[py_trees.Sequence]:
+        """Plan the next job by selecting the next tree in sequence.
+
+        :return: New job sequence with next tree, or None if tree_list empty
+        :rtype: Optional[py_trees.Sequence]
+        """
         parent = self.parent
         assert (isinstance(parent, py_trees.composites.Sequence))
 
