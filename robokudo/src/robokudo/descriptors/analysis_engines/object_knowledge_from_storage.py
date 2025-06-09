@@ -1,3 +1,24 @@
+"""Analysis engine for object detection and knowledge visualization from stored data.
+
+This module provides an analysis engine that demonstrates object detection and
+knowledge visualization using stored camera data. It combines static object
+detection with various visualization components to display object hypotheses,
+knowledge, and color information.
+
+The pipeline implements the following functionality:
+- Reading stored camera data from MongoDB
+- Image preprocessing
+- Static object detection with predefined parameters
+- Visualization of object hypotheses
+- Visualization of object knowledge
+- Color analysis of detected objects
+
+.. note::
+    This engine uses predefined object detection parameters optimized for a
+    specific use case (mug detection). Adjust the parameters for other objects
+    or scenarios.
+"""
+
 import robokudo.analysis_engine
 from robokudo.annotators.camera_viewpoint_visualizer import CameraViewpointVisualizer
 from robokudo.annotators.cluster_color import ClusterColorAnnotator
@@ -21,10 +42,49 @@ from robokudo.annotators.static_object_detector import StaticObjectDetectorAnnot
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
+    """Analysis engine for object detection and knowledge visualization.
+
+    This class implements a pipeline that combines static object detection with
+    various visualization components. It processes stored camera data to detect
+    objects and visualize their properties and associated knowledge.
+
+    The pipeline includes:
+    - Collection reader for accessing stored data
+    - Image preprocessing
+    - Static object detection with predefined parameters
+    - Object hypothesis visualization
+    - Object knowledge visualization
+    - Color analysis and visualization
+
+    .. note::
+        The static object detector is configured with specific parameters for
+        mug detection. These parameters include bounding box dimensions and
+        pose information that should be adjusted for different objects.
+    """
+
     def name(self):
+        """Get the name of the analysis engine.
+
+        :return: The name identifier of this analysis engine
+        :rtype: str
+        """
         return "object_knowledge_from_storage"
 
     def implementation(self):
+        """Create a pipeline for object detection and knowledge visualization.
+
+        This method constructs a processing pipeline that reads stored camera data,
+        performs object detection with predefined parameters, and visualizes the
+        results including object hypotheses, knowledge, and color information.
+
+        The static object detector is configured with specific parameters for a mug:
+        - Bounding box: 397x126 pixels with size 49x106
+        - Position: (0.202, -0.109, 1.096)
+        - Rotation: Quaternion (0.575, 0.666, -0.360, 0.310)
+
+        :return: The configured pipeline for object detection and visualization
+        :rtype: robokudo.pipeline.Pipeline
+        """
         cr_storage_camera_config = robokudo.descriptors.camera_configs.config_mongodb_playback.CameraConfig()
         cr_storage_config = CollectionReaderAnnotator.Descriptor(
             camera_config=cr_storage_camera_config,
