@@ -1,3 +1,29 @@
+"""Visualization management for RoboKudo pipelines.
+
+This module provides a behavior tree node that manages visualization of pipeline data
+using different visualization backends. It coordinates:
+
+* OpenCV-based visualization
+* Open3D visualization
+* ROS visualization
+* Shared visualization state
+* Pipeline data synchronization
+
+Dependencies
+-----------
+* py_trees for behavior tree functionality
+* cv2 for OpenCV visualization
+* robokudo.pipeline for pipeline access
+* robokudo.vis.* for visualization backends
+
+See Also
+--------
+* :mod:`robokudo.vis.visualizer` : Base visualization interface
+* :mod:`robokudo.vis.cv_visualizer` : OpenCV-based visualization
+* :mod:`robokudo.vis.o3d_visualizer` : Open3D-based visualization
+* :mod:`robokudo.vis.ros_visualizer` : ROS-based visualization
+"""
+
 import copy
 import logging
 import subprocess
@@ -17,8 +43,49 @@ import robokudo.defs
 
 
 class VisualizationManager(py_trees.behaviours.Behaviour):
+    """Behavior tree node for managing pipeline visualizations.
+
+    This class coordinates visualization of pipeline data across multiple
+    visualization backends. It handles:
+
+    * Pipeline data buffering and synchronization
+    * Visualizer creation and lifecycle management
+    * Shared visualization state
+    * Visualization timing and performance monitoring
+
+    Parameters
+    ----------
+    name : str
+        Name of the behavior tree node
+
+    Attributes
+    ----------
+    pipelines : dict
+        Mapping of pipeline names to Pipeline objects
+    rk_logger : logging.Logger
+        Logger instance for this class
+    visualizer_types : list
+        List of available visualizer classes
+    visualizers : dict
+        Mapping of pipeline names to lists of active visualizers
+
+    Notes
+    -----
+    The manager operates in three phases:
+
+    1. Pre-tick: Prepare visualizers for new data
+    2. Tick: Update visualizations
+    3. Post-tick: Cleanup and synchronization
+    """
 
     def __init__(self, name):
+        """Initialize the visualization manager.
+
+        Parameters
+        ----------
+        name : str
+            Name of the behavior tree node
+        """
         super().__init__(name=name)
         self.pipelines = {}
         self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
@@ -31,6 +98,21 @@ class VisualizationManager(py_trees.behaviours.Behaviour):
         self.visualizers = {}  # key pipeline name to list of Visualizers
 
     def create_visualizers_for_pipeline(self, pipeline: robokudo.pipeline.Pipeline):
+        """Create visualizer instances for a pipeline.
+
+        Parameters
+        ----------
+        pipeline : robokudo.pipeline.Pipeline
+            Pipeline to create visualizers for
+
+        Notes
+        -----
+        Creates one instance of each visualizer type and associates them
+        with the pipeline. All visualizers share a common visualization state.
+
+        .. warning::
+           Not all visualizers need shared state - TODO: Handle this case
+        """
         # TODO Handle shared visualization context - Not all Visualizers need one!
         shared_state = robokudo.vis.visualizer.Visualizer.SharedState()
         visualizers = [visclass.new_visualizer_instance(pipeline=pipeline, shared_visualizer_state=shared_state) for
@@ -40,9 +122,29 @@ class VisualizationManager(py_trees.behaviours.Behaviour):
 
     @staticmethod
     def visualizer_instances():
+        """Get all active visualizer instances.
+
+        Returns
+        -------
+        list
+            List of all active Visualizer instances
+        """
         return robokudo.vis.visualizer.Visualizer.instances
 
     def initialise(self):
+        """Initialize the behavior tree node.
+
+        This method:
+        
+        * Clears existing pipeline references
+        * Finds all Pipeline nodes in the behavior tree
+        * Stores references to found pipelines
+
+        Notes
+        -----
+        The VisualizationManager should be placed one level below the top node
+        (Parallel) in the behavior tree.
+        """
         self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
         self.pipelines = {}
         # The GUIManager should live one level below the top-node (Parallel)
@@ -52,6 +154,26 @@ class VisualizationManager(py_trees.behaviours.Behaviour):
                 self.pipelines[node.name] = node
 
     def update(self):
+        """Update visualizations for all pipelines.
+
+        This method:
+
+        1. Copies new data from buffer to visualization map
+        2. Creates visualizers for new pipelines
+        3. Notifies visualizers of new data
+        4. Executes pre-tick, tick, and post-tick phases
+        5. Checks for termination signals
+
+        Returns
+        -------
+        py_trees.common.Status
+            FAILURE if any visualizer indicates termination, RUNNING otherwise
+
+        Notes
+        -----
+        The update cycle ensures synchronized visualization across all backends
+        while maintaining separation between data buffers and visualization state.
+        """
         self.rk_logger.debug("%s.update()" % self.__class__.__name__)
         start_timer = default_timer()
 
