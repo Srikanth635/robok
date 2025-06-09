@@ -1,3 +1,15 @@
+"""
+Semantic map management for RoboKudo.
+
+This module provides classes for managing semantic maps in RoboKudo. A semantic map
+represents the environment as a collection of named regions with spatial properties.
+The module supports:
+
+* Storage and retrieval of semantic map entries
+* Visualization of regions using ROS markers
+* Region definitions with position, orientation and size
+"""
+
 from dataclasses import dataclass
 
 import rospy
@@ -7,22 +19,57 @@ from robokudo.defs import Region3DWithName
 
 
 class BaseSemanticMap:
+    """
+    Base class for managing semantic maps.
+
+    This class provides functionality to store and visualize semantic map entries.
+    Each entry represents a named region in the environment with spatial properties.
+    The map can be visualized using ROS visualization markers.
+
+    :ivar entries: Dictionary mapping region names to SemanticMapEntry objects
+    :type entries: dict
+    :ivar vis_publisher: ROS publisher for visualization markers
+    :type vis_publisher: rospy.Publisher
+    """
+
     def __init__(self):
+        """
+        Initialize an empty semantic map with visualization support.
+        """
         self.entries = dict()
         self.vis_publisher = rospy.Publisher('visualization_marker_array', visualization_msgs.msg.MarkerArray,
                                              queue_size=10)
 
     def add_entry(self, entry):
+        """
+        Add a single semantic map entry.
+
+        :param entry: The semantic map entry to add
+        :type entry: SemanticMapEntry
+        :raises Exception: If the entry has no name attribute
+        """
         if not hasattr(entry, "name"):
             raise Exception("Can't read name from SemanticMapEntry")
 
         self.entries[entry.name] = entry
 
     def add_entries(self, entries: list):
+        """
+        Add multiple semantic map entries.
+
+        :param entries: List of semantic map entries to add
+        :type entries: list[SemanticMapEntry]
+        """
         for entry in entries:
             self.add_entry(entry)
 
     def publish_visualization_markers(self):
+        """
+        Publish visualization markers for all map entries.
+
+        Creates and publishes ROS visualization markers for each semantic map entry.
+        Each entry is visualized as a cube with a text label showing its name.
+        """
         import visualization_msgs.msg
         vis_marker = visualization_msgs.msg.MarkerArray()
 
@@ -70,6 +117,19 @@ class BaseSemanticMap:
 
 @dataclass
 class SemanticMapEntry(Region3DWithName):
+    """
+    A single entry in a semantic map.
+
+    This class extends Region3DWithName to add semantic information to regions.
+    Each entry has a reference frame ID and a semantic type.
+
+    :ivar frame_id: The reference frame this region is defined in
+    :type frame_id: str
+    :ivar type: The semantic type of this region (e.g. "CounterTop")
+    :type type: str
+    :ivar plane_equation: Optional plane equation coefficients
+    :type plane_equation: list[float], optional
+    """
     frame_id: str = ""
     type: str = ""
     plane_equation = None

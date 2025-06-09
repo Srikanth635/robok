@@ -1,11 +1,40 @@
+"""
+Blackboard identifier constants for RoboKudo.
+
+This module provides a set of constants used to identify and access data stored
+in the behavior tree's blackboard. These identifiers are used consistently across
+the codebase to ensure proper data access and communication between components.
+"""
+
+
 class BBIdentifier(object):
-    # An instance of the ActionServer class connecting the Action Server handling with the Blackboard
+    """
+    Constants for accessing data on the behavior tree's blackboard.
+
+    This class defines string constants that serve as keys for storing and
+    retrieving data from the blackboard. The constants are used primarily for:
+
+    * Action server communication
+    * Query handling
+    * Exception management
+
+    The constants ensure consistent access to blackboard data across the system.
+    """
+
+    #: Action server instance for handling queries
     QUERY_SERVER = "query_server"
 
-    # This field must contain an instance of the Result message the action server can send back.
-    # Per default, this should be a robokudo_msgs.msg.QueryResult()
+    #: Result message instance from the action server (typically robokudo_msgs.msg.QueryResult)
     QUERY_ANSWER = "query_answer"
+
+    #: Feedback message for the action server
     QUERY_FEEDBACK = "query_feedback"
+
+    #: Flag indicating if preemption was requested
     QUERY_PREEMPT_REQUESTED = "query_preempt_requested"
+
+    #: Flag indicating if preemption was acknowledged
     QUERY_PREEMPT_ACK = "query_preempt_ack"
+
+    #: Name for storing exceptions on the blackboard
     BLACKBOARD_EXCEPTION_NAME = "exception"

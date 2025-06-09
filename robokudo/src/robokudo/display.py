@@ -8,12 +8,18 @@
 ##############################################################################
 
 """
-ORIGINAL BY PY_TREES. ADAPTED FOR ROBOKUDO.
+Visualization utilities for behavior trees in RoboKudo.
 
-Behaviour trees are significantly easier to design, monitor and debug
-with visualisations. Py Trees does provide minimal assistance to render
-trees to various simple output formats. Currently this includes dot graphs,
-strings or stdout.
+This module provides functionality to visualize behavior trees using dot graphs.
+It is adapted from py_trees and enhanced with RoboKudo-specific features like
+timing information for annotators.
+
+The module supports:
+
+* Generating dot graphs from behavior trees
+* Rendering trees to various output formats (dot, png)
+* Adding timing information for annotators
+* Customizing node appearance based on node type and status
 """
 
 ##############################################################################
@@ -43,19 +49,47 @@ import robokudo.annotators.core
 
 def generate_pydot_graph(root, visibility_level, collapse_decorators=False):
     """
-    Generate the pydot graph - this is usually the first step in
-    rendering the tree to file. See also :py:func:`render_dot_tree`.
+    Generate a pydot graph representation of a behavior tree.
 
-    Args:
-        root (:class:`~py_trees.behaviour.Behaviour`): the root of a tree, or subtree
-        visibility_level (:class`~py_trees.common.VisibilityLevel`): collapse subtrees at or under this level
-        collapse_decorators (:obj:`bool`): only show the decorator (not the child)
+    Creates a visual representation of a behavior tree using pydot. The graph includes:
 
-    Returns:
-        pydot.Dot: graph and dict with timing information
+    * Nodes for each behavior tree component
+    * Edges showing parent-child relationships
+    * Visual attributes (shape, color) based on node type and status
+    * Timing information for annotator nodes
+
+    The graph can be customized by:
+
+    * Collapsing subtrees based on visibility level
+    * Collapsing decorator nodes
+    * Using different visual attributes for different node types
+    * Including timing information for annotators
+
+    :param root: The root node of the tree or subtree to visualize
+    :type root: :class:`~py_trees.behaviour.Behaviour`
+    :param visibility_level: Level at which to collapse subtrees
+    :type visibility_level: :class:`~py_trees.common.VisibilityLevel`
+    :param collapse_decorators: Whether to collapse decorator nodes, defaults to False
+    :type collapse_decorators: bool
+    :return: Tuple of (pydot graph object, timing information dictionary)
+    :rtype: tuple(:class:`pydot.Dot`, dict)
     """
 
     def get_node_attributes_legacy(node, visibility_level):
+        """
+        Get visual attributes for a node in legacy mode.
+
+        Determines the shape, color and font color for a node based on its type
+        and blackbox level. This is the legacy version maintained for backwards
+        compatibility.
+
+        :param node: The behavior tree node to get attributes for
+        :type node: :class:`~py_trees.behaviour.Behaviour`
+        :param visibility_level: The visibility level to use for collapsing subtrees
+        :type visibility_level: :class:`~py_trees.common.VisibilityLevel`
+        :return: Tuple of (shape, fill_color, font_color)
+        :rtype: tuple
+        """
         blackbox_font_colours = {common.BlackBoxLevel.DETAIL: "dodgerblue",
                                  common.BlackBoxLevel.COMPONENT: "lawngreen",
                                  common.BlackBoxLevel.BIG_PICTURE: "white"
@@ -77,6 +111,20 @@ def generate_pydot_graph(root, visibility_level, collapse_decorators=False):
         return attributes
 
     def get_node_attributes(node, visibility_level):
+        """
+        Get visual attributes for a node.
+
+        Determines the shape, color and font color for a node based on its type,
+        status and blackbox level. This is the current version that includes
+        RoboKudo-specific node types and status colors.
+
+        :param node: The behavior tree node to get attributes for
+        :type node: :class:`~py_trees.behaviour.Behaviour`
+        :param visibility_level: The visibility level to use for collapsing subtrees
+        :type visibility_level: :class:`~py_trees.common.VisibilityLevel`
+        :return: Tuple of (shape, fill_color, font_color)
+        :rtype: tuple
+        """
         blackbox_font_colours = {common.BlackBoxLevel.DETAIL: "dodgerblue",
                                  common.BlackBoxLevel.COMPONENT: "lawngreen",
                                  common.BlackBoxLevel.BIG_PICTURE: "white"
@@ -127,6 +175,25 @@ def generate_pydot_graph(root, visibility_level, collapse_decorators=False):
     timing_info = {root.name: 0}
 
     def add_edges(root, root_dot_name, visibility_level, collapse_decorators, timing_info_dict={}):
+        """
+        Add edges to the dot graph recursively.
+
+        Traverses the behavior tree starting from the root node and adds edges between
+        nodes to the dot graph. Also collects timing information for annotators.
+
+        :param root: The root node to start traversing from
+        :type root: :class:`~py_trees.behaviour.Behaviour`
+        :param root_dot_name: The dot graph node name for the root
+        :type root_dot_name: str
+        :param visibility_level: The visibility level to use for collapsing subtrees
+        :type visibility_level: :class:`~py_trees.common.VisibilityLevel`
+        :param collapse_decorators: Whether to collapse decorator nodes
+        :type collapse_decorators: bool
+        :param timing_info_dict: Dictionary to store timing information for annotators
+        :type timing_info_dict: dict
+        :return: Dictionary with timing information for annotators
+        :rtype: dict
+        """
         if isinstance(root, decorators.Decorator) and collapse_decorators:
             return
         if visibility_level < root.blackbox_level:
@@ -170,11 +237,10 @@ def stringify_dot_tree(root):
     Generate dot tree graphs and return a string representation
     of the dot graph.
 
-    Args:
-        root (:class:`~py_trees.behaviour.Behaviour`): the root of a tree, or subtree
-
-    Returns:
-        :obj:`str`: dot graph as a string
+    :param root: The root of a tree, or subtree
+    :type root: :class:`~py_trees.behaviour.Behaviour`
+    :return: Dot graph as a string
+    :rtype: str
     """
     graph = generate_pydot_graph(root, visibility_level=common.VisibilityLevel.DETAIL)
     return graph.to_string()
@@ -187,16 +253,21 @@ def render_dot_tree(root,
                     threadpool_executor: concurrent.futures.ThreadPoolExecutor = None,
                     path_prefix = None):
     """
-    Render the dot tree to .dot, .svg, .png. files in the current
+    Render the dot tree to .dot, .svg, .png files in the current
     working directory. These will be named with the root behaviour name.
 
-    Args:
-        root (:class:`~py_trees.behaviour.Behaviour`): the root of a tree, or subtree
-        visibility_level (:class`~py_trees.common.VisibilityLevel`): collapse subtrees at or under this level
-        collapse_decorators (:obj:`bool`): only show the decorator (not the child)
-        name (:obj:`str`): name to use for the created files (defaults to the root behaviour name)
-        threadpool_executor: You can pass a ThreadPoolExecutor for file writing
-        path_prefix: Pass a string that shall be put before the filename
+    :param root: The root of a tree, or subtree
+    :type root: :class:`~py_trees.behaviour.Behaviour`
+    :param visibility_level: Collapse subtrees at or under this level
+    :type visibility_level: :class:`~py_trees.common.VisibilityLevel`
+    :param collapse_decorators: Only show the decorator (not the child)
+    :type collapse_decorators: bool
+    :param name: Name to use for the created files (defaults to the root behaviour name)
+    :type name: str, optional
+    :param threadpool_executor: ThreadPoolExecutor for file writing
+    :type threadpool_executor: :class:`concurrent.futures.ThreadPoolExecutor`, optional
+    :param path_prefix: String to be put before the filename
+    :type path_prefix: str, optional
 
     Example:
 
@@ -217,8 +288,8 @@ def render_dot_tree(root,
 
     .. tip::
 
-        A good practice is to provide a command line argument for optional rendering of a program so users
-        can quickly visualise what tree the program will execute.
+        A good practice is to provide a command line argument for optional rendering 
+        of a program so users can quickly visualise what tree the program will execute.
     """
     graph, timing_info_dict = generate_pydot_graph(root, visibility_level, collapse_decorators)
     filename_wo_extension = root.name.lower().replace(" ", "_") if name is None else name
@@ -238,6 +309,17 @@ def render_dot_tree(root,
 
 
 def write_timing_info_to_csv(filename_wo_extension, timing_info_dict):
+    """
+    Write timing information for annotators to a CSV file.
+
+    Creates a CSV file containing the runtime information for each annotator
+    in the behavior tree. The CSV has two columns: AnnotatorName and Runtime.
+
+    :param filename_wo_extension: Base filename without extension to write the CSV to
+    :type filename_wo_extension: str
+    :param timing_info_dict: Dictionary mapping annotator names to their runtime in seconds
+    :type timing_info_dict: dict
+    """
     # Open the CSV file with write permission
     with open(f"{filename_wo_extension}.csv", "w", newline="") as csvfile:
         # Create a CSV writer using the field/column names

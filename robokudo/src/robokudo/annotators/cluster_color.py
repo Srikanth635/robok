@@ -8,7 +8,6 @@ using HSV color space segmentation.
 .. warning::
    The non-numba version of color counting may contain bugs in color counting.
 """
-
 import copy
 from enum import Enum
 from timeit import default_timer

@@ -1,3 +1,19 @@
+"""
+Common Analysis Structure (CAS) for RoboKudo.
+
+This module provides the core data structure used throughout RoboKudo for storing
+and managing data during pipeline execution. The CAS (Common Analysis Structure)
+holds sensor data, annotations, and other information that is shared between
+annotators.
+
+The module provides:
+
+* Standard view definitions for common data types
+* Methods for storing and retrieving data
+* Support for annotations and filtering
+* Timestamp management
+"""
+
 import copy
 import datetime
 import time
@@ -5,7 +21,42 @@ import time
 
 class CASViews:
     """
-    Definition of the standard 'keys' for the data we want to store.
+    Standard view definitions for the Common Analysis Structure.
+
+    This class defines the standard keys used to store and access different types
+    of data in the CAS. These keys ensure consistent access to common data types
+    like images, point clouds, and camera information.
+
+    :cvar COLOR_IMAGE: RGB image data
+    :type COLOR_IMAGE: str
+    :cvar DEPTH_IMAGE: Depth image data
+    :type DEPTH_IMAGE: str
+    :cvar COLOR2DEPTH_RATIO: Scale factors to match color and depth image resolutions
+    :type COLOR2DEPTH_RATIO: str
+    :cvar CAM_INFO: ROS camera info message
+    :type CAM_INFO: str
+    :cvar CAM_INTRINSIC: Open3D pinhole camera intrinsic model for RGB
+    :type CAM_INTRINSIC: str
+    :cvar PC_CAM_INTRINSIC: Camera intrinsic used for point cloud generation
+    :type PC_CAM_INTRINSIC: str
+    :cvar CLOUD: Point cloud data
+    :type CLOUD: str
+    :cvar CLOUD_ORGANIZED: Organized point cloud data
+    :type CLOUD_ORGANIZED: str
+    :cvar TIMESTAMP: CAS creation timestamp
+    :type TIMESTAMP: str
+    :cvar QUERY: Query information
+    :type QUERY: str
+    :cvar VIEWPOINT_CAM_TO_WORLD: Camera to world transform
+    :type VIEWPOINT_CAM_TO_WORLD: str
+    :cvar VIEWPOINT_WORLD_TO_CAM: World to camera transform
+    :type VIEWPOINT_WORLD_TO_CAM: str
+    :cvar PLANE: Plane information (TODO: should be a plane annotation)
+    :type PLANE: str
+    :cvar OBJECT_IMAGE: Object image data
+    :type OBJECT_IMAGE: str
+    :cvar OBJECT_COLOR_MAP: Object color mapping data
+    :type OBJECT_COLOR_MAP: str
     """
 
     COLOR_IMAGE = "color_image"
@@ -35,11 +86,26 @@ class CASViews:
 class CAS:
     """
     The main data representation in RoboKudo.
-    Annotators can fetch information from it and should also assert back their information back to the CAS.
-    Each pipeline has one CAS.
+
+    This class provides the central data structure used by annotators to store and
+    retrieve information. Each pipeline has its own CAS instance that maintains
+    views (singular data like sensor readings) and annotations (multiple descriptors
+    of the same data).
+
+    :ivar timestamp: Unix timestamp when this CAS was created
+    :type timestamp: float
+    :ivar timestamp_readable: Human readable timestamp string
+    :type timestamp_readable: str
+    :ivar views: Dictionary storing view data
+    :type views: dict
+    :ivar annotations: List of annotations
+    :type annotations: list
     """
 
     def __init__(self):
+        """
+        Initialize a new CAS instance with current timestamp.
+        """
         self.timestamp = time.time()
         dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
         self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
@@ -53,53 +119,102 @@ class CAS:
         # In contrast to views, multiple annotations can exist for the same 'thing' in the data.
         self.annotations = []
 
-    # TODO Revisit this later on to check if we rename this to get_ref and get to be complied with set
     def get(self, view_name: str):
+        """
+        Get a view by name.
+
+        :param view_name: Name of the view to retrieve
+        :type view_name: str
+        :return: The view data
+        :rtype: Any
+        """
         return self.views[view_name]
 
     def contains(self, view_name: str):
+        """
+        Check if a view exists.
+
+        :param view_name: Name of the view to check
+        :type view_name: str
+        :return: True if the view exists
+        :rtype: bool
+        """
         return view_name in self.views
 
     def get_copy(self, view_name: str):
+        """
+        Get a deep copy of a view.
+
+        :param view_name: Name of the view to copy
+        :type view_name: str
+        :return: Deep copy of the view data
+        :rtype: Any
+        """
         return copy.deepcopy(self.views[view_name])
 
     def set(self, view_name: str, value):
         """
-        Put data in the CAS index by a given view name. This method will make a deepcopy of value.
+        Put data in the CAS indexed by a given view name.
 
-        :param view_name: The name of the view which should be selected from constants in the CASView class.
-        :param value: The value that will be placed in the CAS under view_name by making a deepcopy of it.
+        Makes a deep copy of the value before storing.
+
+        :param view_name: Name of the view to store
+        :type view_name: str
+        :param value: Data to store in the view
+        :type value: Any
         """
         self.views[view_name] = copy.deepcopy(value)
 
     def set_ref(self, view_name: str, value):
         """
-        Put data in the CAS index by a given view name. In contrast to set(), this will not make a copy but just
-        does an assignment.
+        Put data in the CAS indexed by a given view name.
 
-        :param view_name: The name of the view which should be selected from constants in the CASView class.
-        :param value: The value that will be placed in the CAS under view_name by making assigning it.
+        Stores a reference to the value without copying.
+
+        :param view_name: Name of the view to store
+        :type view_name: str
+        :param value: Data to store in the view
+        :type value: Any
         """
         self.views[view_name] = value
 
     @staticmethod
     def filter_by_type(type_to_include, input_list):
+        """
+        Filter a list to include only objects of a specific type.
+
+        :param type_to_include: Type to filter for
+        :type type_to_include: type
+        :param input_list: List to filter
+        :type input_list: list
+        :return: Filtered list containing only objects of the specified type
+        :rtype: list
+        """
         return [element for element in input_list if isinstance(element, type_to_include)]
 
     def filter_annotations_by_type(self, type_to_include):
+        """
+        Filter annotations to include only those of a specific type.
+
+        :param type_to_include: Type to filter for
+        :type type_to_include: type
+        :return: Filtered list of annotations
+        :rtype: list
+        """
         return CAS.filter_by_type(type_to_include, self.annotations)
 
     @staticmethod
     def _filter_objects(objects, criteria):
         """
-        Filters a list of objects based on specified criteria.
+        Filter a list of objects based on specified criteria.
 
-        :param objects: List of objects to be filtered.
-        :param criteria: A dictionary where keys are attribute names and values are tuples containing
-                         the comparison operator as a string ("==", ">", "<", ">=", "<=") and the value to compare against.
-        :return: A list of objects that match all specified attribute values.
+        :param objects: List of objects to filter
+        :type objects: list
+        :param criteria: Dictionary mapping attribute names to (operator, value) tuples
+        :type criteria: dict
+        :return: Filtered list of objects matching all criteria
+        :rtype: list
         """
-
         def matches_criteria(obj):
             for attr, (op, value) in criteria.items():
                 attr_value = getattr(obj, attr, None)
@@ -125,13 +240,16 @@ class CAS:
 
     def filter_by_type_and_criteria(self, type_to_include, input_list, criteria: dict):
         """
-        Filters a list of objects based on specified criteria. Objects must be of type 'type_to_include'
+        Filter a list of objects by type and additional criteria.
 
-        :param type_to_include: All the returned objects must be of this type.
-        :param input_list: List of objects to be filtered.
-        :param criteria: A dictionary where keys are attribute names and values are tuples containing
-                         the comparison operator as a string ("==", ">", "<", ">=", "<=") and the value to compare against.
-        :return: A list of objects of type 'type_to_include' that match all specified attribute values.
+        :param type_to_include: Type to filter for
+        :type type_to_include: type
+        :param input_list: List to filter
+        :type input_list: list
+        :param criteria: Dictionary mapping attribute names to (operator, value) tuples
+        :type criteria: dict
+        :return: Filtered list of objects matching type and criteria
+        :rtype: list
         """
         annotations = self.filter_by_type(type_to_include, input_list)
         return self._filter_objects(annotations, criteria)
