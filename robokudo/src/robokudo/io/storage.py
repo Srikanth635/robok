@@ -52,7 +52,6 @@ class Storage:
 
     BLACKLISTED_TYPES = (type(lambda x: x),)  # Example: functions
 
-    @staticmethod
     def is_blacklisted(obj):
         """
         Check if an object is of a blacklisted type.
@@ -250,6 +249,7 @@ class Storage:
         memfile.seek(0)
         return numpy.load(memfile)
 
+    # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
     @staticmethod
     def ros_cam_info_to_mongo(cam_info):
         """
@@ -262,6 +262,7 @@ class Storage:
         """
         return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
 
+    # @DeprecationWarning("Use robokudo.utils.type_conversion in the future.")
     @staticmethod
     def ros_cam_info_from_mongo(mongo_cam_info):
         """
@@ -406,10 +407,11 @@ class Storage:
             }
             result = self.db[view].insert_one(mongo_view_document)
             if not result.acknowledged:
-                raise Exception(f"Could not store view {view} in MongoDB")
+                print(f'Mongo DB Error when trying to store view "{view}"')
+                sys.exit(1)
 
-            # Replace the view data with the ObjectId from MongoDB
-            cas_dict['views'][view] = result.inserted_id
+            cas_dict['view_ids'][view] = result.inserted_id
+
 
     def load_views_from_mongo_in_cas(self, cas_document: Dict) -> None:
         """
@@ -421,27 +423,19 @@ class Storage:
         :param cas_document: CAS document to update with loaded views
         :type cas_document: dict
         """
-        for view in Storage.view_configuration:
-            if view not in cas_document['views']:
-                continue
+        for view_name, view_id in cas_document['view_ids'].items():
+            view_document = self.db[view_name].find_one({'_id': view_id})
+            if not view_document:
+                print(f"Couldn't find View '{view_name}' with id={view_id}")
+                sys.exit(1)
 
-            # Get the view data from MongoDB
-            view_id = cas_document['views'][view]
-            if view_id is None:
-                continue
-
-            view_document = self.db[view].find_one({'_id': view_id})
-            if view_document is None:
-                raise Exception(f"Could not find view {view} with id {view_id} in MongoDB")
-
-            # Convert the data back to its original format
             view_data = view_document['data']
             if view_data is not None:
-                # get a transform function or get identity function if no special function is set
-                from_mongo_fun = Storage.view_configuration[view].get('from_mongo', lambda x: x)
+                # Put the view document into the CAS we are restoring - Respect transform method if present
+                from_mongo_fun = Storage.view_configuration[view_name].get('from_mongo', lambda x: x)
                 view_data = from_mongo_fun(view_data)
 
-            cas_document['views'][view] = view_data
+            cas_document['views'][view_name] = view_data
 
     def load_annotations_from_mongo_in_cas(self, cas_document: Dict, cas: CAS) -> None:
         """
@@ -455,15 +449,8 @@ class Storage:
         :param cas: CAS instance to update with loaded annotations
         :type cas: robokudo.cas.CAS
         """
-        if 'annotations' not in cas_document:
-            return
-
-        for annotation_type, annotation_id in cas_document['annotations'].items():
-            annotation_document = self.db[annotation_type].find_one({'_id': annotation_id})
-            if annotation_document is None:
-                raise Exception(f"Could not find annotation {annotation_type} with id {annotation_id} in MongoDB")
-
-            cas.annotations[annotation_type] = annotation_document['data']
+        if cas_document['annotations']:
+            cas.annotations = serializer.unflatten(cas_document['annotations'])
 
     def generate_dict_from_real_cas(self, cas: CAS) -> Dict:
         """
@@ -477,26 +464,12 @@ class Storage:
         :return: Dictionary representation of the CAS
         :rtype: dict
         """
-        cas_dict = {
-            'views': cas.views,
-            'annotations': {}
-        }
+        serialized_annotations = serializer.flatten(cas.annotations)
 
-        # Store annotations
-        for annotation_type, annotation_data in cas.annotations.items():
-            if Storage.is_blacklisted(annotation_data):
-                continue
+        result = {'timestamp': cas.timestamp, 'timestamp_readable': cas.timestamp_readable,
+                  'annotations': serialized_annotations, 'views': cas.views}
 
-            annotation_document = {
-                'data': annotation_data
-            }
-            result = self.db[annotation_type].insert_one(annotation_document)
-            if not result.acknowledged:
-                raise Exception(f"Could not store annotation {annotation_type} in MongoDB")
-
-            cas_dict['annotations'][annotation_type] = result.inserted_id
-
-        return cas_dict
+        return result
 
     def store_cas_dict(self, cas_dict: Dict):
         """
@@ -510,12 +483,4 @@ class Storage:
         :return: MongoDB ObjectId of the stored CAS document
         :rtype: bson.objectid.ObjectId
         """
-        # Store views first
-        self.store_views_in_mongo(cas_dict)
-
-        # Store the CAS document that references the views
-        result = self.db.cas.insert_one(cas_dict)
-        if not result.acknowledged:
-            raise Exception("Could not store CAS document in MongoDB")
-
-        return result.inserted_id
+        return self.db.cas.insert_one(cas_dict)

@@ -135,8 +135,11 @@ class ROSCameraInterface(CameraInterface):
         :rtype: bool
         """
         if self.lookup_viewpoint:
+            # print('CIK: Looking up viewpoint')
             try:
+                # print('CIK: Before wait')
                 self.transform_listener.waitForTransform(self.tf_to, self.tf_from, self.timestamp, rospy.Duration(2.0))
+                # print('CIK: After wait')
                 self.cam_translation, self.cam_quaternion = \
                     self.transform_listener.lookupTransform(self.tf_to, self.tf_from, self.timestamp)
             except Exception as err:
@@ -278,6 +281,7 @@ class KinectCameraInterface(ROSCameraInterface):
         ts = message_filters.ApproximateTimeSynchronizer(
             [self.color_subscriber, self.depth_subscriber, self.cam_info_subscriber],
             queue_size=10, slop=0.4)
+        # ts = message_filters.ApproximateTimeSynchronizer([self.color_subscriber, self.depth_subscriber],
         ts.registerCallback(self.callback)
 
         self.rk_logger.info("Subscribed to: ")
@@ -286,6 +290,7 @@ class KinectCameraInterface(ROSCameraInterface):
         self.rk_logger.info(f"  {camera_config.topic_cam_info}")
 
         self.color = None
+        # self.color_timestamp = None
         self.depth = None
         self.cam_info = None
         self.cam_intrinsic = None
@@ -315,6 +320,13 @@ class KinectCameraInterface(ROSCameraInterface):
         """
         return hasattr(self.camera_config, "color_hints") and self.camera_config.color_hints == "compressed"
 
+
+    """
+    TODO make this generic. handle the encoding and order properly.
+    For standard and compressed images.
+    this might also depend on the fix of image_transport_plugins being published as a package.
+    Startpoint can be found at the bottom of this method.
+    """
     def callback(self, color_data, depth_data=None, cam_info=None):
         """
         Process synchronized camera data.
@@ -364,6 +376,7 @@ class KinectCameraInterface(ROSCameraInterface):
         if not self.has_new_data():
             return
 
+        # cas.set(CASViews.TIMESTAMP, self.color_timestamp)
         self.lock.acquire()
 
         if self.camera_config.hi_res_mode:
