@@ -490,22 +490,22 @@ class HandlerRegistry(object):
 
     def __init__(self):
         # handlers to use only for the exact matching class
-        self._primary_handlers: ty.Dict[type, HandlerRegistry.HandlerBase] = {}     # used before normal object pickling
-        self._secondary_handlers: ty.Dict[type, HandlerRegistry.HandlerBase] = {}   # used after normal object pickling
+        self._primary_handlers: ty.Dict[type, 'HandlerRegistry.HandlerBase'] = {}     # used before normal object pickling
+        self._secondary_handlers: ty.Dict[type, 'HandlerRegistry.HandlerBase'] = {}   # used after normal object pickling
 
         # handlers for all subclasses, used only if no normal handler is available
-        self._primary_base_handlers: ty.Dict[type, HandlerRegistry.HandlerBase] = {}    # used before normal object pickling
-        self._secondary_base_handlers: ty.Dict[type, HandlerRegistry.HandlerBase] = {}  # used after normal object pickling
+        self._primary_base_handlers: ty.Dict[type, 'HandlerRegistry.HandlerBase'] = {}    # used before normal object pickling
+        self._secondary_base_handlers: ty.Dict[type, 'HandlerRegistry.HandlerBase'] = {}  # used after normal object pickling
 
     def _get_handler_dicts(self, primary_handler: bool = True) \
-            -> ty.Tuple[ty.Dict[type, HandlerRegistry.HandlerBase], ty.Dict[type, HandlerRegistry.HandlerBase]]:
+            -> ty.Tuple[ty.Dict[type, 'HandlerRegistry.HandlerBase'], ty.Dict[type, 'HandlerRegistry.HandlerBase']]:
         if primary_handler:
             return self._primary_handlers, self._primary_base_handlers
         else:
             return self._secondary_handlers, self._secondary_base_handlers
 
     def get(self, cls_or_name: ty.Union[str, type], primary_handler: bool = True,
-            default: ty.Optional[HandlerRegistry.HandlerBase] = None) -> ty.Optional[HandlerRegistry.HandlerBase]:
+            default: ty.Optional['HandlerRegistry.HandlerBase'] = None) -> ty.Optional['HandlerRegistry.HandlerBase']:
         if is_string(cls_or_name):
             # get class/type
             cls_or_name = module_class_name_to_class(cls_or_name)
@@ -517,7 +517,7 @@ class HandlerRegistry(object):
         handlers, base_handlers = self._get_handler_dicts(primary_handler)
 
         # search for a normal handler
-        handler: ty.Optional[HandlerRegistry.HandlerBase] = handlers.get(cls_or_name)
+        handler: ty.Optional['HandlerRegistry.HandlerBase'] = handlers.get(cls_or_name)
 
         if handler is None or not handler.can_handle(cls_or_name):
             # search for a base class handler
@@ -528,13 +528,13 @@ class HandlerRegistry(object):
         return default if handler is None else handler
 
     def register(self, cls_or_name: ty.Union[str, type],
-                 handler: ty.Optional[HandlerRegistry.HandlerBase] = None,
+                 handler: ty.Optional['HandlerRegistry.HandlerBase'] = None,
                  primary_handler: bool = True,
                  as_normal: bool = True,
-                 as_base: bool = False) -> ty.Optional[ty.Callable[[HandlerRegistry.HandlerBase], HandlerRegistry.HandlerBase]]:
+                 as_base: bool = False) -> ty.Optional[ty.Callable[['HandlerRegistry.HandlerBase'], 'HandlerRegistry.HandlerBase']]:
         if handler is None:
             # use as decorator for 'HandlerBase' class
-            def wrapper(handler_cls: HandlerRegistry.HandlerBase) -> HandlerRegistry.HandlerBase:
+            def wrapper(handler_cls: 'HandlerRegistry.HandlerBase') -> 'HandlerRegistry.HandlerBase':
                 nonlocal cls_or_name, primary_handler, as_normal, as_base
 
                 self.register(cls_or_name, handler=handler_cls, primary_handler=primary_handler,
