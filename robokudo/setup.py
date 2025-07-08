@@ -30,7 +30,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'main = robokudo.scripts.main:main',
+            'main = scripts.main:main',
         ],
     },
 )
