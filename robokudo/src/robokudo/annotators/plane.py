@@ -59,8 +59,6 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
         cas.annotations.append(plane_annotation)
 
-
-
         # Visualization
 
         # a) Show the points on the found plane

@@ -10,6 +10,12 @@ import open3d as o3d
 import py_trees
 import rclpy
 from rclpy.node import Node
+from semantic_world.prefixed_name import PrefixedName
+
+from robokudo.world import world, root
+from semantic_world.world_entity import Body
+from semantic_world.connections import Connection6DoF
+from semantic_world.geometry import Box, TransformationMatrix, Scale
 
 from matplotlib import pyplot as plt
 from scipy.spatial.transform import Rotation as R
@@ -232,6 +238,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypothesis.points = cluster_cloud
             object_hypothesis.point_indices = [cluster_indices_in_outlier_cloud]
 
+
             object_hypothesis.id = cluster_idx
             (object_hypothesis.roi, full_mask_cluster) = \
                 generate_roi_with_mask_from_points(image_height=height, image_width=width,
@@ -240,6 +247,18 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
                                                    color2depth_ratio=color2depth_ratio)
             # Add the image pixel belonging to the cluster to the mask containing all found objects
             vis_mask[full_mask_cluster == 255] = 255
+
+            # TODO: Is there any way around only adding an object once? Should a new world be created on each pipeline run?
+            try:
+                world.get_body_by_name(PrefixedName(f"{object_hypothesis.id}", prefix=self.name))
+            except KeyError:
+                oh_body = Body(name=PrefixedName(f"{object_hypothesis.id}", prefix=self.name), collision=[
+                    Box(origin=TransformationMatrix.from_xyz_rpy(), scale=Scale(0.25, 0.25, 0.25))])
+
+                with world.modify_world():
+                    world.add_body(oh_body)
+                    c_root_plane = Connection6DoF(parent=root, child=oh_body, _world=world)
+                    world.add_connection(c_root_plane)
 
             self.get_cas().annotations.append(object_hypothesis)
             object_hypotheses.append(object_hypothesis)

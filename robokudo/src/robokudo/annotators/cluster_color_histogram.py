@@ -1,11 +1,10 @@
 import copy
+import math
 from timeit import default_timer
 
 import cv2
 import numpy as np
 import numpy.typing as npt
-
-import math
 import py_trees
 from matplotlib import pyplot as plt
 
@@ -63,7 +62,7 @@ class ClusterColorHistogramAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
     def create_color_histogram_annotations(self, color: npt.NDArray):
         """
@@ -132,7 +131,7 @@ class ClusterColorHistogramAnnotator(robokudo.annotators.core.BaseAnnotator):
             img = np.fromstring(fig.canvas.tostring_rgb(), dtype=np.uint8, sep='')
             img = img.reshape(fig.canvas.get_width_height()[::-1] + (3,))
             img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
-            plt.cla() # cleanup figures
+            plt.cla()  # cleanup figures
             return img
 
         return None

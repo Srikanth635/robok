@@ -1,15 +1,16 @@
-import py_trees.composites
-
 import robokudo.analysis_engine
 import robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform
 import robokudo.idioms
 import robokudo.io.camera_interface
 import robokudo.pipeline
+from robokudo.annotators.cluster_color import ClusterColorAnnotator
+from robokudo.annotators.cluster_color_histogram import ClusterColorHistogramAnnotator
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
+from robokudo.annotators.world_validator import WorldValidator
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -34,6 +35,9 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
             PointcloudCropAnnotator(),
             PlaneAnnotator(),
             PointCloudClusterExtractor(),
+            ClusterColorAnnotator(),
+            ClusterColorHistogramAnnotator(),
+            WorldValidator(),
             # Additional annotators (e.g., QueryAnnotator, ActionServerCheck) can be added if needed.
         ])
         return seq
