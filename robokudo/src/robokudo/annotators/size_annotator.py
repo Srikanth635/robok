@@ -42,7 +42,7 @@ class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
-    def update(self) -> py_trees.Status:
+    def update(self) -> py_trees.common.Status:
         start_timer = default_timer()
         vis_geometries = [self.get_cas().get_copy(CASViews.CLOUD)]
         object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
@@ -61,7 +61,7 @@ class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
             except Exception as e:
                 self.rk_logger.warning(f"Couldn't find camera viewpoint in the CAS."
                                        f"Fail. Error: {e}")
-                return py_trees.Status.FAILURE
+                return py_trees.common.Status.FAILURE
 
             # Project cluster points to 2d (onto the world plane with z as the normal)
 
@@ -150,4 +150,4 @@ class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         self.get_annotator_output_struct().set_image(visualization_img)
         self.get_annotator_output_struct().set_geometries(vis_geometries)
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

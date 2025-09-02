@@ -78,7 +78,7 @@ class SemanticWorldAdapter:
         self.root = Body(name=PrefixedName(name='root', prefix='world'))  # Use Prefix "RoboKudo"?
 
         # Map of annotator type to shape conversion function
-        self.ann_to_shape_map: dict[type, Callable[[int, Annotation], ShapeSW]] = {  # type: ignore[assignment]
+        self.ann_to_shape_map: dict[type, Callable[[Annotation], ShapeSW]] = {  # type: ignore[assignment]
             BoundingBox3DAnnotation: self.boundingbox3d_to_sw_shape,
         }
 
@@ -96,6 +96,9 @@ class SemanticWorldAdapter:
         self.world = World()
         self.root = Body(name=PrefixedName(name='root', prefix='world'))  # Use Prefix "RoboKudo"?
 
+    def apply_diffs(self, diffs: list) -> None:
+        pass
+
     def can_convert_to_shape(self, annotation: type) -> bool:
         """Checks whether it is possible to convert the given type to a Shape using the adapter.
 
@@ -106,7 +109,7 @@ class SemanticWorldAdapter:
         """
         return type(annotation) in self.ann_to_shape_map
 
-    def convert_to_shape(self, id: int, annotation: Annotation) -> ShapeSW:
+    def convert_to_shape(self, annotation: Annotation) -> ShapeSW:
         """Converts the given annotation to a Shape.
 
         :type annotation: Annotation
@@ -117,7 +120,7 @@ class SemanticWorldAdapter:
         constr = self.ann_to_shape_map.get(type(annotation), None)
         if constr is None:
             raise ValueError(f"no converter available for {type(annotation)}")
-        return constr(id, annotation)
+        return constr(annotation)
 
     def can_convert_to_view(self, annotation: type) -> bool:
         """Checks whether it is possible to convert the given type to a View using the adapter.
@@ -129,11 +132,13 @@ class SemanticWorldAdapter:
         """
         return type(annotation) in self.ann_to_view_map
 
-    def convert_to_view_on(self, body: Body, id: int, annotation: Annotation) -> View:
+    def convert_to_view_on(self, body: Body, identifier: int, annotation: Annotation) -> View:
         """Converts the given annotation to a View.
 
         :type body: Body
         :param body: The body to create the view on.
+        :type identifier: int
+        :param identifier: A unique id for the PrefixedName of the view.
         :type annotation: Annotation
         :param annotation: The annotation to convert to a View on the body.
         :rtype: View
@@ -142,7 +147,7 @@ class SemanticWorldAdapter:
         constr = self.ann_to_view_map.get(type(annotation), None)
         if constr is None:
             raise ValueError(f"no converter available for {type(annotation)}")
-        return constr(body, id, annotation)
+        return constr(body, identifier, annotation)
 
     def object_hypothesis_to_sw(self, oh: ObjectHypothesis) -> bool:
         """Converts an object hypothesis and all its annotations to a Views and Shapes and adds them to the world.
@@ -175,11 +180,11 @@ class SemanticWorldAdapter:
         # Convert all annotations if possible
         for identifier, annotation in enumerate(oh.annotations):
             if self.can_convert_to_shape(annotation):
-                shape = self.convert_to_shape(id=identifier, annotation=annotation)
+                shape = self.convert_to_shape(annotation=annotation)
                 shapes.append(shape)
             elif self.can_convert_to_view(annotation):
                 self.rk_logger.info(f"converting {type(annotation)} ({identifier})")
-                view = self.convert_to_view_on(body=body, id=identifier, annotation=annotation)
+                view = self.convert_to_view_on(body=body, identifier=identifier, annotation=annotation)
                 views.append(view)
 
         body.visual = shapes  # TODO: Shapes => visual or Shapes => collision?
@@ -205,13 +210,13 @@ class SemanticWorldAdapter:
         raise NotImplementedError()
 
     @staticmethod
-    def classification_to_sw_view(body: Body, id: int, classification: Classification) -> ClassificationView:
+    def classification_to_sw_view(body: Body, identifier: int, classification: Classification) -> ClassificationView:
         """Converts a classification annotation to a Semantic World View on a body.
 
         :type body: Body
         :param body: The body to create the view on.
-        :type id: int
-        :param id: A unique id for the PrefixedName of the view.
+        :type identifier: int
+        :param identifier: A unique id for the PrefixedName of the view.
         :type classification: Classification
         :param classification: The classification annotation to create a view from.
         :rtype: ClassificationView
@@ -219,7 +224,8 @@ class SemanticWorldAdapter:
         """
         return ClassificationView(
             body=body,
-            name=PrefixedName(f"{body.name.name}-Classification-{id}-{classification.source}", prefix="robokudo"),
+            name=PrefixedName(f"{body.name.name}-Classification-{identifier}-{classification.source}",
+                              prefix="robokudo"),
             classification_type=classification.type,
             classname=classification.name,
             confidence=classification.confidence,
@@ -227,13 +233,13 @@ class SemanticWorldAdapter:
         )
 
     @staticmethod
-    def color_histogram_to_sw_view(body: Body, id: int, color_histogram: ColorHistogram) -> ColorHistogramView:
+    def color_histogram_to_sw_view(body: Body, identifier: int, color_histogram: ColorHistogram) -> ColorHistogramView:
         """Converts a color histogram annotation to a Semantic World View on a body.
 
         :type body: Body
         :param body: The body to create the view on.
-        :type id: int
-        :param id: A unique id for the PrefixedName of the view.
+        :type identifier: int
+        :param identifier: A unique id for the PrefixedName of the view.
         :type color_histogram: ColorHistogram
         :param color_histogram: The color histogram annotation to create a view from.
         :rtype: ColorHistogramView A Semantic World View on the body.
@@ -241,19 +247,20 @@ class SemanticWorldAdapter:
         """
         return ColorHistogramView(
             body=body,
-            name=PrefixedName(f"{body.name.name}-ColorHistogram-{id}-{color_histogram.source}", prefix="robokudo"),
+            name=PrefixedName(f"{body.name.name}-ColorHistogram-{identifier}-{color_histogram.source}",
+                              prefix="robokudo"),
             hist=color_histogram.hist,
             normalized=color_histogram.normalized
         )
 
     @staticmethod
-    def semantic_color_to_sw_view(body: Body, id: int, semantic_color: SemanticColor) -> SemanticColorView:
+    def semantic_color_to_sw_view(body: Body, identifier: int, semantic_color: SemanticColor) -> SemanticColorView:
         """Converts a semantic color annotation to a Semantic World View on a body.
 
         :type body: Body
         :param body: The body to create the view on.
-        :type id: int
-        :param id: A unique id for the PrefixedName of the view.
+        :type identifier: int
+        :param identifier: A unique id for the PrefixedName of the view.
         :type semantic_color: SemanticColor
         :param semantic_color: The color annotation to create a view from.
         :rtype: SemanticColorView
@@ -261,19 +268,20 @@ class SemanticWorldAdapter:
         """
         return SemanticColorView(
             body=body,
-            name=PrefixedName(f"{body.name.name}-SemanticColor-{id}-{semantic_color.source}", prefix="robokudo"),
+            name=PrefixedName(f"{body.name.name}-SemanticColor-{identifier}-{semantic_color.source}",
+                              prefix="robokudo"),
             color=semantic_color.color,
             ratio=semantic_color.ratio
         )
 
     @staticmethod
-    def shape_to_sw_view(body: Body, id: int, shape: Shape) -> ShapeView:
+    def shape_to_sw_view(body: Body, identifier: int, shape: Shape) -> ShapeView:
         """Converts a shape annotation to a Semantic World View on a body.
 
         :type body: Body
         :param body: The body to create the view on.
-        :type id: int
-        :param id: A unique id for the PrefixedName of the view.
+        :type identifier: int
+        :param identifier: A unique id for the PrefixedName of the view.
         :type shape: Shape
         :param shape: The shape annotation to create a view from.
         :rtype: ShapeView
@@ -281,7 +289,7 @@ class SemanticWorldAdapter:
         """
         return ShapeView(
             body=body,
-            name=PrefixedName(f"{body.name.name}-Shape-{id}-{shape.source}", prefix="robokudo"),
+            name=PrefixedName(f"{body.name.name}-Shape-{identifier}-{shape.source}", prefix="robokudo"),
             type=shape.type,
             inliers=shape.inliers,
         )

@@ -1,23 +1,14 @@
 import copy
-from queue import Queue
 from timeit import default_timer
-from rclpy.logging import get_logger
-import threading
+
 import cv2
 import numpy
 import numpy as np
 import open3d as o3d
 import py_trees
 import rclpy
-from rclpy.node import Node
-from semantic_world.prefixed_name import PrefixedName
-
-from robokudo.world import world, root
-from semantic_world.world_entity import Body
-from semantic_world.connections import Connection6DoF
-from semantic_world.geometry import Box, TransformationMatrix, Scale
-
 from matplotlib import pyplot as plt
+from rclpy.logging import get_logger
 from scipy.spatial.transform import Rotation as R
 
 import robokudo.annotators
@@ -27,9 +18,9 @@ import robokudo.types.annotation
 import robokudo.types.cv
 import robokudo.types.scene
 import robokudo.utils.annotator_helper
+import robokudo.utils.error_handling
 import robokudo.utils.o3d_helper
 import robokudo.utils.transform
-import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 
 DILATION_KERNEL = np.ones((3, 3), np.uint8)
@@ -114,7 +105,6 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
     def __init__(self, name="PointCloudClusterExtractor", descriptor=Descriptor()):
         super().__init__(name, descriptor)
 
-
     def points_and_indices_from_plane(self, plane_model: robokudo.types.annotation.Plane,
                                       cloud: o3d.geometry.PointCloud) -> tuple:
         """
@@ -176,8 +166,6 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
 
         return plane_obb, on_plane_obb, on_plane_cloud, on_plane_cloud_indices, outlier_cloud
 
-
-
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
 
@@ -238,7 +226,6 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             object_hypothesis.points = cluster_cloud
             object_hypothesis.point_indices = [cluster_indices_in_outlier_cloud]
 
-
             object_hypothesis.id = cluster_idx
             (object_hypothesis.roi, full_mask_cluster) = \
                 generate_roi_with_mask_from_points(image_height=height, image_width=width,
@@ -249,16 +236,16 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             vis_mask[full_mask_cluster == 255] = 255
 
             # TODO: Is there any way around only adding an object once? Should a new world be created on each pipeline run?
-            try:
-                world.get_body_by_name(PrefixedName(f"{object_hypothesis.id}", prefix=self.name))
-            except KeyError:
-                oh_body = Body(name=PrefixedName(f"{object_hypothesis.id}", prefix=self.name), collision=[
-                    Box(origin=TransformationMatrix.from_xyz_rpy(), scale=Scale(0.25, 0.25, 0.25))])
+            # try:
+            #     world.get_body_by_name(PrefixedName(f"{object_hypothesis.id}", prefix=self.name))
+            # except KeyError:
+            #     oh_body = Body(name=PrefixedName(f"{object_hypothesis.id}", prefix=self.name), collision=[
+            #         Box(origin=TransformationMatrix.from_xyz_rpy(), scale=Scale(0.25, 0.25, 0.25))])
 
-                with world.modify_world():
-                    world.add_body(oh_body)
-                    c_root_plane = Connection6DoF(parent=root, child=oh_body, _world=world)
-                    world.add_connection(c_root_plane)
+            #     with world.modify_world():
+            #         world.add_body(oh_body)
+            #         c_root_plane = Connection6DoF(parent=root, child=oh_body, _world=world)
+            #         world.add_connection(c_root_plane)
 
             self.get_cas().annotations.append(object_hypothesis)
             object_hypotheses.append(object_hypothesis)
@@ -419,5 +406,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.common.Status.SUCCESS
+
+
 """ROS1 TO ROS2 
 ROS2 uses rclpy.logging.get_logger and level is compared with a debug severity"""
