@@ -34,7 +34,7 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
 
         # Check if we have to render something
         if self.update_output:
-            print("Updating output")
+            # print("Updating output")
             self.update_output = False
             # 2D imshow output
 
@@ -44,7 +44,7 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
                 # This might happen in dynamic perception pipelines, where annotators have not been set up
                 # during construction of the tree AND don't generate image outputs.
                 # Create an empty image to show in the visualizer
-                print(f"No visual output for annotator {active_annotator_instance.name}")
+                # print(f"No visual output for annotator {active_annotator_instance.name}")
                 img = numpy.zeros((640, 480, 3), dtype="uint8")
             else:
                 img = annotator_outputs.outputs[active_annotator_instance.name].image
@@ -56,10 +56,10 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
                                                   0.5,
                                                   (0, 255, 0),
                                                   2)
-            print(f"Displaying image for {active_annotator_instance.name}")
+            # print(f"Displaying image for {active_annotator_instance.name}")
 
             window_title = self.window_title()
-            print(f"Window title: {window_title}")
+            # print(f"Window title: {window_title}")
             cv2.namedWindow(window_title)
             cv2.setMouseCallback(window_title, self.mouse_callback_cv)
             cv2.imshow(window_title, img_with_annotator_text)
@@ -133,7 +133,7 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
         :param key: An ASCII char
         :return: false if GUI reports abort (right now this only happens when ESC is pressed)
         """
-        print(f"Key pressed: {key}")
+        # print(f"Key pressed: {key}")
         vis_state: Visualizer.SharedState = self.shared_visualizer_state
         active_annotator_instance: BaseAnnotator = vis_state.active_annotator
         annotator_list = self.pipeline.get_annotators()
@@ -153,7 +153,7 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
             else:
                 vis_state.active_annotator_i = len(annotator_list) - 1
             self.shared_visualizer_state.notify_observers()
-            print(f"Left arrow key pressed. Active annotator: {vis_state.active_annotator.name}")
+            # print(f"Left arrow key pressed. Active annotator: {vis_state.active_annotator.name}")
             return True
 
         if key == 83 or key == 110:  # right arrow
@@ -161,7 +161,7 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
                 if vis_state.active_annotator_i == len(annotator_list) - 1 else vis_state.active_annotator_i + 1
             vis_state.active_annotator = annotator_list[vis_state.active_annotator_i]
             self.shared_visualizer_state.notify_observers()
-            print(f"Right arrow key pressed. Active annotator: {vis_state.active_annotator.name}")
+            # print(f"Right arrow key pressed. Active annotator: {vis_state.active_annotator.name}")
             return True
 
         if key == 32:  # space

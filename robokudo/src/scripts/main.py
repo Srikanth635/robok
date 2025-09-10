@@ -50,11 +50,11 @@ def run_ae(ae_name: str,
     def tick_tree():
         nonlocal tick_count
         try:
-            logger.warning(f"--------- Tick {tick_count} ---------")
+            logger.debug(f"--------- Tick {tick_count} ---------")
             start = timer()
             ae_root.tick()
             end = timer()
-            logger.warning(f"Tick took {end - start:.4f} seconds")
+            logger.debug(f"Tick took {end - start:.4f} seconds")
             if ae_root.root.children and ae_root.root.children[0].status == py_trees.common.Status.FAILURE:
                 # If your top-level child fails, maybe shut down
                 rclpy.shutdown()
