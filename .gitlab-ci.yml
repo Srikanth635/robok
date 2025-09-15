@@ -1,4 +1,4 @@
-image: osrf/ros:iron-desktop
+image: osrf/ros:jazzy-desktop
 
 default:
   tags:
@@ -51,7 +51,7 @@ run:
     - source install/setup.bash
   script:
     - cd ~
-    - ls -hal 
+    - ls -hal
     - cat .profile || true
     - env
     - cat ~/.bashrc || true
