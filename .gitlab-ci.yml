@@ -37,14 +37,14 @@ run:
     - mkdir -p ~/robokudo_ws/src
     - cd ~/robokudo_ws/src
     - ln -s /builds/robokudo/robokudo
-    - cd ~/robokudo_ws
-    - rosdep update && rosdep install -y --from-paths src --ignore-src
     - cd ~/robokudo_ws/src/robokudo
     - git submodule init
-    - git submodule update
+    - git submodule update --remote --recursive
     - ls -hal
     - python3 -m pip install --upgrade pip
     - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
+    - cd ~/robokudo_ws
+    - rosdep update && rosdep install -y --from-paths src --ignore-src
     - cd ~/robokudo_ws/src; git clone https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
     - cd ~/robokudo_ws
     - colcon build --symlink-install
