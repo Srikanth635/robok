@@ -378,7 +378,7 @@ class NaivePointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator
             self.get_logger().warning(f"No Clusters have been found.")
             end_timer = default_timer()
             self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-            return py_trees.Status.FAILURE
+            return py_trees.common.Status.FAILURE
 
         ##### Visualization
         # 3D

@@ -1,20 +1,16 @@
-import copy
-import logging
 from timeit import default_timer
 
 import cv2
+import open3d as o3d
 import py_trees
-from matplotlib import pyplot as plt
 
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
-from robokudo.cas import CASViews
-import open3d as o3d
-import numpy
-
-from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 import robokudo.utils.annotator_helper
+from robokudo.cas import CASViews
+from robokudo.utils.o3d_helper import get_mask_from_pointcloud
+
 
 class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
     """
@@ -44,7 +40,6 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
 
-
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
         start_timer = default_timer()
@@ -69,7 +64,7 @@ class PointcloudCropAnnotator(robokudo.annotators.core.BaseAnnotator):
             except Exception as e:
                 self.rk_logger.warning(f"Couldn't find camera viewpoint in the CAS and relative_to_world is true. "
                                        f"Fail. Error: {e}")
-                return py_trees.Status.FAILURE
+            return py_trees.common.Status.FAILURE
 
         #
         # Crop the point cloud

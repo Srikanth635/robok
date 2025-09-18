@@ -2,21 +2,18 @@ import copy
 from timeit import default_timer
 
 import cv2
+import numpy
 import numpy as np
+import open3d as o3d
 import py_trees
 import rospy
-import numpy
-
-import open3d as o3d
+from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
 
 import robokudo
 import robokudo.annotators.core
+import robokudo.types.annotation
 import robokudo.utils.error_handling
 from robokudo.cas import CASViews
-
-from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
-
-import robokudo.types.annotation
 from robokudo.utils.transform import get_rotation_matrix_from_euler_angles
 
 
@@ -226,4 +223,4 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

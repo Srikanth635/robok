@@ -1,27 +1,24 @@
-import sys
-
 from timeit import default_timer
 
 import numpy
 import numpy as np
 import open3d as o3d
 import py_trees
-import rclpy
-import robokudo.types.scene
-import robokudo.io.tf_listener_proxy
+from scipy.spatial.transform import Rotation as R
 
+import robokudo.annotators
 import robokudo.annotators.core
+import robokudo.io.tf_listener_proxy
 import robokudo.semantic_map
+import robokudo.types.annotation
+import robokudo.types.scene
 import robokudo.utils.error_handling
 import robokudo.utils.transform
 from robokudo.cas import CASViews
 from robokudo.utils.module_loader import ModuleLoader
 from robokudo.utils.semantic_map import get_obb_from_semantic_map_region_in_cam_coordinates, \
     get_obb_from_semantic_map_region_with_transform_matrix
-from scipy.spatial.transform import Rotation as R
 
-import robokudo.annotators
-import robokudo.types.annotation
 
 class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
     """
@@ -35,8 +32,9 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
             def __init__(self):
                 self.world_frame_name = "map"
                 self.semantic_map_ros_package = "robokudo"
-                self.semantic_map_name = "semantic_map_iai_kitchen" # should be in descriptors/semantic_maps/
-                self.active_region = "" #a string that does not define a specific region but can be used to check the active regions
+                self.semantic_map_name = "semantic_map_iai_kitchen"  # should be in descriptors/semantic_maps/
+                self.active_region = ""  # a string that does not define a specific region but can be used to check the active regions
+
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="RegionFilter", descriptor=Descriptor()):
@@ -76,7 +74,6 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 except KeyError as ke:
                     raise Exception(f"Couldn't find requested location {queried_location} in semantic map")
 
-
         visualized_geometries = []
         filtered_indices = set()
 
@@ -103,7 +100,8 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 # creates a PoseAnnotation
                 pose = robokudo.types.annotation.PoseAnnotation()
                 pose.translation = [region.position_x, region.position_y, region.position_z]
-                pose.translation = [region.orientation_x, region.orientation_y, region.orientation_z, region.orientation_w]
+                pose.translation = [region.orientation_x, region.orientation_y, region.orientation_z,
+                                    region.orientation_w]
 
                 region_hypothesis.annotations.append(pose)
 
@@ -115,7 +113,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 newest = rospy.Time(0)
                 try:
                     transform_listener.waitForTransform("/" + self.world_frame_name, region.frame_id, newest,
-                                                             rospy.Duration(2.0))
+                                                        rospy.Duration(2.0))
 
                     translation_region_frame, rotation_region_frame = \
                         transform_listener.lookupTransform("/" + self.world_frame_name, region.frame_id, newest)
@@ -128,7 +126,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 # get transformation of cam to world
                 st = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
                 camera_translation = st.translation
-                camera_rotation =st.rotation
+                camera_rotation = st.rotation
 
                 translation_region_frame = np.array(translation_region_frame)
                 rotation_region_frame = np.array(
@@ -140,11 +138,14 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
 
                 # calculate transformation matrix
                 matrix_region_frame_to_world_frame = R.from_quat(rotation_region_frame).as_matrix()
-                matrix_region_frame_to_world_frame = np.hstack((matrix_region_frame_to_world_frame, translation_region_frame.reshape(-1, 1)))
-                matrix_region_frame_to_world_frame = np.vstack((matrix_region_frame_to_world_frame, np.array([0, 0, 0, 1])))
+                matrix_region_frame_to_world_frame = np.hstack(
+                    (matrix_region_frame_to_world_frame, translation_region_frame.reshape(-1, 1)))
+                matrix_region_frame_to_world_frame = np.vstack(
+                    (matrix_region_frame_to_world_frame, np.array([0, 0, 0, 1])))
 
                 matrix_camera_to_world_frame = R.from_quat(rotation_camera).as_matrix()
-                matrix_camera_to_world_frame = np.hstack((matrix_camera_to_world_frame, translation_camera.reshape(-1, 1)))
+                matrix_camera_to_world_frame = np.hstack(
+                    (matrix_camera_to_world_frame, translation_camera.reshape(-1, 1)))
                 matrix_camera_to_world_frame = np.vstack((matrix_camera_to_world_frame, np.array([0, 0, 0, 1])))
 
                 # invert cam to world transformation
@@ -155,12 +156,13 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
 
                 transform_matrix = matrix_region_frame_to_camera
                 obb = get_obb_from_semantic_map_region_with_transform_matrix(region,
-                                                                          transform_matrix)
+                                                                             transform_matrix)
 
                 # Create a PoseAnnotation
                 region_position_in_region_frame = np.array([region.position_x, region.position_y, region.position_z, 1])
                 # calculate region position in world frame
-                region_position_in_world_frame = np.dot(matrix_region_frame_to_world_frame, region_position_in_region_frame)
+                region_position_in_world_frame = np.dot(matrix_region_frame_to_world_frame,
+                                                        region_position_in_region_frame)
                 x_transformed, y_transformed, z_transformed, _ = region_position_in_world_frame
 
                 rotation_region_frame_quat = R.from_quat(
@@ -171,7 +173,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 rotation_world_frame_list = rotation_world_frame_quat.tolist()
 
                 pose = robokudo.types.annotation.PoseAnnotation()
-                pose.translation =[x_transformed, y_transformed, z_transformed]
+                pose.translation = [x_transformed, y_transformed, z_transformed]
                 pose.rotation = rotation_world_frame_list
 
                 region_hypothesis.annotations.append(pose)
@@ -188,7 +190,6 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
             region_hypothesis.name = region.name
             self.get_cas().annotations.append(region_hypothesis)
 
-
             visualized_geometries.append({"name": region.name, "geometry": obb})
 
         # Place the filtered PointCloud into the CAS, overwriting the previous one
@@ -204,4 +205,4 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

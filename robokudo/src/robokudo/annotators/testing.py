@@ -45,7 +45,7 @@ class SlowAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
         self.feedback_message = "SlowAnnotator was successful."
 
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
 
 class EmptyAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -59,7 +59,7 @@ class EmptyAnnotator(robokudo.annotators.core.BaseAnnotator):
         vis = numpy.zeros((640, 480, 3), dtype="uint8")
         self.get_annotator_output_struct().set_image(vis)
 
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
 
 class FailingAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -186,4 +186,4 @@ class ScopedAnnotator(robokudo.annotators.core.BaseAnnotator):
             cloud = data_to_analyze[CASViews.CLOUD]
             print(f"Cloud points: {len(cloud.points)}")
 
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
