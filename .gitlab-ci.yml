@@ -49,7 +49,7 @@ run:
     - cd ~/robokudo_ws
     - rosdep update && rosdep install -y --from-paths src --ignore-src
     # Prepare workspace
-    - cd ~/robokudo_ws/src; git clone https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
+    - cd ~/robokudo_ws/src; git clone -b ros2_iron https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
     - cd ~/robokudo_ws
     - python3 -m colcon build --symlink-install
     - source install/setup.bash
