@@ -41,8 +41,9 @@ run:
     - git submodule update --remote --recursive
     - ls -hal
     # Create virtualenv with dependencies
+    - export WORKON_HOME=~/venvs
+    - mkdir -p $WORKON_HOME
     - source /usr/share/virtualenvwrapper/virtualenvwrapper.sh
-    - mkdir -p ~/venvs
     - mkvirtualenv robokudo --system-site-packages
     - workon robokudo
     - python3 -m pip install --upgrade pip
