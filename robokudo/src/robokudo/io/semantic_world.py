@@ -1,328 +1,404 @@
-from dataclasses import dataclass
-from typing import Callable, Any
+import copy
+import dataclasses
+import uuid
 
-from rclpy.logging import get_logger
-from semantic_world.connections import Connection6DoF
-from semantic_world.geometry import BoundingBox
-from semantic_world.geometry import Shape as ShapeSW
-from semantic_world.prefixed_name import PrefixedName
+from robokudo.utils.comparators import TranslationComparator, ClassnameComparator, SizeComparator, \
+    HistogramComparator, SemanticColorComparator, RoiComparator, AdditionalDataComparator
+from semantic_world.datastructures.prefixed_name import PrefixedName
+from semantic_world.spatial_types import TransformationMatrix
 from semantic_world.world import World
-from semantic_world.world_entity import Body, View
-
-import robokudo.types.cv
-from robokudo.types.annotation import Classification, Shape, SemanticColor, ColorHistogram, BoundingBox3DAnnotation, \
-    PoseAnnotation
-from robokudo.types.core import Annotation
-from robokudo.types.scene import ObjectHypothesis, HumanHypothesis, RegionHypothesis
+from semantic_world.world_description.connections import Connection6DoF
+from semantic_world.world_description.geometry import Box, Scale, Shape
+from semantic_world.world_description.world_entity import Body, View
 
 
-@dataclass(unsafe_hash=True)
-class ObjectView(View):
-    """The semantic world representation of a RoboKudo ObjectHypothesis.
+@dataclasses.dataclass(unsafe_hash=True)
+class Cup(View):
+    pass
 
-    :type body: Body
-    :param body: The body that this view extends semantically.
-    :type points: list
-    :param points: The points of the ObjectHypothesis.
-    :type point_indices: list
-    :param point_indices: The point indices of the ObjectHypothesis.
-    :type roi: robokudo.types.cv.ImageROI
-    :param roi: The ROI of the ObjectHypothesis.
-    """
+
+@dataclasses.dataclass(unsafe_hash=True)
+class Milk(View):
+    pass
+
+
+@dataclasses.dataclass(unsafe_hash=True)
+class Bueno(View):
+    pass
+
+
+@dataclasses.dataclass(unsafe_hash=True)
+class Salt(View):
+    pass
+
+
+@dataclasses.dataclass(unsafe_hash=True)
+class Cornflakes(View):
+    pass
+
+
+@dataclasses.dataclass
+class Object:
+    data: dict
+
+
+@dataclasses.dataclass
+class TrackedObject:
+    obj: Object
     body: Body
-    points: list
-    point_indices: list
-    roi: robokudo.types.cv.ImageROI  # TODO: Will this have to be converted further?
+    views: list
+    conns: list
+    uid: uuid.UUID = dataclasses.field(default_factory=lambda: uuid.uuid4())
 
 
-@dataclass(unsafe_hash=True)
-class ClassificationView(View):
-    """The semantic world representation of a RoboKudo Classification annotation."""
-    body: Body
-    classification_type: str
-    classname: str
-    confidence: float
-    class_id: int
+class AddBodyCommand:
+    # def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, connection):
+    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body):
+        self.adapter = adapter
+        self.body = body
+        self.connection = None
+        # self.connection = connection
+
+    def apply(self, world):
+        with self.adapter.world.modify_world():
+            self.connection = Connection6DoF(parent=self.adapter.root, child=self.body, _world=self.adapter.world)
+            self.adapter.world.add_connection(self.connection)
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            self.adapter.world.remove_connection(self.connection)
+            self.adapter.world.remove_kinematic_structure_entity(self.body)
 
 
-@dataclass(unsafe_hash=True)
-class ColorHistogramView(View):
-    """The semantic world representation of a RoboKudo ColorHistogram annotation."""
-    body: Body
-    hist: Any  # TODO: Type properly
-    normalized: bool
+class RemoveBodyCommand:
+    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, connections):
+        self.adapter = adapter
+        self.body = body
+        self.connections = connections
+
+    def apply(self, world):
+        with self.adapter.world.modify_world():
+            for connection in self.connections:
+                self.adapter.world.remove_connection(connection)
+            self.adapter.world.remove_kinematic_structure_entity(self.body)
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            for connection in self.connections:
+                self.adapter.world.add_connection(connection)
 
 
-@dataclass(unsafe_hash=True)
-class SemanticColorView(View):
-    """The semantic world representation of a RoboKudo SemanticColor annotation."""
-    body: Body
-    color: str
-    ratio: float
+class AddViewCommand:
+    def __init__(self, adapter: 'SemanticWorldAdapter', view: View):
+        self.adapter = adapter
+        self.view = view
+
+    def apply(self, world):
+        with self.adapter.world.modify_world():
+            self.adapter.world.add_view(self.view)
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            self.adapter.world.remove_view(self.view)
 
 
-@dataclass(unsafe_hash=True)
-class ShapeView(View):
-    """The semantic world representation of a RoboKudo Shape annotation."""
-    body: Body
-    type: str
-    inliers: list
+class UpdateViewCommand:
+    def __init__(self, adapter: 'SemanticWorldAdapter', old_view: View, new_view: View):
+        self.adapter = adapter
+        self.view = old_view
+        self.old_view = copy.deepcopy(old_view)
+        self.new_view = new_view
+
+    def apply(self, world):
+        # with self.adapter.world.modify_world():
+        raise NotImplementedError("view updates are currently not implemented")
+
+    def undo(self):
+        # with self.adapter.world.modify_world():
+        raise NotImplementedError("view updates are currently not implemented")
+
+
+class RemoveViewCommand:
+    def __init__(self, adapter: 'SemanticWorldAdapter', view: View):
+        self.adapter = adapter
+        self.view = view
+
+    def apply(self, world):
+        with self.adapter.world.modify_world():
+            self.adapter.world.remove_view(self.view)
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            self.adapter.world.add_view(self.view)
+
+
+class AddCollisionCommand:
+    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, new_collision: Shape):
+        self.adapter = adapter
+        self.body = body
+        self.new_collision = new_collision
+
+    def apply(self, world):
+        with self.adapter.world.modify_world():
+            self.body.collision.append(self.new_collision)
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            self.body.collision.remove(self.new_collision)
+
+
+class UpdateCollisionCommand:
+    def __init__(self, adapter: 'SemanticWorldAdapter', old_collision: Shape, new_collision: Shape):
+        self.adapter = adapter
+        self.collision = old_collision
+        self.old_collision = copy.deepcopy(old_collision)
+        self.new_collision = new_collision
+
+    def apply(self, world):
+        with self.adapter.world.modify_world():
+            self.collision.origin = self.new_collision.origin
+        # TODO: There are more specific collisions that need updates for scale, color etc.
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            self.collision.origin = self.old_collision.origin
+        # TODO: There are more specific collisions that need updates for scale, color etc.
+
+
+class RemoveCollisionCommand:
+    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, old_collision: Shape):
+        self.adapter = adapter
+        self.body = body
+        self.old_collision = old_collision
+
+    def apply(self, world):
+        with self.adapter.world.modify_world():
+            self.body.collision.remove(self.old_collision)
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            self.body.collision.append(self.old_collision)
+
+
+class AddObjectDiff:
+    def __init__(self, adapter: 'SemanticWorldAdapter', new_object: Object):
+        self.adapter = adapter
+        self.new_object = new_object
+        self.tracked_object = self.adapter.object_to_tracked_object(new_object)
+
+        self.commands = list()
+
+        # self.commands.append(AddBodyCommand(self.adapter, self.tracked_object.body, self.tracked_object.conns[0]))
+        self.commands.append(AddBodyCommand(self.adapter, self.tracked_object.body))
+
+        # self.commands.append(
+        #     AddKinematicStructureEntityModification(kinematic_structure_entity=self.tracked_object.body))
+
+        # conn_name = PrefixedName(name=f"{self.adapter.root.name.name}_{self.tracked_object.body.name.name}")
+
+        # dofs = {}
+        # for name in ["x", "y", "z", "qx", "qy", "qz", "qw"]:
+        #     prefixed_name = PrefixedName(name=name, prefix=conn_name.name)
+        #     dof = DegreeOfFreedom(name=prefixed_name)
+
+        #     dofs[name] = dof
+
+        #     self.commands.append(AddDegreeOfFreedomModification(dof=dof))
+
+        # self.commands.append(AddConnectionModification(connection_factory=Connection6DoFFactory(
+        #     name=conn_name,
+        #     parent_name=self.adapter.root.name,
+        #     child_name=self.tracked_object.body.name,
+        #     origin_expression=TransformationMatrix(),
+        #     x_name=dofs["x"].name,
+        #     y_name=dofs["y"].name,
+        #     z_name=dofs["z"].name,
+        #     qx_name=dofs["qx"].name,
+        #     qy_name=dofs["qy"].name,
+        #     qz_name=dofs["qz"].name,
+        #     qw_name=dofs["qw"].name
+        # )))
+
+        for view in self.tracked_object.views:
+            self.commands.append(AddViewCommand(self.adapter, view))
+
+    def apply(self):
+        with self.adapter.world.modify_world():
+            for command in self.commands:
+                command.apply(self.adapter.world)
+        self.adapter.tracked_objects.append(self.tracked_object)
+
+    def undo(self):
+        with self.adapter.world.modify_world():
+            for command in self.commands:
+                command.undo()
+        self.adapter.tracked_objects.remove(self.tracked_object)
+
+
+class UpdateObjectDiff:
+    def __init__(self, adapter: 'SemanticWorldAdapter', old_object: TrackedObject, new_object: Object):
+        self.adapter = adapter
+        self.old_object = old_object
+        self.new_object = new_object
+        self.tracked_object = self.adapter.object_to_tracked_object(new_object)
+
+        self.commands = list()
+
+        # Assume a single simple body as collision for perceived, dynamic objects
+        if len(self.old_object.body.collision) == 0 and len(self.tracked_object.body.collision) == 1:
+            # Add the collision
+            self.commands.append(
+                AddCollisionCommand(self.adapter, self.old_object.body, self.tracked_object.body.collision[0]))
+        elif len(self.old_object.body.collision) == 1 and len(self.tracked_object.body.collision) == 0:
+            # Remove the collision
+            self.commands.append(
+                RemoveCollisionCommand(self.adapter, self.old_object.body, self.old_object.body.collision[0]))
+        elif len(self.old_object.body.collision) == 1 and len(self.tracked_object.body.collision) == 1:
+            # Update the collision
+            self.commands.append(
+                UpdateCollisionCommand(self.adapter, self.old_object.body.collision[0],
+                                       self.tracked_object.body.collision[0]))
+
+    def apply(self):
+        for command in self.commands:
+            command.apply(self.adapter.world)
+
+    def undo(self):
+        for command in self.commands:
+            command.undo()
+
+
+class RemoveObjectDiff:
+    def __init__(self, adapter: 'SemanticWorldAdapter', old_object: TrackedObject):
+        self.adapter = adapter
+        self.old_object = old_object
+
+        self.commands = list()
+
+        self.commands.append(RemoveBodyCommand(adapter, old_object.body, old_object.conns))
+
+        for view in self.old_object.views:
+            self.commands.append(RemoveViewCommand(adapter, view))
+
+    def apply(self):
+        for command in self.commands:
+            command.apply(self.adapter.world)
+        self.adapter.tracked_objects.remove(self.old_object)
+
+    def undo(self):
+        for command in self.commands:
+            command.undo()
+        self.adapter.tracked_objects.append(self.old_object)
 
 
 class SemanticWorldAdapter:
-    """A conversion adapter to convert objects from RoboKudo to Semantic World."""
+    """Class to convert RoboKudo concepts to the SemanticWorld."""
 
     def __init__(self):
-        """Constructs a new SemanticWorldAdapter."""
         self.world = World()  # Adapter holds the main world instance
         self.root = Body(name=PrefixedName(name='root', prefix='world'))  # Use Prefix "RoboKudo"?
 
-        # Map of annotator type to shape conversion function
-        self.ann_to_shape_map: dict[type, Callable[[Annotation], ShapeSW]] = {  # type: ignore[assignment]
-            BoundingBox3DAnnotation: self.boundingbox3d_to_sw_shape,
-        }
-
-        # Map of annotator type to view conversion function
-        self.ann_to_view_map: dict[type, Callable[[Body, int, Annotation], View]] = {  # type: ignore[assignment]
-            Classification: self.classification_to_sw_view,
-            ColorHistogram: self.color_histogram_to_sw_view,
-            SemanticColor: self.semantic_color_to_sw_view,
-            Shape: self.shape_to_sw_view
-        }
-
-        self.rk_logger = get_logger(robokudo.defs.PACKAGE_NAME)
-
-    def reset(self) -> None:
-        self.world = World()
-        self.root = Body(name=PrefixedName(name='root', prefix='world'))  # Use Prefix "RoboKudo"?
-
-    def apply_diffs(self, diffs: list) -> None:
-        pass
-
-    def can_convert_to_shape(self, annotation: type) -> bool:
-        """Checks whether it is possible to convert the given type to a Shape using the adapter.
-
-        :type annotation: type
-        :param annotation: The annotation type for which to check.
-        :rtype: bool
-        :returns: Whether the annotation can be converted to a Shape using the adapter.
-        """
-        return type(annotation) in self.ann_to_shape_map
-
-    def convert_to_shape(self, annotation: Annotation) -> ShapeSW:
-        """Converts the given annotation to a Shape.
-
-        :type annotation: Annotation
-        :param annotation: The annotation to convert.
-        :rtype: Shape The converted annotation.
-        :returns: The annotation as its Shape representation.
-        """
-        constr = self.ann_to_shape_map.get(type(annotation), None)
-        if constr is None:
-            raise ValueError(f"no converter available for {type(annotation)}")
-        return constr(annotation)
-
-    def can_convert_to_view(self, annotation: type) -> bool:
-        """Checks whether it is possible to convert the given type to a View using the adapter.
-
-        :type annotation: type
-        :param annotation: The annotation type for which to check.
-        :rtype: bool Whether the annotation can be converted to a View using the adapter.
-        :returns: Whether the annotation can be converted to a View using the adapter.
-        """
-        return type(annotation) in self.ann_to_view_map
-
-    def convert_to_view_on(self, body: Body, identifier: int, annotation: Annotation) -> View:
-        """Converts the given annotation to a View.
-
-        :type body: Body
-        :param body: The body to create the view on.
-        :type identifier: int
-        :param identifier: A unique id for the PrefixedName of the view.
-        :type annotation: Annotation
-        :param annotation: The annotation to convert to a View on the body.
-        :rtype: View
-        :returns: The annotation as its View representation.
-        """
-        constr = self.ann_to_view_map.get(type(annotation), None)
-        if constr is None:
-            raise ValueError(f"no converter available for {type(annotation)}")
-        return constr(body, identifier, annotation)
-
-    def object_hypothesis_to_sw(self, oh: ObjectHypothesis) -> bool:
-        """Converts an object hypothesis and all its annotations to a Views and Shapes and adds them to the world.
-
-        :type oh: ObjectHypothesis
-        :param oh: The object hypothesis to convert.
-        :rtype: bool
-        :returns: Whether the world is still valid after conversion.
-        """
-        views = []
-        shapes = []
-
-        # An object is represented through a body
-        body = Body(
-            name=PrefixedName(f"{oh.id}", prefix="robokudo"),
-            visual=[],
-            collision=[]
-        )
-
-        # An ObjectView adds more information about the object and its type
-        view = ObjectView(
-            name=PrefixedName(f"{body.name.name}-Object-{oh.source}", prefix="robokudo"),
-            body=body,
-            points=oh.points,
-            point_indices=oh.point_indices,
-            roi=oh.roi,
-        )
-        views.append(view)
-
-        # Convert all annotations if possible
-        for identifier, annotation in enumerate(oh.annotations):
-            if self.can_convert_to_shape(annotation):
-                shape = self.convert_to_shape(annotation=annotation)
-                shapes.append(shape)
-            elif self.can_convert_to_view(annotation):
-                self.rk_logger.info(f"converting {type(annotation)} ({identifier})")
-                view = self.convert_to_view_on(body=body, identifier=identifier, annotation=annotation)
-                views.append(view)
-
-        body.visual = shapes  # TODO: Shapes => visual or Shapes => collision?
-
         with self.world.modify_world():
-            # Add the Object itself
-            self.world.add_body(body)
-            c_root_oh = Connection6DoF(parent=self.root, child=body, _world=self.world)
-            self.world.add_connection(c_root_oh)
+            self.world.add_kinematic_structure_entity(self.root)
 
-            # Add views for the annotations
-            for view in views:
-                self.world.add_view(view)
+        self.tracked_objects: list[TrackedObject] = list()
 
-        return self.world.validate()
+        self.comparators = {
+            "translation_vector": TranslationComparator(weight=0.4, max_distance=0.5),
+            "class": ClassnameComparator(weight=0.4),
+            "size": SizeComparator(weight=0.2),
+            "color_histogram": HistogramComparator(weight=0.3),
+            "semantic_color": SemanticColorComparator(weight=0.2),
+            "roi": RoiComparator(weight=0)
+        }
 
-    def human_hypothesis_to_sw(self, human_hypo: HumanHypothesis) -> bool:
-        """Converts a human hypothesis and all its annotations to a Views and Shapes and adds them to the world."""
-        raise NotImplementedError()
+        self.class_names_to_view = {
+            "Cup": Cup,
+            "Milk": Milk,
+            "Bueno": Bueno,
+            "Salt": Salt,
+            "Cornflakes": Cornflakes,
+        }
 
-    def region_hypothesis_to_sw(self, region_hypo: RegionHypothesis) -> bool:
-        """Converts a region hypothesis and all its annotations to a Views and Shapes and adds them to the world."""
-        raise NotImplementedError()
+    def compute_diffs(self, new_objects: list[Object]) -> list:
+        diffs = []
+        matched_objects: set[uuid.UUID] = set()  # old objects that were already matched to a new object
+        for new_object in new_objects:
+            best_matching_object = None
+            best_matching_confidence = -float("inf")
 
-    @staticmethod
-    def classification_to_sw_view(body: Body, identifier: int, classification: Classification) -> ClassificationView:
-        """Converts a classification annotation to a Semantic World View on a body.
+            for old_object in self.tracked_objects:
+                if old_object.uid in matched_objects:
+                    continue
 
-        :type body: Body
-        :param body: The body to create the view on.
-        :type identifier: int
-        :param identifier: A unique id for the PrefixedName of the view.
-        :type classification: Classification
-        :param classification: The classification annotation to create a view from.
-        :rtype: ClassificationView
-        :returns: A ClassificationView on the body.
-        """
-        return ClassificationView(
+                conf = self.compute_obj_diff(old_object.obj, new_object)
+                if conf > best_matching_confidence:
+                    best_matching_object = old_object
+                    best_matching_confidence = conf
+
+            if best_matching_object is not None and best_matching_confidence > 0.0:
+                diffs.append(
+                    UpdateObjectDiff(self, best_matching_object, new_object)
+                )
+
+                matched_objects.add(best_matching_object.uid)
+            else:
+                diffs.append(
+                    AddObjectDiff(self, new_object)
+                )
+
+        # for obj in self.tracked_objects:
+        #     if obj.uid not in matched_objects:
+        #         diffs.append(RemoveObjectDiff(self, obj))
+        return diffs
+
+    def compute_obj_diff(self, old_object: Object, new_object: Object) -> float:
+        old_data, new_data = old_object.data, new_object.data
+        old_keys, new_keys = set(old_data.keys()), set(new_data.keys())
+        comparable_data = new_keys & old_keys
+        if len(comparable_data) == 0:
+            return 0.0
+
+        total_similarity = 0
+        total_weight = 0
+
+        for key in comparable_data:
+            comparator = self.comparators.get(key, AdditionalDataComparator(1.0))
+            similarity = comparator.compute_similarity(old_data[key], new_data[key])
+
+            total_similarity += comparator.weight * similarity
+            total_weight += comparator.weight
+
+        confidence = total_similarity / total_weight
+        return confidence
+
+    def object_to_tracked_object(self, obj: Object) -> TrackedObject:
+        """Creates a TrackedObject from a RoboKudo object."""
+        body = Body()
+
+        views = list()
+
+        if "translation_vector" in obj.data:
+            vec = obj.data["translation_vector"]
+            body.collision.append(
+                Box(origin=TransformationMatrix.from_xyz_rpy(vec[0], vec[1], vec[2]), scale=Scale(x=1, y=1, z=1))
+            )
+
+        if 'class' in obj.data:
+            view = self.class_to_view(obj.data["class"].classname)
+            views.append(view)
+
+        return TrackedObject(
+            obj=obj,
             body=body,
-            name=PrefixedName(f"{body.name.name}-Classification-{identifier}-{classification.source}",
-                              prefix="robokudo"),
-            classification_type=classification.type,
-            classname=classification.name,
-            confidence=classification.confidence,
-            class_id=classification.class_id
+            views=views,
+            conns=[],
         )
 
-    @staticmethod
-    def color_histogram_to_sw_view(body: Body, identifier: int, color_histogram: ColorHistogram) -> ColorHistogramView:
-        """Converts a color histogram annotation to a Semantic World View on a body.
+    def class_to_view(self, class_name: str) -> View:
+        """Convert a classification name to a SemanticWorld View."""
+        return self.class_names_to_view[class_name]()
 
-        :type body: Body
-        :param body: The body to create the view on.
-        :type identifier: int
-        :param identifier: A unique id for the PrefixedName of the view.
-        :type color_histogram: ColorHistogram
-        :param color_histogram: The color histogram annotation to create a view from.
-        :rtype: ColorHistogramView A Semantic World View on the body.
-        :return: A ColorHistogramView on the body.
-        """
-        return ColorHistogramView(
-            body=body,
-            name=PrefixedName(f"{body.name.name}-ColorHistogram-{identifier}-{color_histogram.source}",
-                              prefix="robokudo"),
-            hist=color_histogram.hist,
-            normalized=color_histogram.normalized
-        )
-
-    @staticmethod
-    def semantic_color_to_sw_view(body: Body, identifier: int, semantic_color: SemanticColor) -> SemanticColorView:
-        """Converts a semantic color annotation to a Semantic World View on a body.
-
-        :type body: Body
-        :param body: The body to create the view on.
-        :type identifier: int
-        :param identifier: A unique id for the PrefixedName of the view.
-        :type semantic_color: SemanticColor
-        :param semantic_color: The color annotation to create a view from.
-        :rtype: SemanticColorView
-        :return: A SemanticColorView on the body.
-        """
-        return SemanticColorView(
-            body=body,
-            name=PrefixedName(f"{body.name.name}-SemanticColor-{identifier}-{semantic_color.source}",
-                              prefix="robokudo"),
-            color=semantic_color.color,
-            ratio=semantic_color.ratio
-        )
-
-    @staticmethod
-    def shape_to_sw_view(body: Body, identifier: int, shape: Shape) -> ShapeView:
-        """Converts a shape annotation to a Semantic World View on a body.
-
-        :type body: Body
-        :param body: The body to create the view on.
-        :type identifier: int
-        :param identifier: A unique id for the PrefixedName of the view.
-        :type shape: Shape
-        :param shape: The shape annotation to create a view from.
-        :rtype: ShapeView
-        :return: A ShapeView on the body.
-        """
-        return ShapeView(
-            body=body,
-            name=PrefixedName(f"{body.name.name}-Shape-{identifier}-{shape.source}", prefix="robokudo"),
-            type=shape.type,
-            inliers=shape.inliers,
-        )
-
-    @staticmethod
-    def boundingbox3d_to_sw_shape(bbox: BoundingBox3DAnnotation) -> BoundingBox:
-        """"""
-        # TODO: Convert to extra bbox class or just BoundingBox provided by SW?
-        pose_x, pose_y, pose_z = bbox.pose.translation
-        rot_x, rot_y, rot_z = bbox.pose.rotation
-
-        min_x = pose_x
-        min_y = pose_y
-        min_z = pose_z
-
-        max_x = pose_x + bbox.x_length
-        max_y = pose_y + bbox.y_length
-        max_z = pose_z + bbox.z_length
-
-        return BoundingBox(
-            min_x=min_x,
-            min_y=min_y,
-            min_z=min_z,
-            max_x=max_x,
-            max_y=max_y,
-            max_z=max_z
-        )
-
-    @staticmethod
-    def pose_to_sw_shape(pose: PoseAnnotation) -> ShapeSW:
-        """"""
-        # TODO: Can a pose be converted on its own?
-        # Pose only provides an origin
-        # SW Collisions require a shape too
-        # Maybe just convert to a TransformationMatrix and add to a shape?
-        raise NotImplementedError()
+    def apply_diffs(self, diffs: list):
+        for diff in diffs:
+            diff.apply()  # TODO: Maybe pass self here instead of the constructor?
