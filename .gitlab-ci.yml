@@ -29,25 +29,33 @@ run:
     - python3 -V
     - pwd
     - find .
-
-    - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-colcon-common-extensions python3-rosdep python3-pip git git-lfs apt-utils curl ros-jazzy-cv-bridge ros-jazzy-tf2-ros cloc
-
+    # Install basic dependencies
+    - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-colcon-common-extensions python3-rosdep python3-pip virtualenvwrapper git git-lfs apt-utils curl cloc ros-jazzy-cv-bridge ros-jazzy-tf2-ros ros-jazzy-py-trees ros-jazzy-py-trees-ros ros-jazzy-py-trees-ros-viewer
     - git lfs install
+    # Create RoboKudo workspace
     - source /opt/ros/jazzy/setup.bash
     - mkdir -p ~/robokudo_ws/src
-    - cd ~/robokudo_ws/src
-    - ln -s /builds/robokudo/robokudo
+    - ln -s /builds/robokudo/robokudo ~/robokudo_ws/src/robokudo
     - cd ~/robokudo_ws/src/robokudo
     - git submodule init
     - git submodule update --remote --recursive
     - ls -hal
+    # Create virtualenv with dependencies
+    - echo "export WORKON_HOME=~/venvs" >> ~/.bashrc
+    - echo "source /usr/share/virtualenvwrapper/virtualenvwrapper.sh" >> ~/.bashrc
+    - source ~/.bashrc
+    - mkdir -p $WORKON_HOME
+    - mkvirtualenv robokudo --system-site-packages
+    - workon robokudo
     - python3 -m pip install --upgrade pip
-    - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
+    - python3 -m pip install -no-cache-dir --upgrade --ignore-installed -r ~/robokudo_ws/src/robokudo/requirements.txt
+    # Install rosdep dependencies
     - cd ~/robokudo_ws
     - rosdep update && rosdep install -y --from-paths src --ignore-src
+    # Prepare workspace
     - cd ~/robokudo_ws/src; git clone https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
     - cd ~/robokudo_ws
-    - colcon build --symlink-install
+    - python3 -m colcon build --symlink-install
     - source install/setup.bash
   script:
     - cd ~
