@@ -4,8 +4,9 @@ numpy>=1.22.3,<2.0.0
 pydot>=1.4.2
 scipy>=1.8.0
 pymongo
-numba
+numba<=0.61.2
 pyyaml
 transforms3d
 opencv-python>=4.11.0.86
 matplotlib
+setuptools<80
