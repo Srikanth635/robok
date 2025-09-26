@@ -11,7 +11,6 @@ from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
-from robokudo.annotators.world_validator import WorldValidator
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -39,7 +38,6 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
             ClusterColorAnnotator(),
             ClusterColorHistogramAnnotator(),
             ClusterPositionAnnotator(),
-            WorldValidator(),
             # Additional annotators (e.g., QueryAnnotator, ActionServerCheck) can be added if needed.
         ])
         return seq
