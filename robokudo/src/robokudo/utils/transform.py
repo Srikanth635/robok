@@ -1,12 +1,10 @@
 import math
 
+import geometry_msgs.msg
 import numpy
 import numpy as np
 import numpy.typing as npt
-from transforms3d.euler import euler2quat, euler2mat, mat2euler
-from transforms3d.quaternions import quat2mat, mat2quat
-
-import geometry_msgs.msg
+from scipy.spatial.transform import Rotation
 
 """
 This module provides conversion methods for usual transformation calculation one has to do.
@@ -26,7 +24,7 @@ def get_pose_from_transform_matrix(transform: npt.NDArray) -> geometry_msgs.msg.
 
     translation = transform[:3, 3]
     rotation = transform[:3, :3]
-    quaternion = mat2quat(rotation)
+    quaternion = Rotation.from_matrix(rotation).as_quat(True)
 
     pose.position.x = translation[0]
     pose.position.y = translation[1]
@@ -51,7 +49,8 @@ def get_transform_matrix_from_pose(pose: geometry_msgs.msg.Pose) -> npt.NDArray:
         pose.orientation.x,
         pose.orientation.y,
         pose.orientation.z,
-        pose.orientation.w, ])
+        pose.orientation.w,
+    ])
 
     translation = numpy.asarray([
         pose.position.x,
@@ -59,10 +58,9 @@ def get_transform_matrix_from_pose(pose: geometry_msgs.msg.Pose) -> npt.NDArray:
         pose.position.z,
     ])
 
-    pose_t = get_transform_matrix(
-        quat2mat(orientation),
-        translation,
-    )
+    r = Rotation.from_quat(orientation).as_matrix()
+
+    pose_t = get_transform_matrix(r, translation)
 
     return pose_t
 
@@ -91,9 +89,20 @@ def get_transform_matrix_from_translation(translation: npt.NDArray) -> npt.NDArr
     return T
 
 
-def get_transform_matrix_for_rotation_around_axis(angle: float, axis: tuple) -> npt.NDArray:
-    return get_transform_matrix_from_q(euler2quat(angle, axis[0], axis[1], axis[2]),
-                                       numpy.asarray([0, 0, 0]))
+def quaternion_about_axis(angle: float, axis: tuple) -> np.ndarray:
+    """
+    ROS1 tf.transformations.quaternion_about_axis replacement
+    Returns quaternion (x,y,z,w) for rotation about axis
+    """
+    axis_normalized = np.array(axis) / np.linalg.norm(axis)
+    rotation_vector = angle * axis_normalized
+    return Rotation.from_rotvec(rotation_vector).as_quat(True)
+
+
+def get_transform_matrix_for_rotation_around_axis(angle: float, axis: tuple) -> np.ndarray:
+    """Create 4x4 transformation matrix for rotation around arbitrary axis"""
+    quat = quaternion_about_axis(angle, axis)
+    return get_transform_matrix_from_q(quat, np.array([0, 0, 0]))
 
 
 def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArray) -> npt.NDArray:
@@ -103,7 +112,10 @@ def get_transform_matrix_from_q(quaternion: npt.NDArray, translation: npt.NDArra
 
     returns 4x4 transformation matrix
     """
-    T = quat2mat(quaternion)  # this is a 4x4 matrix without the translation part
+    r = Rotation.from_quat(quaternion)
+
+    T = np.eye(4)  # 4x4 rotation + translation matrix
+    T[:3, :3] = r.as_matrix()
     T[:3, 3] = translation
     return T
 
@@ -114,8 +126,7 @@ def get_rotation_matrix_from_euler_angles(x: float, y: float, z: float) -> npt.N
 
     returns 3x3 rotation matrix
     """
-    T = euler2mat(x, y, z)
-    return T[:3, :3]
+    return Rotation.from_euler("xyz", [x, y, z]).as_matrix()
 
 
 def get_rotation_matrix_from_q(quaternion: npt.NDArray) -> npt.NDArray:
@@ -124,8 +135,7 @@ def get_rotation_matrix_from_q(quaternion: npt.NDArray) -> npt.NDArray:
 
     returns 3x3 rotation matrix
     """
-    T = quat2mat(quaternion)  # this is a 4x4 matrix without the translation part
-    return T[:3, :3]
+    return Rotation.from_quat(quaternion).as_matrix()
 
 
 def get_quaternion_from_rotation_matrix(rotation_matrix: npt.NDArray) -> npt.NDArray:
@@ -135,11 +145,11 @@ def get_quaternion_from_rotation_matrix(rotation_matrix: npt.NDArray) -> npt.NDA
     returns quaternion(x,y,z,w) in an array
     """
 
-    # the input of quaternion_from_matrix is 4x4
-    T = np.eye(4)
+    # the input of quaternion_from_matrix is 3x3
+    T = np.eye(3)
     T[:3, :3] = rotation_matrix
 
-    return mat2quat(T)
+    return Rotation.from_matrix(T).as_quat(True)
 
 
 def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
@@ -149,7 +159,7 @@ def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.N
     returns quaternion(x,y,z,w) in an array
     """
 
-    return mat2quat(transform_matrix)
+    return Rotation.from_matrix(transform_matrix).as_quat(True)
 
 
 def get_translation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
