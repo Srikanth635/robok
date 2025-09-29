@@ -8,7 +8,7 @@ from semantic_world.datastructures.prefixed_name import PrefixedName
 from semantic_world.spatial_types import TransformationMatrix
 from semantic_world.world import World
 from semantic_world.world_description.connections import Connection6DoF
-from semantic_world.world_description.geometry import Box, Scale, Shape
+from semantic_world.world_description.geometry import Box, Scale, Shape, Color
 from semantic_world.world_description.world_entity import Body, View
 
 
@@ -320,6 +320,18 @@ class SemanticWorldAdapter:
             "Cornflakes": Cornflakes,
         }
 
+        self.semantic_color_to_rgb = {
+            "red": Color(R=1.0, G=0.0, B=0.0, A=1.0),
+            "yellow": Color(R=1.0, G=1.0, B=0.0, A=1.0),
+            "green": Color(R=0.0, G=1.0, B=0.0, A=1.0),
+            "cyan": Color(R=0.0, G=1.0, B=1.0, A=1.0),
+            "blue": Color(R=0.0, G=0.0, B=1.0, A=1.0),
+            "magenta": Color(R=1.0, G=0.0, B=1.0, A=1.0),
+            "white": Color(R=1.0, G=1.0, B=1.0, A=1.0),
+            "black": Color(R=0.2, G=0.2, B=0.2, A=1.0),
+            "grey": Color(R=0.5, G=0.5, B=0.5, A=1.0)
+        }
+
     def compute_diffs(self, new_objects: list[Object]) -> list:
         diffs = []
         matched_objects: set[uuid.UUID] = set()  # old objects that were already matched to a new object
@@ -381,7 +393,10 @@ class SemanticWorldAdapter:
         if "translation_vector" in obj.data:
             vec = obj.data["translation_vector"]
             body.collision.append(
-                Box(origin=TransformationMatrix.from_xyz_rpy(vec[0], vec[1], vec[2]), scale=Scale(x=1, y=1, z=1))
+                Box(
+                    color=self.semantic_color_to_rgb.get(obj.data["semantic_color"].color,
+                                                         Color(R=0.5, G=0.5, B=0.5, A=0.5)),
+                    origin=TransformationMatrix.from_xyz_rpy(vec[0], vec[1], vec[2]), scale=Scale(x=1, y=1, z=1))
             )
 
         if 'class' in obj.data:
