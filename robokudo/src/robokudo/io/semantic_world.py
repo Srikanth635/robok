@@ -2,13 +2,15 @@ import copy
 import dataclasses
 import uuid
 
-from robokudo.utils.comparators import TranslationComparator, ClassnameComparator, SizeComparator, \
-    HistogramComparator, SemanticColorComparator, RoiComparator, AdditionalDataComparator
+from robokudo.types.annotation import BoundingBox3DAnnotation
+from robokudo.utils.annotator_helper import transform_pose_from_cam_to_world
+from robokudo.utils.comparators import TranslationComparator, ClassnameComparator, HistogramComparator, \
+    SemanticColorComparator, RoiComparator, AdditionalDataComparator
 from semantic_world.datastructures.prefixed_name import PrefixedName
 from semantic_world.spatial_types import TransformationMatrix
 from semantic_world.world import World
 from semantic_world.world_description.connections import Connection6DoF
-from semantic_world.world_description.geometry import Box, Scale, Shape, Color
+from semantic_world.world_description.geometry import Box, Shape, Color, Scale
 from semantic_world.world_description.world_entity import Body, View
 
 
@@ -192,7 +194,7 @@ class AddObjectDiff:
         self.commands.append(AddBodyCommand(self.adapter, self.tracked_object.body))
 
         # self.commands.append(
-        #     AddKinematicStructureEntityModification(kinematic_structure_entity=self.tracked_object.body))
+        # AddKinematicStructureEntityModification(kinematic_structure_entity=self.tracked_object.body))
 
         # conn_name = PrefixedName(name=f"{self.adapter.root.name.name}_{self.tracked_object.body.name.name}")
 
@@ -217,6 +219,13 @@ class AddObjectDiff:
         #     qy_name=dofs["qy"].name,
         #     qz_name=dofs["qz"].name,
         #     qw_name=dofs["qw"].name
+        # )))
+
+        # self.commands.append(AddConnectionModification(connection_factory=Connection6DoFFactory.from_connection(
+        #     connection=Connection(
+        #         parent=self.adapter.root,
+        #         child=self.tracked_object.body,
+        #     )
         # )))
 
         for view in self.tracked_object.views:
@@ -294,9 +303,10 @@ class RemoveObjectDiff:
 class SemanticWorldAdapter:
     """Class to convert RoboKudo concepts to the SemanticWorld."""
 
-    def __init__(self):
+    def __init__(self, cas):
         self.world = World()  # Adapter holds the main world instance
         self.root = Body(name=PrefixedName(name='root', prefix='world'))  # Use Prefix "RoboKudo"?
+        self.cas = cas
 
         with self.world.modify_world():
             self.world.add_kinematic_structure_entity(self.root)
@@ -306,7 +316,7 @@ class SemanticWorldAdapter:
         self.comparators = {
             "translation_vector": TranslationComparator(weight=0.4, max_distance=0.5),
             "class": ClassnameComparator(weight=0.4),
-            "size": SizeComparator(weight=0.2),
+            # "size": SizeComparator(weight=0.2),
             "color_histogram": HistogramComparator(weight=0.3),
             "semantic_color": SemanticColorComparator(weight=0.2),
             "roi": RoiComparator(weight=0)
@@ -336,6 +346,9 @@ class SemanticWorldAdapter:
         diffs = []
         matched_objects: set[uuid.UUID] = set()  # old objects that were already matched to a new object
         for new_object in new_objects:
+            # Skip objects without YOLO classification
+            if "class" not in new_object.data:
+                continue
             best_matching_object = None
             best_matching_confidence = -float("inf")
 
@@ -390,13 +403,41 @@ class SemanticWorldAdapter:
 
         views = list()
 
+        if "semantic_color" in obj.data:
+            color = self.semantic_color_to_rgb[obj.data["semantic_color"].color]
+        else:
+            color = Color(R=0.5, G=0.5, B=0.5, A=0.5)
+
         if "translation_vector" in obj.data:
-            vec = obj.data["translation_vector"]
+            bb: BoundingBox3DAnnotation = obj.data["size"]
+
+            map_pose = transform_pose_from_cam_to_world(self.cas(), bb.pose)
+
+            translation = map_pose.translation
+            rotation = map_pose.rotation
+
+            origin = TransformationMatrix.from_xyz_quaternion(
+                pos_x=translation[0],
+                pos_y=translation[1],
+                pos_z=translation[2],
+                quat_x=rotation[0],
+                quat_y=rotation[1],
+                quat_z=rotation[2],
+                quat_w=rotation[3],
+            )
+
+            scale = Scale(
+                x=bb.x_length,
+                y=bb.y_length,
+                z=bb.z_length
+            )
+
             body.collision.append(
                 Box(
-                    color=self.semantic_color_to_rgb.get(obj.data["semantic_color"].color,
-                                                         Color(R=0.5, G=0.5, B=0.5, A=0.5)),
-                    origin=TransformationMatrix.from_xyz_rpy(vec[0], vec[1], vec[2]), scale=Scale(x=1, y=1, z=1))
+                    color=color,
+                    origin=origin,
+                    scale=scale
+                )
             )
 
         if 'class' in obj.data:

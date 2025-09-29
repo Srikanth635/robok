@@ -19,7 +19,7 @@ class SemanticWorldConnector(BaseAnnotator):
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
-        self.sw_adapter = SemanticWorldAdapter()
+        self.sw_adapter = SemanticWorldAdapter(self.get_cas)
 
         self.tracked_sw_objects = []
 

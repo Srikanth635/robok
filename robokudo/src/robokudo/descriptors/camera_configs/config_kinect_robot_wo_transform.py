@@ -20,7 +20,7 @@ class CameraConfig:
     color_hints = "compressed"
 
     # tf
-    lookup_viewpoint = False
+    lookup_viewpoint = True
     tf_from = "head_mount_kinect_rgb_optical_frame"
     tf_to = "map"
     only_stable_viewpoints = True

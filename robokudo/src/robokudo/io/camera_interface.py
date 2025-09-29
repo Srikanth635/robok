@@ -64,7 +64,7 @@ class ROSCameraInterface(CameraInterface):
                 translation = tf.transform.translation
                 rotation = tf.transform.rotation
                 self.cam_translation = [translation.x, translation.y, translation.z]
-                self.cam_quaternion = [rotation.x, rotation.x, rotation.y, rotation.w]
+                self.cam_quaternion = [rotation.x, rotation.y, rotation.z, rotation.w]
             except Exception as err:
                 self.rk_logger.warn(
                     f"cannot transform from {self.tf_from} to {self.tf_to} at ts {self.timestamp}: {err}")

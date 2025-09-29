@@ -7,6 +7,7 @@ import robokudo.io.camera_interface
 import robokudo.pipeline
 from robokudo.annotators.cluster_color import ClusterColorAnnotator
 from robokudo.annotators.cluster_color_histogram import ClusterColorHistogramAnnotator
+from robokudo.annotators.cluster_pose_bb import ClusterPoseBBAnnotator
 from robokudo.annotators.cluster_position import ClusterPositionAnnotator
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
@@ -49,7 +50,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
             ClusterColorAnnotator(),
             ClusterColorHistogramAnnotator(),
             ClusterPositionAnnotator(),
-            # ClusterPoseBBAnnotator(),
+            ClusterPoseBBAnnotator(),
             SimpleYoloAnnotator(),
             sw_connector
             # Additional annotators (e.g., QueryAnnotator, ActionServerCheck) can be added if needed.
