@@ -40,9 +40,9 @@ class CameraInterface(object):
 
 
 class ROSCameraInterface(CameraInterface):
-    def __init__(self, camera_config):
+    def __init__(self, camera_config, node=Node("ros_camera_node")):
         super().__init__(camera_config)
-        self.node = Node("ros_camera_node")
+        self.node = node
         if hasattr(self.camera_config, "lookup_viewpoint"):
             self.lookup_viewpoint = self.camera_config.lookup_viewpoint
             self.tf_from = camera_config.tf_from
@@ -56,15 +56,18 @@ class ROSCameraInterface(CameraInterface):
     def lookup_transform(self):
         if self.lookup_viewpoint:
             try:
-                if self.transform_listener.can_transform(self.tf_to, self.tf_from, self.timestamp,
-                                                         timeout=Duration(seconds=2.0)):
-                    self.cam_translation, self.cam_quaternion = self.transform_listener.lookup_transform(self.tf_to,
-                                                                                                         self.tf_from,
-                                                                                                         self.timestamp)
-                else:
-                    self.rk_logger.warn(f"cannot transform from {self.tf_from} to {self.tf_to} at ts {self.timestamp}")
-                    return False
+                tf = self.transform_listener.lookup_transform(self.tf_to,
+                                                              self.tf_from,
+                                                              self.timestamp,
+                                                              timeout=Duration(
+                                                                  seconds=5.0))
+                translation = tf.transform.translation
+                rotation = tf.transform.rotation
+                self.cam_translation = [translation.x, translation.y, translation.z]
+                self.cam_quaternion = [rotation.x, rotation.x, rotation.y, rotation.w]
             except Exception as err:
+                self.rk_logger.warn(
+                    f"cannot transform from {self.tf_from} to {self.tf_to} at ts {self.timestamp}: {err}")
                 return False
         return True
 
@@ -124,8 +127,7 @@ def depth_convert_workaround(msg):
 
 class KinectCameraInterface(ROSCameraInterface):
     def __init__(self, camera_config):
-        super().__init__(camera_config)
-        self.node = Node("kinect_camera_node")
+        super().__init__(camera_config, node=Node("kinect_camera_node"))
 
         if self.compressed_color_configured():
             self.color_subscriber = Subscriber(self.node, CompressedImage, camera_config.topic_color)
