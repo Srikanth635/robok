@@ -1,14 +1,17 @@
+import array
 import io
 import sys
 from typing import Optional
+
+import numpy as np
 import rclpy
 from pymongo import MongoClient
-import numpy as np
-import robokudo.cas
-import robokudo.analysis_engine
-import robokudo.types.tf
 from sensor_msgs.msg import CameraInfo
-import array
+
+import robokudo.analysis_engine
+import robokudo.cas
+import robokudo.types.tf
+
 
 def recursive_convert(value):
     """
@@ -28,6 +31,7 @@ def recursive_convert(value):
     else:
         return value
 
+
 def ros_message_to_dict(msg):
     """
     Recursively converts a ROS2 message into a dictionary using introspection.
@@ -43,6 +47,7 @@ def ros_message_to_dict(msg):
         else:
             result[field] = recursive_convert(value)
     return result
+
 
 def dict_to_ros_message(message_type, data_dict):
     """
@@ -65,6 +70,7 @@ def dict_to_ros_message(message_type, data_dict):
             else:
                 setattr(msg, field, value)
     return msg
+
 
 class Storage:
     """
@@ -98,6 +104,7 @@ class Storage:
         """
         Reads all matching records into a list for easy iteration.
         """
+
         def __init__(self, db_name):
             client = MongoClient()
             self.db_reader = client[db_name]
@@ -159,8 +166,8 @@ class Storage:
         result = stamped_transform.__dict__
         time = result['timestamp']  # this is a ros type that has no __dict__
         result['timestamp'] = {
-            'secs': time.secs,
-            'nsecs': time.nsecs,
+            'secs': time.sec,
+            'nsecs': time.nanosec,
         }
         return result
 
