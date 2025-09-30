@@ -63,7 +63,7 @@ run:
     - echo $ROS_PACKAGE_PATH
     - source ~/robokudo_ws/install/setup.bash; ros2 pkg list | grep robokudo
     - cd ~/robokudo_ws/src/robokudo/robokudo/test
-    - source ~/robokudo_ws/devel/setup.bash; python3 -m pytest
+    - source ~/robokudo_ws/install/setup.bash; python3 -m pytest
     # - source ~/robokudo_ws/install/setup.bash; ros2 run robokudo main _headless # Adjust command if executable name differs
     - date
 
