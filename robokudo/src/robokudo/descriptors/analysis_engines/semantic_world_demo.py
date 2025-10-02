@@ -8,7 +8,6 @@ import robokudo.pipeline
 from robokudo.annotators.cluster_color import ClusterColorAnnotator
 from robokudo.annotators.cluster_color_histogram import ClusterColorHistogramAnnotator
 from robokudo.annotators.cluster_pose_bb import ClusterPoseBBAnnotator
-from robokudo.annotators.cluster_position import ClusterPositionAnnotator
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
@@ -49,7 +48,6 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
             PointCloudClusterExtractor(),
             ClusterColorAnnotator(),
             ClusterColorHistogramAnnotator(),
-            ClusterPositionAnnotator(),
             ClusterPoseBBAnnotator(),
             SimpleYoloAnnotator(),
             sw_connector
