@@ -1,5 +1,6 @@
 import py_trees
 import pytest
+
 import robokudo.utils
 import robokudo.utils.file_loader
 
@@ -19,35 +20,35 @@ def function_setup(request, module_setup):
 
 class TestUtils(object):
     def test_find_going_upwards_type(self, function_setup):
-        leaf_behaviour = py_trees.Behaviour("Behaviour")
+        leaf_behaviour = py_trees.behaviour.Behaviour("Behaviour")
         par = py_trees.composites.Parallel("Par")
         par.add_child(leaf_behaviour)
 
-        top_sequence = py_trees.Sequence("TopSequence")
+        top_sequence = py_trees.composites.Sequence("TopSequence")
         top_sequence.add_child(par)
 
         #
         # Test from the leaf
         #
-        assert (robokudo.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.Sequence)
+        assert (robokudo.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.composites.Sequence)
                 == top_sequence)
         assert (robokudo.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.composites.Parallel)
                 == par)
         # There is no selector. This should return None.
-        assert (robokudo.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.Selector)
+        assert (robokudo.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.composites.Selector)
                 is None)
 
         #
         # Test from the parallel
         #
-        assert (robokudo.utils.tree.find_parent_of_type(par, py_trees.Sequence)
+        assert (robokudo.utils.tree.find_parent_of_type(par, py_trees.composites.Sequence)
                 == top_sequence)
         # There is no selector. This should return None.
-        assert (robokudo.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.Selector)
+        assert (robokudo.utils.tree.find_parent_of_type(leaf_behaviour, py_trees.composites.Selector)
                 is None)
 
     def test_find_children_with_name(self, function_setup):
-        leaf_behaviour = py_trees.Behaviour("Behaviour")
+        leaf_behaviour = py_trees.behaviour.Behaviour("Behaviour")
         par = py_trees.composites.Parallel("Par")
         par.add_child(leaf_behaviour)
 

@@ -1,16 +1,18 @@
-import geometry_msgs
-import rospy_message_converter.message_converter
+import geometry_msgs.msg
+import sensor_msgs.msg
+from rosidl_runtime_py import message_to_ordereddict, set_message_fields
 
 import robokudo.types.annotation
 
 
 def ros_cam_info_to_dict(cam_info):
-    return rospy_message_converter.message_converter.convert_ros_message_to_dictionary(cam_info)
+    return message_to_ordereddict(cam_info)
 
 
 def ros_cam_info_from_dict(dict_cam_info):
-    return rospy_message_converter.message_converter.convert_dictionary_to_ros_message('sensor_msgs/CameraInfo',
-                                                                                       dict_cam_info)
+    cam_info = sensor_msgs.msg.CameraInfo()
+    set_message_fields(cam_info, dict_cam_info)
+    return cam_info
 
 
 # RK Type Annotations

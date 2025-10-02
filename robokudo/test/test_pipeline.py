@@ -1,11 +1,9 @@
 import py_trees
 import pytest
-import robokudo.cas
-import robokudo.types.annotation
-import robokudo.types.scene
-from robokudo.pipeline import Pipeline
-from robokudo.annotators.testing import FakeCollectionReaderAnnotator, FailingAnnotator, SlowAnnotator
+
 from robokudo.annotators.core import BaseAnnotator
+from robokudo.annotators.testing import FakeCollectionReaderAnnotator, FailingAnnotator, SlowAnnotator
+from robokudo.pipeline import Pipeline
 
 
 @pytest.fixture(scope=u'module')
@@ -67,7 +65,7 @@ class TestPipeline(object):
         annotator1 = BaseAnnotator("1")
         annotator3 = BaseAnnotator("3")
 
-        sub_sequence = py_trees.Sequence("SubSequence")
+        sub_sequence = py_trees.composites.Sequence("SubSequence")
         annotator2 = BaseAnnotator("2")
         sub_sequence.add_child(annotator2)
 
@@ -82,7 +80,7 @@ class TestPipeline(object):
         annotator1 = BaseAnnotator("1")
         annotator3 = BaseAnnotator("3")
 
-        sub_sequence = py_trees.Sequence("SubSequence")
+        sub_sequence = py_trees.composites.Sequence("SubSequence")
         annotator2 = BaseAnnotator("2")
         sub_sequence.add_child(annotator2)
 

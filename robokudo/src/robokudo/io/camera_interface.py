@@ -10,6 +10,7 @@ from message_filters import ApproximateTimeSynchronizer, Subscriber
 from rclpy.duration import Duration
 from rclpy.impl import rcutils_logger
 from rclpy.node import Node
+from rclpy.time import Time
 from sensor_msgs.msg import CompressedImage, CameraInfo, Image
 
 import robokudo.cas
@@ -40,9 +41,9 @@ class CameraInterface(object):
 
 
 class ROSCameraInterface(CameraInterface):
-    def __init__(self, camera_config, node=Node("ros_camera_node")):
+    def __init__(self, camera_config, node=None):
         super().__init__(camera_config)
-        self.node = node
+        self.node = node if node is not None else Node("ros_camera_node")
         if hasattr(self.camera_config, "lookup_viewpoint"):
             self.lookup_viewpoint = self.camera_config.lookup_viewpoint
             self.tf_from = camera_config.tf_from
@@ -58,7 +59,7 @@ class ROSCameraInterface(CameraInterface):
             try:
                 tf = self.transform_listener.lookup_transform(self.tf_to,
                                                               self.tf_from,
-                                                              self.timestamp,
+                                                              Time(),
                                                               timeout=Duration(
                                                                   seconds=5.0))
                 translation = tf.transform.translation
