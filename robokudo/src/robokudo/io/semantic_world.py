@@ -4,39 +4,58 @@ import uuid
 
 from robokudo.types.annotation import BoundingBox3DAnnotation
 from robokudo.utils.annotator_helper import transform_pose_from_cam_to_world
-from robokudo.utils.comparators import TranslationComparator, ClassnameComparator, HistogramComparator, \
-    SemanticColorComparator, RoiComparator, AdditionalDataComparator, BboxComparator
+from robokudo.utils.comparators import (
+    TranslationComparator,
+    ClassnameComparator,
+    HistogramComparator,
+    SemanticColorComparator,
+    RoiComparator,
+    AdditionalDataComparator,
+    BboxComparator,
+)
 from semantic_world.datastructures.prefixed_name import PrefixedName
 from semantic_world.spatial_types import TransformationMatrix
 from semantic_world.world import World
+from semantic_world.world_description.connection_factories import ConnectionFactory
 from semantic_world.world_description.connections import Connection6DoF
+from semantic_world.world_description.degree_of_freedom import DegreeOfFreedom
 from semantic_world.world_description.geometry import Box, Shape, Color, Scale
 from semantic_world.world_description.world_entity import Body, View
+from semantic_world.world_description.world_modification import (
+    AddKinematicStructureEntityModification,
+    AddConnectionModification,
+    AddDegreeOfFreedomModification,
+    AddViewModification,
+    RemoveViewModification,
+    RemoveBodyModification,
+    RemoveConnectionModification,
+    RemoveDegreeOfFreedomModification,
+)
 
 
 @dataclasses.dataclass(unsafe_hash=True)
 class Cup(View):
-    pass
+    body: Body
 
 
 @dataclasses.dataclass(unsafe_hash=True)
 class Milk(View):
-    pass
+    body: Body
 
 
 @dataclasses.dataclass(unsafe_hash=True)
 class Bueno(View):
-    pass
+    body: Body
 
 
 @dataclasses.dataclass(unsafe_hash=True)
 class Salt(View):
-    pass
+    body: Body
 
 
 @dataclasses.dataclass(unsafe_hash=True)
 class Cornflakes(View):
-    pass
+    body: Body
 
 
 @dataclasses.dataclass
@@ -53,59 +72,8 @@ class TrackedObject:
     uid: uuid.UUID = dataclasses.field(default_factory=lambda: uuid.uuid4())
 
 
-class AddBodyCommand:
-    # def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, connection):
-    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body):
-        self.adapter = adapter
-        self.body = body
-        self.connection = None
-        # self.connection = connection
-
-    def apply(self, world):
-        with self.adapter.world.modify_world():
-            self.connection = Connection6DoF(parent=self.adapter.root, child=self.body, _world=self.adapter.world)
-            self.adapter.world.add_connection(self.connection)
-
-    def undo(self):
-        with self.adapter.world.modify_world():
-            self.adapter.world.remove_connection(self.connection)
-            self.adapter.world.remove_kinematic_structure_entity(self.body)
-
-
-class RemoveBodyCommand:
-    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, connections):
-        self.adapter = adapter
-        self.body = body
-        self.connections = connections
-
-    def apply(self, world):
-        with self.adapter.world.modify_world():
-            for connection in self.connections:
-                self.adapter.world.remove_connection(connection)
-            self.adapter.world.remove_kinematic_structure_entity(self.body)
-
-    def undo(self):
-        with self.adapter.world.modify_world():
-            for connection in self.connections:
-                self.adapter.world.add_connection(connection)
-
-
-class AddViewCommand:
-    def __init__(self, adapter: 'SemanticWorldAdapter', view: View):
-        self.adapter = adapter
-        self.view = view
-
-    def apply(self, world):
-        with self.adapter.world.modify_world():
-            self.adapter.world.add_view(self.view)
-
-    def undo(self):
-        with self.adapter.world.modify_world():
-            self.adapter.world.remove_view(self.view)
-
-
 class UpdateViewCommand:
-    def __init__(self, adapter: 'SemanticWorldAdapter', old_view: View, new_view: View):
+    def __init__(self, adapter: "SemanticWorldAdapter", old_view: View, new_view: View):
         self.adapter = adapter
         self.view = old_view
         self.old_view = copy.deepcopy(old_view)
@@ -120,22 +88,10 @@ class UpdateViewCommand:
         raise NotImplementedError("view updates are currently not implemented")
 
 
-class RemoveViewCommand:
-    def __init__(self, adapter: 'SemanticWorldAdapter', view: View):
-        self.adapter = adapter
-        self.view = view
-
-    def apply(self, world):
-        with self.adapter.world.modify_world():
-            self.adapter.world.remove_view(self.view)
-
-    def undo(self):
-        with self.adapter.world.modify_world():
-            self.adapter.world.add_view(self.view)
-
-
 class AddCollisionCommand:
-    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, new_collision: Shape):
+    def __init__(
+            self, adapter: "SemanticWorldAdapter", body: Body, new_collision: Shape
+    ):
         self.adapter = adapter
         self.body = body
         self.new_collision = new_collision
@@ -150,7 +106,12 @@ class AddCollisionCommand:
 
 
 class UpdateCollisionCommand:
-    def __init__(self, adapter: 'SemanticWorldAdapter', old_collision: Shape, new_collision: Shape):
+    def __init__(
+            self,
+            adapter: "SemanticWorldAdapter",
+            old_collision: Shape,
+            new_collision: Shape,
+    ):
         self.adapter = adapter
         self.collision = old_collision
         self.old_collision = copy.deepcopy(old_collision)
@@ -168,7 +129,9 @@ class UpdateCollisionCommand:
 
 
 class RemoveCollisionCommand:
-    def __init__(self, adapter: 'SemanticWorldAdapter', body: Body, old_collision: Shape):
+    def __init__(
+            self, adapter: "SemanticWorldAdapter", body: Body, old_collision: Shape
+    ):
         self.adapter = adapter
         self.body = body
         self.old_collision = old_collision
@@ -183,53 +146,53 @@ class RemoveCollisionCommand:
 
 
 class AddObjectDiff:
-    def __init__(self, adapter: 'SemanticWorldAdapter', new_object: Object):
+    def __init__(self, adapter: "SemanticWorldAdapter", new_object: Object):
         self.adapter = adapter
         self.new_object = new_object
         self.tracked_object = self.adapter.object_to_tracked_object(new_object)
 
         self.commands = list()
 
-        # self.commands.append(AddBodyCommand(self.adapter, self.tracked_object.body, self.tracked_object.conns[0]))
-        self.commands.append(AddBodyCommand(self.adapter, self.tracked_object.body))
+        self.commands.append(
+            AddKinematicStructureEntityModification(
+                kinematic_structure_entity=self.tracked_object.body
+            )
+        )
 
-        # self.commands.append(
-        # AddKinematicStructureEntityModification(kinematic_structure_entity=self.tracked_object.body))
+        conn_name = PrefixedName(
+            name=f"{self.adapter.root.name.name}_{self.tracked_object.body.name.name}"
+        )
 
-        # conn_name = PrefixedName(name=f"{self.adapter.root.name.name}_{self.tracked_object.body.name.name}")
+        dofs = {}
+        for name in ["x", "y", "z", "qx", "qy", "qz", "qw"]:
+            prefixed_name = PrefixedName(name=name, prefix=conn_name.name)
+            dof = DegreeOfFreedom(name=prefixed_name)
 
-        # dofs = {}
-        # for name in ["x", "y", "z", "qx", "qy", "qz", "qw"]:
-        #     prefixed_name = PrefixedName(name=name, prefix=conn_name.name)
-        #     dof = DegreeOfFreedom(name=prefixed_name)
+            dofs[name] = dof
 
-        #     dofs[name] = dof
+            self.commands.append(AddDegreeOfFreedomModification(dof=dof))
 
-        #     self.commands.append(AddDegreeOfFreedomModification(dof=dof))
-
-        # self.commands.append(AddConnectionModification(connection_factory=Connection6DoFFactory(
-        #     name=conn_name,
-        #     parent_name=self.adapter.root.name,
-        #     child_name=self.tracked_object.body.name,
-        #     origin_expression=TransformationMatrix(),
-        #     x_name=dofs["x"].name,
-        #     y_name=dofs["y"].name,
-        #     z_name=dofs["z"].name,
-        #     qx_name=dofs["qx"].name,
-        #     qy_name=dofs["qy"].name,
-        #     qz_name=dofs["qz"].name,
-        #     qw_name=dofs["qw"].name
-        # )))
-
-        # self.commands.append(AddConnectionModification(connection_factory=Connection6DoFFactory.from_connection(
-        #     connection=Connection(
-        #         parent=self.adapter.root,
-        #         child=self.tracked_object.body,
-        #     )
-        # )))
+        self.commands.append(
+            AddConnectionModification(
+                connection_factory=ConnectionFactory.from_connection(
+                    connection=Connection6DoF(
+                        parent=self.adapter.root,
+                        child=self.tracked_object.body,
+                        origin_expression=TransformationMatrix(),
+                        x=dofs["x"],
+                        y=dofs["y"],
+                        z=dofs["z"],
+                        qx=dofs["qx"],
+                        qy=dofs["qy"],
+                        qz=dofs["qz"],
+                        qw=dofs["qw"],
+                    )
+                )
+            )
+        )
 
         for view in self.tracked_object.views:
-            self.commands.append(AddViewCommand(self.adapter, view))
+            self.commands.append(AddViewModification(view=view))
 
     def apply(self):
         with self.adapter.world.modify_world():
@@ -245,7 +208,12 @@ class AddObjectDiff:
 
 
 class UpdateObjectDiff:
-    def __init__(self, adapter: 'SemanticWorldAdapter', old_object: TrackedObject, new_object: Object):
+    def __init__(
+            self,
+            adapter: "SemanticWorldAdapter",
+            old_object: TrackedObject,
+            new_object: Object,
+    ):
         self.adapter = adapter
         self.old_object = old_object
         self.new_object = new_object
@@ -254,19 +222,42 @@ class UpdateObjectDiff:
         self.commands = list()
 
         # Assume a single simple body as collision for perceived, dynamic objects
-        if len(self.old_object.body.collision) == 0 and len(self.tracked_object.body.collision) == 1:
+        if (
+                len(self.old_object.body.collision) == 0
+                and len(self.tracked_object.body.collision) == 1
+        ):
             # Add the collision
             self.commands.append(
-                AddCollisionCommand(self.adapter, self.old_object.body, self.tracked_object.body.collision[0]))
-        elif len(self.old_object.body.collision) == 1 and len(self.tracked_object.body.collision) == 0:
+                AddCollisionCommand(
+                    self.adapter,
+                    self.old_object.body,
+                    self.tracked_object.body.collision[0],
+                )
+            )
+        elif (
+                len(self.old_object.body.collision) == 1
+                and len(self.tracked_object.body.collision) == 0
+        ):
             # Remove the collision
             self.commands.append(
-                RemoveCollisionCommand(self.adapter, self.old_object.body, self.old_object.body.collision[0]))
-        elif len(self.old_object.body.collision) == 1 and len(self.tracked_object.body.collision) == 1:
+                RemoveCollisionCommand(
+                    self.adapter,
+                    self.old_object.body,
+                    self.old_object.body.collision[0],
+                )
+            )
+        elif (
+                len(self.old_object.body.collision) == 1
+                and len(self.tracked_object.body.collision) == 1
+        ):
             # Update the collision
             self.commands.append(
-                UpdateCollisionCommand(self.adapter, self.old_object.body.collision[0],
-                                       self.tracked_object.body.collision[0]))
+                UpdateCollisionCommand(
+                    self.adapter,
+                    self.old_object.body.collision[0],
+                    self.tracked_object.body.collision[0],
+                )
+            )
 
     def apply(self):
         for command in self.commands:
@@ -278,16 +269,25 @@ class UpdateObjectDiff:
 
 
 class RemoveObjectDiff:
-    def __init__(self, adapter: 'SemanticWorldAdapter', old_object: TrackedObject):
+    def __init__(self, adapter: "SemanticWorldAdapter", old_object: TrackedObject):
         self.adapter = adapter
         self.old_object = old_object
 
         self.commands = list()
 
-        self.commands.append(RemoveBodyCommand(adapter, old_object.body, old_object.conns))
+        self.commands.append(RemoveBodyModification(body_name=old_object.body.name))
+
+        for connection in self.old_object.conns:
+            self.commands.append(
+                RemoveConnectionModification(connection_name=connection.name)
+            )
+            for dof in connection.dofs.values():
+                self.commands.append(
+                    RemoveDegreeOfFreedomModification(dof_name=dof.name)
+                )
 
         for view in self.old_object.views:
-            self.commands.append(RemoveViewCommand(adapter, view))
+            self.commands.append(RemoveViewModification(view=view))
 
     def apply(self):
         for command in self.commands:
@@ -305,7 +305,9 @@ class SemanticWorldAdapter:
 
     def __init__(self, cas):
         self.world = World()  # Adapter holds the main world instance
-        self.root = Body(name=PrefixedName(name='root', prefix='world'))  # Use Prefix "RoboKudo"?
+        self.root = Body(
+            name=PrefixedName(name="root", prefix="world")
+        )  # Use Prefix "RoboKudo"?
         self.cas = cas
 
         with self.world.modify_world():
@@ -319,7 +321,7 @@ class SemanticWorldAdapter:
             "bbox": BboxComparator(weight=0.2),
             "color_histogram": HistogramComparator(weight=0.3),
             "semantic_color": SemanticColorComparator(weight=0.2),
-            "roi": RoiComparator(weight=0)
+            "roi": RoiComparator(weight=0),
         }
 
         self.class_names_to_view = {
@@ -339,12 +341,14 @@ class SemanticWorldAdapter:
             "magenta": Color(R=1.0, G=0.0, B=1.0, A=1.0),
             "white": Color(R=1.0, G=1.0, B=1.0, A=1.0),
             "black": Color(R=0.2, G=0.2, B=0.2, A=1.0),
-            "grey": Color(R=0.5, G=0.5, B=0.5, A=1.0)
+            "grey": Color(R=0.5, G=0.5, B=0.5, A=1.0),
         }
 
     def compute_diffs(self, new_objects: list[Object]) -> list:
         diffs = []
-        matched_objects: set[uuid.UUID] = set()  # old objects that were already matched to a new object
+        matched_objects: set[uuid.UUID] = (
+            set()
+        )  # old objects that were already matched to a new object
         for new_object in new_objects:
             # Skip objects without YOLO classification
             if "class" not in new_object.data:
@@ -362,19 +366,15 @@ class SemanticWorldAdapter:
                     best_matching_confidence = conf
 
             if best_matching_object is not None and best_matching_confidence > 0.0:
-                diffs.append(
-                    UpdateObjectDiff(self, best_matching_object, new_object)
-                )
+                diffs.append(UpdateObjectDiff(self, best_matching_object, new_object))
 
                 matched_objects.add(best_matching_object.uid)
             else:
-                diffs.append(
-                    AddObjectDiff(self, new_object)
-                )
+                diffs.append(AddObjectDiff(self, new_object))
 
-        # for obj in self.tracked_objects:
-        #     if obj.uid not in matched_objects:
-        #         diffs.append(RemoveObjectDiff(self, obj))
+        for obj in self.tracked_objects:
+            if obj.uid not in matched_objects:
+                diffs.append(RemoveObjectDiff(self, obj))
         return diffs
 
     def compute_obj_diff(self, old_object: Object, new_object: Object) -> float:
@@ -426,22 +426,12 @@ class SemanticWorldAdapter:
                 quat_w=rotation[3],
             )
 
-            scale = Scale(
-                x=bb.x_length,
-                y=bb.y_length,
-                z=bb.z_length
-            )
+            scale = Scale(x=bb.x_length, y=bb.y_length, z=bb.z_length)
 
-            body.collision.append(
-                Box(
-                    color=color,
-                    origin=origin,
-                    scale=scale
-                )
-            )
+            body.collision.append(Box(color=color, origin=origin, scale=scale))
 
         if "class" in obj.data:
-            view = self.class_to_view(obj.data["class"].classname)
+            view = self.class_to_view(obj.data["class"].classname, body)
             views.append(view)
 
         return TrackedObject(
@@ -451,9 +441,9 @@ class SemanticWorldAdapter:
             conns=[],
         )
 
-    def class_to_view(self, class_name: str) -> View:
+    def class_to_view(self, class_name: str, body: Body) -> View:
         """Convert a classification name to a SemanticWorld View."""
-        return self.class_names_to_view[class_name]()
+        return self.class_names_to_view[class_name](body=body)
 
     def apply_diffs(self, diffs: list):
         for diff in diffs:

@@ -17,7 +17,7 @@ font = cv2.FONT_HERSHEY_COMPLEX
 
 class SemanticWorldConnector(BaseAnnotator):
     def __init__(self, name="WorldValidator"):
-        """ Default construction. Minimal one-time init! """
+        """Default construction. Minimal one-time init!"""
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
@@ -29,29 +29,41 @@ class SemanticWorldConnector(BaseAnnotator):
         data = {}
         cas = self.get_cas()
 
-        positions = cas.filter_by_type(robokudo.types.annotation.PositionAnnotation, oh.annotations)
+        positions = cas.filter_by_type(
+            robokudo.types.annotation.PositionAnnotation, oh.annotations
+        )
         if len(positions) > 0:
             translation_vector = np.array(positions[0].translation)
             data["translation_vector"] = translation_vector
 
-        poses = cas.filter_by_type(robokudo.types.annotation.PoseAnnotation, oh.annotations)
+        poses = cas.filter_by_type(
+            robokudo.types.annotation.PoseAnnotation, oh.annotations
+        )
         if len(poses) > 0:
             translation_vector = np.array(poses[0].translation)
             data["translation_vector"] = translation_vector
 
-        classes = cas.filter_by_type(robokudo.types.annotation.Classification, oh.annotations)
+        classes = cas.filter_by_type(
+            robokudo.types.annotation.Classification, oh.annotations
+        )
         if len(classes) > 0:
             data["class"] = classes[0]
 
-        bboxs = cas.filter_by_type(robokudo.types.annotation.BoundingBox3DAnnotation, oh.annotations)
+        bboxs = cas.filter_by_type(
+            robokudo.types.annotation.BoundingBox3DAnnotation, oh.annotations
+        )
         if len(bboxs) > 0:
             data["bbox"] = bboxs[0]
 
-        semantic_colors = cas.filter_by_type(robokudo.types.annotation.SemanticColor, oh.annotations)
+        semantic_colors = cas.filter_by_type(
+            robokudo.types.annotation.SemanticColor, oh.annotations
+        )
         if len(semantic_colors) > 0:
             data["semantic_color"] = semantic_colors[0]
 
-        color_histograms = cas.filter_by_type(robokudo.types.annotation.ColorHistogram, oh.annotations)
+        color_histograms = cas.filter_by_type(
+            robokudo.types.annotation.ColorHistogram, oh.annotations
+        )
         if len(color_histograms) > 0:
             data["color_histogram"] = color_histograms[0]
 
@@ -60,7 +72,9 @@ class SemanticWorldConnector(BaseAnnotator):
     def update(self) -> py_trees.common.Status:
         start_timer = default_timer()
 
-        ohs: list[ObjectHypothesis] = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
+        ohs: list[ObjectHypothesis] = self.get_cas().filter_annotations_by_type(
+            robokudo.types.scene.ObjectHypothesis
+        )
 
         # Get the best data from oh
         new_objects = [Object(data=self.extract_data(oh)) for oh in ohs]
@@ -69,6 +83,26 @@ class SemanticWorldConnector(BaseAnnotator):
 
         self.sw_adapter.apply_diffs(diffs)
 
+        # def string_to_type(type_string):
+        #     try:
+        #         module_path, class_name = type_string.rsplit('.', 1)
+        #         module = importlib.import_module(module_path)
+        #         return getattr(module, class_name)
+        #     except (ImportError, AttributeError, ValueError) as e:
+        #         raise ValueError(f"Cannot import type '{type_string}': {e}")
+
+        # for diff in diffs:
+        #     for test_dict in diff.test:
+        #         self.rk_logger.info(json.dumps(test_dict))
+
+        #         test_type = string_to_type(test_dict['type'])
+        #         test_instance = test_type.from_json(test_dict)
+        #         self.rk_logger.info(f"{test_instance}")
+
+        self.rk_logger.info(
+            f"Semantic World\nKS Entities: {len(self.sw_adapter.world.kinematic_structure_entities)}\nViews: {len(self.sw_adapter.world.views)}\nConnections: {len(self.sw_adapter.world.connections)}"
+        )
+
         end_timer = default_timer()
-        self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
+        self.feedback_message = f"Processing took {(end_timer - start_timer):.4f}s"
         return py_trees.common.Status.SUCCESS
