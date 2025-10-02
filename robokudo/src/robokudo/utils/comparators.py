@@ -2,6 +2,8 @@ import cv2
 import numpy as np
 from scipy.spatial.distance import euclidean
 
+from robokudo.types.annotation import BoundingBox3DAnnotation
+
 
 class FeatureComparator:
     def __init__(self, weight: float):
@@ -21,10 +23,18 @@ class TranslationComparator(FeatureComparator):
         return 1 - (distance / self.max_distance)
 
 
+class BboxComparator(FeatureComparator):
+    def compute_similarity(self, query_value: BoundingBox3DAnnotation, obj_value: BoundingBox3DAnnotation) -> float:
+        sorted_obj_size = np.sort([obj_value.x_length, obj_value.y_length, obj_value.z_length])
+        sorted_query_size = np.sort([query_value.x_length, query_value.y_length, query_value.z_length])
+        size_diff = np.abs(sorted_obj_size - sorted_query_size).sum()
+        return 1 / (1 + size_diff)
+
+
 class SizeComparator(FeatureComparator):
-    def compute_similarity(self, query_value, obj_value) -> float:
-        sorted_obj_size = np.sort(obj_value)
-        sorted_query_size = np.sort(query_value)
+    def compute_similarity(self, query_value: list, obj_value: list) -> float:
+        sorted_obj_size = np.sort(query_value)
+        sorted_query_size = np.sort(obj_value)
         size_diff = np.abs(sorted_obj_size - sorted_query_size).sum()
         return 1 / (1 + size_diff)
 

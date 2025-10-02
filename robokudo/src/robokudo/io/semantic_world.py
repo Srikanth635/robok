@@ -5,7 +5,7 @@ import uuid
 from robokudo.types.annotation import BoundingBox3DAnnotation
 from robokudo.utils.annotator_helper import transform_pose_from_cam_to_world
 from robokudo.utils.comparators import TranslationComparator, ClassnameComparator, HistogramComparator, \
-    SemanticColorComparator, RoiComparator, AdditionalDataComparator
+    SemanticColorComparator, RoiComparator, AdditionalDataComparator, BboxComparator
 from semantic_world.datastructures.prefixed_name import PrefixedName
 from semantic_world.spatial_types import TransformationMatrix
 from semantic_world.world import World
@@ -316,7 +316,7 @@ class SemanticWorldAdapter:
         self.comparators = {
             "translation_vector": TranslationComparator(weight=0.4, max_distance=0.5),
             "class": ClassnameComparator(weight=0.4),
-            # "size": SizeComparator(weight=0.2),
+            "bbox": BboxComparator(weight=0.2),
             "color_histogram": HistogramComparator(weight=0.3),
             "semantic_color": SemanticColorComparator(weight=0.2),
             "roi": RoiComparator(weight=0)
@@ -408,8 +408,8 @@ class SemanticWorldAdapter:
         else:
             color = Color(R=0.5, G=0.5, B=0.5, A=0.5)
 
-        if "translation_vector" in obj.data:
-            bb: BoundingBox3DAnnotation = obj.data["size"]
+        if "bbox" in obj.data:
+            bb: BoundingBox3DAnnotation = obj.data["bbox"]
 
             map_pose = transform_pose_from_cam_to_world(self.cas(), bb.pose)
 
@@ -440,7 +440,7 @@ class SemanticWorldAdapter:
                 )
             )
 
-        if 'class' in obj.data:
+        if "class" in obj.data:
             view = self.class_to_view(obj.data["class"].classname)
             views.append(view)
 
