@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 from timeit import default_timer
 
 import cv2
@@ -21,7 +23,12 @@ class SemanticWorldConnector(BaseAnnotator):
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
-        self.sw_adapter = SemanticWorldAdapter(self.get_cas)
+        urdf_dir = os.path.join(
+            Path.home(), "robokudo_ws", "src", "semantic_world", "resources", "urdf"
+        )
+        apartment = os.path.join(urdf_dir, "apartment.urdf")
+
+        self.sw_adapter = SemanticWorldAdapter(self.get_cas, urdf_path=apartment)
 
         self.tracked_sw_objects = []
 

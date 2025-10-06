@@ -13,6 +13,7 @@ from robokudo.utils.comparators import (
     AdditionalDataComparator,
     BboxComparator,
 )
+from semantic_world.adapters.urdf import URDFParser
 from semantic_world.datastructures.prefixed_name import PrefixedName
 from semantic_world.spatial_types import TransformationMatrix
 from semantic_world.world import World
@@ -303,11 +304,18 @@ class RemoveObjectDiff:
 class SemanticWorldAdapter:
     """Class to convert RoboKudo concepts to the SemanticWorld."""
 
-    def __init__(self, cas):
-        self.world = World()  # Adapter holds the main world instance
-        self.root = Body(
-            name=PrefixedName(name="root", prefix="world")
-        )  # Use Prefix "RoboKudo"?
+    def __init__(self, cas, urdf_path: str = None):
+        if urdf_path is not None:
+            parser = URDFParser.from_file(file_path=urdf_path)
+            self.world = parser.parse()
+            self.root = self.world.root
+            self.world.validate()
+        else:
+            self.world = World()  # Adapter holds the main world instance
+            self.root = Body(
+                name=PrefixedName(name="root", prefix="world")
+            )  # Use Prefix "RoboKudo"?
+
         self.cas = cas
 
         with self.world.modify_world():
