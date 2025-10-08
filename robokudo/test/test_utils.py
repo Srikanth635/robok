@@ -18,13 +18,21 @@ def function_setup(request, module_setup):
     pass
 
 
+class DummyBehaviour(py_trees.behaviour.Behaviour):
+    def __init__(self, name):
+        super().__init__(name)
+
+    def update(self):
+        return py_trees.common.Status.SUCCESS
+
+
 class TestUtils(object):
     def test_find_going_upwards_type(self, function_setup):
-        leaf_behaviour = py_trees.behaviour.Behaviour("Behaviour")
-        par = py_trees.composites.Parallel("Par")
+        leaf_behaviour = DummyBehaviour("Behaviour")
+        par = py_trees.composites.Parallel("Par", policy=py_trees.common.ParallelPolicy.SuccessOnAll())
         par.add_child(leaf_behaviour)
 
-        top_sequence = py_trees.composites.Sequence("TopSequence")
+        top_sequence = py_trees.composites.Sequence("TopSequence", memory=True)
         top_sequence.add_child(par)
 
         #
@@ -48,11 +56,11 @@ class TestUtils(object):
                 is None)
 
     def test_find_children_with_name(self, function_setup):
-        leaf_behaviour = py_trees.behaviour.Behaviour("Behaviour")
-        par = py_trees.composites.Parallel("Par")
+        leaf_behaviour = DummyBehaviour("Behaviour")
+        par = py_trees.composites.Parallel("Par", policy=py_trees.common.ParallelPolicy.SuccessOnAll())
         par.add_child(leaf_behaviour)
 
-        top_sequence = py_trees.Sequence("TopSequence")
+        top_sequence = py_trees.composites.Sequence("TopSequence", memory=True)
         top_sequence.add_child(par)
 
         assert (robokudo.utils.tree.find_children_with_name(top_sequence, "Par") == par)
@@ -66,40 +74,40 @@ class TestUtils(object):
                                                             direct_descendants=True) is None)
 
     def test_scoped_list_tree(self, function_setup):
-        leaf_behaviour = py_trees.Behaviour("Behaviour")
-        par = py_trees.composites.Parallel("Par")
+        leaf_behaviour = DummyBehaviour("Behaviour")
+        par = py_trees.composites.Parallel("Par", policy=py_trees.common.ParallelPolicy.SuccessOnAll())
         par.add_child(leaf_behaviour)
 
-        top_sequence = py_trees.Sequence("TopSequence")
+        top_sequence = py_trees.composites.Sequence("TopSequence", memory=True)
         top_sequence.add_child(par)
-        assert (robokudo.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.Sequence) ==
+        assert (robokudo.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.composites.Sequence) ==
                 [top_sequence.name, leaf_behaviour.name])
 
-        assert (robokudo.utils.tree.get_scoped_name(leaf_behaviour, py_trees.Sequence) ==
+        assert (robokudo.utils.tree.get_scoped_name(leaf_behaviour, py_trees.composites.Sequence) ==
                 "TopSequence/Behaviour")
 
     def test_scoped_list_tree_deeper(self, function_setup):
-        leaf_behaviour = py_trees.Behaviour("Behaviour")
-        par = py_trees.composites.Parallel("Par")
+        leaf_behaviour = DummyBehaviour("Behaviour")
+        par = py_trees.composites.Parallel("Par", policy=py_trees.common.ParallelPolicy.SuccessOnAll())
         par.add_child(leaf_behaviour)
 
-        mid_sequence = py_trees.Sequence("MidSequence")
+        mid_sequence = py_trees.composites.Sequence("MidSequence", memory=True)
         mid_sequence.add_child(par)
 
-        top_sequence = py_trees.Sequence("TopSequence")
+        top_sequence = py_trees.composites.Sequence("TopSequence", memory=True)
         top_sequence.add_child(mid_sequence)
-        assert (robokudo.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.Sequence) ==
+        assert (robokudo.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.composites.Sequence) ==
                 [top_sequence.name, mid_sequence.name, leaf_behaviour.name])
 
-        assert (robokudo.utils.tree.get_scoped_name(leaf_behaviour, py_trees.Sequence) ==
+        assert (robokudo.utils.tree.get_scoped_name(leaf_behaviour, py_trees.composites.Sequence) ==
                 "TopSequence/MidSequence/Behaviour")
 
     def test_scoped_list_single_behaviour(self, function_setup):
-        leaf_behaviour = py_trees.Behaviour("Behaviour")
-        assert (robokudo.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.Sequence) ==
+        leaf_behaviour = DummyBehaviour("Behaviour")
+        assert (robokudo.utils.tree.get_scoped_list_of_names(leaf_behaviour, py_trees.composites.Sequence) ==
                 [leaf_behaviour.name])
 
-        assert (robokudo.utils.tree.get_scoped_name(leaf_behaviour, py_trees.Sequence) ==
+        assert (robokudo.utils.tree.get_scoped_name(leaf_behaviour, py_trees.composites.Sequence) ==
                 "Behaviour")
 
     ######################

@@ -20,7 +20,7 @@ def function_setup(request, module_setup):
 
 
 def create_test_tree():
-    root = py_trees.composites.Sequence("Sequence")
+    root = py_trees.composites.Sequence("Sequence", memory=True)
 
     # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
     for annotator in [FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
@@ -46,7 +46,7 @@ class TestPipeline(object):
         annotator2 = BaseAnnotator("2")
         annotatorInSelector = BaseAnnotator("annotatorInSelector")
 
-        selector = py_trees.composites.Selector("Selector")
+        selector = py_trees.composites.Selector("Selector", memory=True)
         success_after_two = py_trees.behaviours.Count(name="After Two",
                                                       fail_until=2,
                                                       running_until=2,
@@ -65,7 +65,7 @@ class TestPipeline(object):
         annotator1 = BaseAnnotator("1")
         annotator3 = BaseAnnotator("3")
 
-        sub_sequence = py_trees.composites.Sequence("SubSequence")
+        sub_sequence = py_trees.composites.Sequence("SubSequence", memory=True)
         annotator2 = BaseAnnotator("2")
         sub_sequence.add_child(annotator2)
 
@@ -80,7 +80,7 @@ class TestPipeline(object):
         annotator1 = BaseAnnotator("1")
         annotator3 = BaseAnnotator("3")
 
-        sub_sequence = py_trees.composites.Sequence("SubSequence")
+        sub_sequence = py_trees.composites.Sequence("SubSequence", memory=True)
         annotator2 = BaseAnnotator("2")
         sub_sequence.add_child(annotator2)
 

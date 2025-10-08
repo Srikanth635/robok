@@ -1,7 +1,9 @@
 import pytest
+
 import robokudo.cas
 import robokudo.types.annotation
 import robokudo.types.scene
+
 
 @pytest.fixture(scope=u'module')
 def module_setup(request):
