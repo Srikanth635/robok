@@ -47,10 +47,7 @@ class TestPipeline(object):
         annotatorInSelector = BaseAnnotator("annotatorInSelector")
 
         selector = py_trees.composites.Selector("Selector", memory=True)
-        success_after_two = py_trees.behaviours.Count(name="After Two",
-                                                      fail_until=2,
-                                                      running_until=2,
-                                                      success_until=10)
+        success_after_two = py_trees.behaviours.Dummy(name="After Two", )
         always_running = py_trees.behaviours.Running(name="Running")
         selector.add_children([success_after_two, always_running, annotatorInSelector])
 
