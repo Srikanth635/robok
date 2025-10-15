@@ -1,8 +1,10 @@
 import logging
 from pathlib import Path
-from ament_index_python.packages import get_package_prefix
 
-#import rospkg
+from ament_index_python.packages import get_package_share_directory
+
+
+# import rospkg
 
 
 class FileLoader:
@@ -23,7 +25,7 @@ class FileLoader:
         :return: path object with the ros2 package path
         """
         try:
-            package_path = Path(get_package_prefix(ros_pkg_name))
+            package_path = Path(get_package_share_directory(ros_pkg_name))
         except:
             raise OSError(f"ROS2 package with name '{ros_pkg_name}' does not exist")
         else:
