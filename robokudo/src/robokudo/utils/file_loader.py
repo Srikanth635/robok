@@ -1,10 +1,6 @@
-import logging
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
-
-
-# import rospkg
 
 
 class FileLoader:
@@ -12,10 +8,8 @@ class FileLoader:
     A helper class to look up filenames, especially in conjunction with ROS paths.
     """
 
-    def __init__(self):
-        self.logger = logging.getLogger(self.__class__.__name__)
-
-    def get_ros_pkg_path(self, ros_pkg_name: str) -> Path:
+    @staticmethod
+    def get_ros_pkg_path(ros_pkg_name: str) -> Path:
         """
         Get a Path object to a ROS2 package given the name
 
@@ -31,7 +25,8 @@ class FileLoader:
         else:
             return package_path
 
-    def get_path_to_file_in_ros_package(self, ros_pkg_name: str, relative_path: str) -> Path:
+    @staticmethod
+    def get_path_to_file_in_ros_package(ros_pkg_name: str, relative_path: str) -> Path:
         """
         Get a Path object to a given the filename inside a ROS package. Please note, that relative_path should NOT
         start with '/', because then it would be considered as an absolute path from pathlib.Path.joinpath()
@@ -42,7 +37,7 @@ class FileLoader:
         :param relative_path: the filename of the desired file, relative to the path of ros_pkg_name
         :return: path object to the desired file relative the ros package
         """
-        ros_pkg_path = self.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
+        ros_pkg_path = FileLoader.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
 
         full_path = ros_pkg_path.joinpath(relative_path)
         if not full_path.exists():

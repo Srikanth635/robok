@@ -2,7 +2,7 @@ import py_trees
 import pytest
 
 import robokudo.utils
-import robokudo.utils.file_loader
+from robokudo.utils.file_loader import FileLoader
 
 
 @pytest.fixture(scope=u'module')
@@ -115,24 +115,19 @@ class TestUtils(object):
     ######################
 
     def test_file_loader_find_robokudo(self, function_setup):
-        file_loader = robokudo.utils.file_loader.FileLoader()
-        file_loader.get_ros_pkg_path("robokudo")
+        FileLoader.get_ros_pkg_path("robokudo")
 
     def test_file_loader_non_existing_ros_package(self, function_setup):
-        file_loader = robokudo.utils.file_loader.FileLoader()
         with pytest.raises(OSError):
-            file_loader.get_ros_pkg_path("skdaopsi2098392183robokud0")
+            FileLoader.get_ros_pkg_path("skdaopsi2098392183robokud0")
 
     def test_file_loader_find_file_in_robokudo(self, function_setup):
-        file_loader = robokudo.utils.file_loader.FileLoader()
-        file_loader.get_path_to_file_in_ros_package("robokudo", "package.xml")
+        FileLoader.get_path_to_file_in_ros_package("robokudo", "package.xml")
 
     def test_file_loader_existing_file_in_non_existing_ros_package(self, function_setup):
-        file_loader = robokudo.utils.file_loader.FileLoader()
         with pytest.raises(OSError):
-            file_loader.get_path_to_file_in_ros_package("skdaopsi2098392183robokud0", "package.xml")
+            FileLoader.get_path_to_file_in_ros_package("skdaopsi2098392183robokud0", "package.xml")
 
     def test_file_loader_non_existing_file_in_existing_ros_package(self, function_setup):
-        file_loader = robokudo.utils.file_loader.FileLoader()
         with pytest.raises(OSError):
-            file_loader.get_path_to_file_in_ros_package("robokudo", "skdaopsi2098392183robokud0.xml")
+            FileLoader.get_path_to_file_in_ros_package("robokudo", "skdaopsi2098392183robokud0.xml")
