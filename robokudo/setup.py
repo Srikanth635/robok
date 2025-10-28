@@ -30,6 +30,7 @@ setup(
     entry_points={
         'console_scripts': [
             'main = scripts.main:main',
+            'rk_create_package = scripts.rk_create_package:main',
         ],
     },
 )
