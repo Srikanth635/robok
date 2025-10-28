@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 import py_trees.common
 
+# import robokudo.descriptors.object_knowledge.semantic_world_demo_objects
 import robokudo.pipeline
 import robokudo.types.annotation
 import robokudo.types.cv
@@ -24,11 +25,11 @@ class SemanticWorldConnector(BaseAnnotator):
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
         urdf_dir = os.path.join(
-            Path.home(), "robokudo_ws", "src", "semantic_world", "resources", "urdf"
+            Path.home(), "robokudo_ws", "src", "semantic_digital_twin", "resources", "urdf"
         )
         apartment = os.path.join(urdf_dir, "apartment.urdf")
 
-        self.sw_adapter = SemanticWorldAdapter(self.get_cas, urdf_path=apartment)
+        self.sw_adapter = SemanticWorldAdapter(self.get_cas)  # , urdf_path=apartment)
 
         self.tracked_sw_objects = []
 
@@ -107,7 +108,7 @@ class SemanticWorldConnector(BaseAnnotator):
         #         self.rk_logger.info(f"{test_instance}")
 
         self.rk_logger.info(
-            f"Semantic World\nKS Entities: {len(self.sw_adapter.world.kinematic_structure_entities)}\nViews: {len(self.sw_adapter.world.views)}\nConnections: {len(self.sw_adapter.world.connections)}"
+            f"Semantic World\nKS Entities: {len(self.sw_adapter.world.kinematic_structure_entities)}\nViews: {len(self.sw_adapter.world.semantic_annotations)}\nConnections: {len(self.sw_adapter.world.connections)}"
         )
 
         end_timer = default_timer()

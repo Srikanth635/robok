@@ -15,7 +15,7 @@ from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterEx
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo.annotators.semantic_world_connector import SemanticWorldConnector
 from robokudo.annotators.simple_yolo_annotator import SimpleYoloAnnotator
-from semantic_world.adapters.viz_marker import VizMarkerPublisher
+from semantic_digital_twin.adapters.viz_marker import VizMarkerPublisher
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):

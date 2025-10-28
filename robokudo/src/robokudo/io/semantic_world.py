@@ -1,6 +1,10 @@
 import copy
 import dataclasses
+import importlib
 import uuid
+
+from ament_index_python import get_packages_with_prefixes
+from random_events.utils import recursive_subclasses
 
 from robokudo.types.annotation import BoundingBox3DAnnotation
 from robokudo.utils.annotator_helper import transform_pose_from_cam_to_world
@@ -13,50 +17,24 @@ from robokudo.utils.comparators import (
     AdditionalDataComparator,
     BboxComparator,
 )
-from semantic_world.adapters.urdf import URDFParser
-from semantic_world.datastructures.prefixed_name import PrefixedName
-from semantic_world.spatial_types import TransformationMatrix
-from semantic_world.world import World
-from semantic_world.world_description.connection_factories import ConnectionFactory
-from semantic_world.world_description.connections import Connection6DoF
-from semantic_world.world_description.degree_of_freedom import DegreeOfFreedom
-from semantic_world.world_description.geometry import Box, Shape, Color, Scale
-from semantic_world.world_description.world_entity import Body, View
-from semantic_world.world_description.world_modification import (
-    AddKinematicStructureEntityModification,
+from semantic_digital_twin.adapters.urdf import URDFParser
+from semantic_digital_twin.datastructures.prefixed_name import PrefixedName
+from semantic_digital_twin.spatial_types import TransformationMatrix
+from semantic_digital_twin.world import World
+from semantic_digital_twin.world_description.connection_factories import ConnectionFactory
+from semantic_digital_twin.world_description.connections import Connection6DoF
+from semantic_digital_twin.world_description.degree_of_freedom import DegreeOfFreedom
+from semantic_digital_twin.world_description.geometry import Shape, Color, Scale, Box
+from semantic_digital_twin.world_description.world_entity import Body, SemanticAnnotation
+from semantic_digital_twin.world_description.world_modification import (
     AddConnectionModification,
     AddDegreeOfFreedomModification,
-    AddViewModification,
-    RemoveViewModification,
+    AddSemanticAnnotationModification,
+    RemoveSemanticAnnotationModification,
     RemoveBodyModification,
     RemoveConnectionModification,
-    RemoveDegreeOfFreedomModification,
+    RemoveDegreeOfFreedomModification, AddKinematicStructureEntityModification,
 )
-
-
-@dataclasses.dataclass(unsafe_hash=True)
-class Cup(View):
-    body: Body
-
-
-@dataclasses.dataclass(unsafe_hash=True)
-class Milk(View):
-    body: Body
-
-
-@dataclasses.dataclass(unsafe_hash=True)
-class Bueno(View):
-    body: Body
-
-
-@dataclasses.dataclass(unsafe_hash=True)
-class Salt(View):
-    body: Body
-
-
-@dataclasses.dataclass(unsafe_hash=True)
-class Cornflakes(View):
-    body: Body
 
 
 @dataclasses.dataclass
@@ -68,25 +46,26 @@ class Object:
 class TrackedObject:
     obj: Object
     body: Body
-    views: list
+    semantic_annotations: list
     conns: list
     uid: uuid.UUID = dataclasses.field(default_factory=lambda: uuid.uuid4())
 
 
-class UpdateViewCommand:
-    def __init__(self, adapter: "SemanticWorldAdapter", old_view: View, new_view: View):
+class UpdateSemanticAnnotationCommand:
+    def __init__(self, adapter: "SemanticWorldAdapter", old_semantic_annotation: SemanticAnnotation,
+                 new_semantic_annotation: SemanticAnnotation):
         self.adapter = adapter
-        self.view = old_view
-        self.old_view = copy.deepcopy(old_view)
-        self.new_view = new_view
+        self.semantic_annotation = old_semantic_annotation
+        self.old_semantic_annotation = copy.deepcopy(old_semantic_annotation)
+        self.new_semantic_annotation = new_semantic_annotation
 
     def apply(self, world):
         # with self.adapter.world.modify_world():
-        raise NotImplementedError("view updates are currently not implemented")
+        raise NotImplementedError("semantic_annotation updates are currently not implemented")
 
-    def undo(self):
+    def undo(self, world):
         # with self.adapter.world.modify_world():
-        raise NotImplementedError("view updates are currently not implemented")
+        raise NotImplementedError("semantic_annotation updates are currently not implemented")
 
 
 class AddCollisionCommand:
@@ -98,12 +77,10 @@ class AddCollisionCommand:
         self.new_collision = new_collision
 
     def apply(self, world):
-        with self.adapter.world.modify_world():
-            self.body.collision.append(self.new_collision)
+        self.body.collision.append(self.new_collision)
 
-    def undo(self):
-        with self.adapter.world.modify_world():
-            self.body.collision.remove(self.new_collision)
+    def undo(self, world):
+        self.body.collision.remove(self.new_collision)
 
 
 class UpdateCollisionCommand:
@@ -119,13 +96,11 @@ class UpdateCollisionCommand:
         self.new_collision = new_collision
 
     def apply(self, world):
-        with self.adapter.world.modify_world():
-            self.collision.origin = self.new_collision.origin
+        self.collision.origin = self.new_collision.origin
         # TODO: There are more specific collisions that need updates for scale, color etc.
 
-    def undo(self):
-        with self.adapter.world.modify_world():
-            self.collision.origin = self.old_collision.origin
+    def undo(self, world):
+        self.collision.origin = self.old_collision.origin
         # TODO: There are more specific collisions that need updates for scale, color etc.
 
 
@@ -138,12 +113,10 @@ class RemoveCollisionCommand:
         self.old_collision = old_collision
 
     def apply(self, world):
-        with self.adapter.world.modify_world():
-            self.body.collision.remove(self.old_collision)
+        self.body.collision.remove(self.old_collision)
 
-    def undo(self):
-        with self.adapter.world.modify_world():
-            self.body.collision.append(self.old_collision)
+    def undo(self, world):
+        self.body.collision.append(self.old_collision)
 
 
 class AddObjectDiff:
@@ -173,27 +146,27 @@ class AddObjectDiff:
 
             self.commands.append(AddDegreeOfFreedomModification(dof=dof))
 
+        conn = Connection6DoF(
+            parent=self.adapter.root,
+            child=self.tracked_object.body,
+            x=dofs["x"],
+            y=dofs["y"],
+            z=dofs["z"],
+            qx=dofs["qx"],
+            qy=dofs["qy"],
+            qz=dofs["qz"],
+            qw=dofs["qw"],
+        )
         self.commands.append(
             AddConnectionModification(
                 connection_factory=ConnectionFactory.from_connection(
-                    connection=Connection6DoF(
-                        parent=self.adapter.root,
-                        child=self.tracked_object.body,
-                        origin_expression=TransformationMatrix(),
-                        x=dofs["x"],
-                        y=dofs["y"],
-                        z=dofs["z"],
-                        qx=dofs["qx"],
-                        qy=dofs["qy"],
-                        qz=dofs["qz"],
-                        qw=dofs["qw"],
-                    )
+                    connection=conn
                 )
             )
         )
 
-        for view in self.tracked_object.views:
-            self.commands.append(AddViewModification(view=view))
+        for semantic_annotation in self.tracked_object.semantic_annotations:
+            self.commands.append(AddSemanticAnnotationModification(semantic_annotation=semantic_annotation))
 
     def apply(self):
         with self.adapter.world.modify_world():
@@ -204,7 +177,7 @@ class AddObjectDiff:
     def undo(self):
         with self.adapter.world.modify_world():
             for command in self.commands:
-                command.undo()
+                command.undo(self.adapter.world)
         self.adapter.tracked_objects.remove(self.tracked_object)
 
 
@@ -261,12 +234,14 @@ class UpdateObjectDiff:
             )
 
     def apply(self):
-        for command in self.commands:
-            command.apply(self.adapter.world)
+        with self.adapter.world.modify_world():
+            for command in self.commands:
+                command.apply(self.adapter.world)
 
     def undo(self):
-        for command in self.commands:
-            command.undo()
+        with self.adapter.world.modify_world():
+            for command in self.commands:
+                command.undo(self.adapter.world)
 
 
 class RemoveObjectDiff:
@@ -287,24 +262,39 @@ class RemoveObjectDiff:
                     RemoveDegreeOfFreedomModification(dof_name=dof.name)
                 )
 
-        for view in self.old_object.views:
-            self.commands.append(RemoveViewModification(view=view))
+        for semantic_annotation in self.old_object.semantic_annotations:
+            self.commands.append(RemoveSemanticAnnotationModification(semantic_annotation=semantic_annotation))
 
     def apply(self):
-        for command in self.commands:
-            command.apply(self.adapter.world)
+        with self.adapter.world.modify_world():
+            for command in self.commands:
+                command.apply(self.adapter.world)
         self.adapter.tracked_objects.remove(self.old_object)
 
     def undo(self):
-        for command in self.commands:
-            command.undo()
+        with self.adapter.world.modify_world():
+            for command in self.commands:
+                command.undo(self.adapter.world)
         self.adapter.tracked_objects.append(self.old_object)
+
+
+def load_semantic_annotation_extensions():
+    for package in get_packages_with_prefixes().keys():
+        try:
+            module = f"{package}.descriptors.object_knowledge"
+            importlib.import_module(module)
+        except ModuleNotFoundError:
+            pass
+        except Exception as e:
+            print(f"Error loading semantic world extensions from package {package}: {e}")
 
 
 class SemanticWorldAdapter:
     """Class to convert RoboKudo concepts to the SemanticWorld."""
 
-    def __init__(self, cas, urdf_path: str = None):
+    def __init__(self, cas, urdf_path: str = None, semantic_annotation_sources: list = None):
+        load_semantic_annotation_extensions()
+
         if urdf_path is not None:
             parser = URDFParser.from_file(file_path=urdf_path)
             self.world = parser.parse()
@@ -316,10 +306,10 @@ class SemanticWorldAdapter:
                 name=PrefixedName(name="root", prefix="world")
             )  # Use Prefix "RoboKudo"?
 
-        self.cas = cas
-
         with self.world.modify_world():
             self.world.add_kinematic_structure_entity(self.root)
+
+        self.cas = cas
 
         self.tracked_objects: list[TrackedObject] = list()
 
@@ -330,14 +320,6 @@ class SemanticWorldAdapter:
             "color_histogram": HistogramComparator(weight=0.3),
             "semantic_color": SemanticColorComparator(weight=0.2),
             "roi": RoiComparator(weight=0),
-        }
-
-        self.class_names_to_view = {
-            "Cup": Cup,
-            "Milk": Milk,
-            "Bueno": Bueno,
-            "Salt": Salt,
-            "Cornflakes": Cornflakes,
         }
 
         self.semantic_color_to_rgb = {
@@ -409,7 +391,7 @@ class SemanticWorldAdapter:
         """Creates a TrackedObject from a RoboKudo object."""
         body = Body()
 
-        views = list()
+        semantic_annotations = list()
 
         if "semantic_color" in obj.data:
             color = self.semantic_color_to_rgb[obj.data["semantic_color"].color]
@@ -439,20 +421,46 @@ class SemanticWorldAdapter:
             body.collision.append(Box(color=color, origin=origin, scale=scale))
 
         if "class" in obj.data:
-            view = self.class_to_view(obj.data["class"].classname, body)
-            views.append(view)
+            semantic_annotation = self.class_to_semantic_annotation(obj.data["class"].classname, body=body)
+            semantic_annotations.append(semantic_annotation)
 
         return TrackedObject(
             obj=obj,
             body=body,
-            views=views,
+            semantic_annotations=semantic_annotations,
             conns=[],
         )
 
-    def class_to_view(self, class_name: str, body: Body) -> View:
-        """Convert a classification name to a SemanticWorld View."""
-        return self.class_names_to_view[class_name](body=body)
+    @staticmethod
+    def class_to_semantic_annotation(class_name: str, **kwargs) -> SemanticAnnotation:
+        """Convert a classification name to a SemanticWorld SemanticAnnotation."""
+        available_semantic_annotations = recursive_subclasses(SemanticAnnotation)
+        if len(available_semantic_annotations) == 0:
+            raise ValueError("no semantic_annotations available for conversion from class name")
 
-    def apply_diffs(self, diffs: list):
+        class_candidates = [semantic_annotation_cls for semantic_annotation_cls in available_semantic_annotations if
+                            semantic_annotation_cls.__name__ == class_name]
+
+        for class_candidate in class_candidates:
+            required_fields = set()
+            optional_fields = set()
+            for field in dataclasses.fields(class_candidate):
+                if field.default == dataclasses.MISSING and field.default_factory == dataclasses.MISSING:
+                    required_fields.add(field.name)
+                else:
+                    optional_fields.add(field.name)
+
+            provided_fields = set(kwargs.keys())
+            provided_optional_fields = provided_fields - required_fields
+
+            # All required fields must be provided, all provided optional fields must be valid
+            if all(req in provided_fields for req in required_fields) and all(
+                    opt in optional_fields for opt in provided_optional_fields):
+                return class_candidate(**kwargs)
+        raise ValueError(
+            f"could not convert class name {class_name} to semantic_annotation, candidates checked: {class_candidates}")
+
+    @staticmethod
+    def apply_diffs(diffs: list):
         for diff in diffs:
-            diff.apply()  # TODO: Maybe pass self here instead of the constructor?
+            diff.apply()
