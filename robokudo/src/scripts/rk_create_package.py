@@ -38,7 +38,7 @@ def create_robokudo_package(package_name: str) -> bool:
             '--dependencies', 'robokudo', 'rclpy'
         ], check=True)
 
-        package_src_dir = os.path.join(package_dir, package_name, "src", package_name)
+        package_src_dir = os.path.join(package_dir, package_name)
         for module in rk_default_modules:
             os.makedirs(os.path.join(package_src_dir, module))
             os.mknod(os.path.join(package_src_dir, module, '__init__.py'))
