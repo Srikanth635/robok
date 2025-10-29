@@ -183,7 +183,7 @@ class QueryActionServer(Node):
 
     def __init__(self, name, feedback_instance=Query.Feedback(),
                  result_instance=Query.Result(), action_type=Query):
-        super().__init__(name)
+        super().__init__(name, namespace="robokudo")
         self._action_name = name
         self._as = ActionServer(
             self,
