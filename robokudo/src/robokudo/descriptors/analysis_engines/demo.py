@@ -8,7 +8,6 @@ from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
-from robokudo.annotators.query import QueryAnnotator, QueryReply
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -28,13 +27,11 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         seq = robokudo.pipeline.Pipeline("RWPipeline")
         seq.add_children([
             robokudo.idioms.pipeline_init(),
-            QueryAnnotator(),
             CollectionReaderAnnotator(descriptor=kinect_config),
             ImagePreprocessorAnnotator("ImagePreprocessor"),
             PointcloudCropAnnotator(),
             PlaneAnnotator(),
             PointCloudClusterExtractor(),
-            QueryReply()
             # Additional annotators (e.g., QueryAnnotator, ActionServerCheck) can be added if needed.
         ])
         return seq
