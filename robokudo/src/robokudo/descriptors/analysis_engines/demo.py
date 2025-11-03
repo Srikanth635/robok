@@ -3,6 +3,9 @@ import robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform
 import robokudo.idioms
 import robokudo.io.camera_interface
 import robokudo.pipeline
+from robokudo.annotators.cluster_color import ClusterColorAnnotator
+from robokudo.annotators.cluster_color_histogram import ClusterColorHistogramAnnotator
+from robokudo.annotators.cluster_position import ClusterPositionAnnotator
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
@@ -32,6 +35,9 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
             PointcloudCropAnnotator(),
             PlaneAnnotator(),
             PointCloudClusterExtractor(),
+            ClusterColorAnnotator(),
+            ClusterColorHistogramAnnotator(),
+            ClusterPositionAnnotator(),
             # Additional annotators (e.g., QueryAnnotator, ActionServerCheck) can be added if needed.
         ])
         return seq

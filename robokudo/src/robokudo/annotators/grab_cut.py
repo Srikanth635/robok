@@ -1,4 +1,3 @@
-import copy
 from timeit import default_timer
 
 import cv2
@@ -10,9 +9,7 @@ import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.types.scene
 import robokudo.utils.error_handling
-
 from robokudo.cas import CASViews
-import open3d as o3d
 
 
 class GrabCutAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -74,4 +71,4 @@ class GrabCutAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

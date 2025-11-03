@@ -1,17 +1,15 @@
-import copy
 from timeit import default_timer
 
-import cv2
 import numpy
 import open3d as o3d
 import py_trees
 
 import robokudo
 import robokudo.annotators.core
-import robokudo.utils.error_handling
 import robokudo.types.annotation
 import robokudo.types.scene
 import robokudo.utils.annotator_helper
+import robokudo.utils.error_handling
 import robokudo.utils.transform
 from robokudo.cas import CASViews
 
@@ -47,9 +45,7 @@ class ObjectPoseVisualizer(robokudo.annotators.core.BaseAnnotator):
 
             object_id += 1
 
-
         self.get_annotator_output_struct().set_image(visualization_img)
-
 
         vis_geometries = [
             {"name": "Cloud", "geometry": cloud},
@@ -59,4 +55,4 @@ class ObjectPoseVisualizer(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

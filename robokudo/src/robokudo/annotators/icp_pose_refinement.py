@@ -1,10 +1,10 @@
 import copy
 import math
 from pathlib import Path
-from queue import Queue
 from timeit import default_timer
 
 import numpy
+import open3d as o3d
 import py_trees
 
 import robokudo.annotators
@@ -14,7 +14,6 @@ import robokudo.types.scene
 import robokudo.utils.file_loader
 import robokudo.utils.transform
 from robokudo.cas import CASViews
-import open3d as o3d
 
 
 class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -153,7 +152,7 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                 # We'll now go through our pose variants, register them after each other and then check which has the
                 # highest fitness
                 pose_variant_registration_results = []
-                for (pose_variant,description) in initial_pose_variants:
+                for (pose_variant, description) in initial_pose_variants:
                     ply_model = copy.deepcopy(self.class_name_to_ply_model['JeroenCup'])
                     ply_model.transform(pose_variant)
                     reg_p2p = o3d.pipelines.registration.registration_icp(
@@ -161,7 +160,8 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
                         o3d.pipelines.registration.TransformationEstimationPointToPoint(),
                         # PointToPlane has sometimes good results, but some of them are really off
                         # o3d.pipelines.registration.TransformationEstimationPointToPlane(),
-                        o3d.pipelines.registration.ICPConvergenceCriteria(max_iteration=100,)#relative_fitness=1.000000e-06, relative_rmse=1.000000e-08 )
+                        o3d.pipelines.registration.ICPConvergenceCriteria(max_iteration=100, )
+                        # relative_fitness=1.000000e-06, relative_rmse=1.000000e-08 )
                     )
                     pose_variant_registration_results.append((reg_p2p, pose_variant, description))
                     # self.rk_logger.info(reg_p2p)
@@ -210,4 +210,4 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

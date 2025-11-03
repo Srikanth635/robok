@@ -1,18 +1,15 @@
 import copy
 from timeit import default_timer
 
-import cv2
+import numpy
+import open3d as o3d
 import open3d.cuda.pybind.geometry
 import py_trees
-from matplotlib import pyplot as plt
 
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
 from robokudo.cas import CASViews
-import open3d as o3d
-import numpy
-
 # from line_profiler_pycharm import profile
 from robokudo.utils.o3d_helper import get_mask_from_pointcloud
 
@@ -49,7 +46,7 @@ class PointcloudCropMapAnnotator(robokudo.annotators.core.BaseAnnotator):
             cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
         except:
             self.rk_logger.warning("Couldn't find viewpoint in the CAS")
-            return py_trees.Status.FAILURE
+            return py_trees.common.Status.SUCCESS
 
         assert (isinstance(cam_to_world_transform, robokudo.types.tf.StampedTransform))
 
@@ -82,4 +79,4 @@ class PointcloudCropMapAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

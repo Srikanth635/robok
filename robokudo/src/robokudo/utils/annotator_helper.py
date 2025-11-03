@@ -1,15 +1,14 @@
 from copy import deepcopy
+from typing import Callable
 
 import cv2
 import numpy
 import numpy.typing as npt
-
-import robokudo.cas
-import robokudo.utils.transform
-import robokudo.types.annotation
 import open3d as o3d
 
-from typing import Callable
+import robokudo.cas
+import robokudo.types.annotation
+import robokudo.utils.transform
 
 
 def transform_pose_from_cam_to_world(cas: robokudo.cas.CAS,
@@ -33,7 +32,7 @@ def transform_pose_from_cam_to_world(cas: robokudo.cas.CAS,
         cam_to_world.translation)
 
     pose_in_world = numpy.matmul(cam_to_world_transform, pose_in_cam)
-    pose_quat_in_world = robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_world)
+    pose_quat_in_world = robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_world[:3, :3])
     pose_translation_in_world = robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_world)
 
     new_pose = robokudo.types.annotation.PoseAnnotation()

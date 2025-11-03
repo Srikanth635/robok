@@ -1,13 +1,13 @@
 from timeit import default_timer
 
 import numpy
-import open3d as o3d
 import py_trees
-import robokudo.types
+
 import robokudo.annotators.core
 import robokudo.semantic_map
-import robokudo.utils.transform
+import robokudo.types
 import robokudo.utils.error_handling
+import robokudo.utils.transform
 from robokudo.cas import CASViews
 from robokudo.utils.module_loader import ModuleLoader
 from robokudo.utils.semantic_map import get_obb_from_semantic_map_region_in_cam_coordinates
@@ -18,6 +18,7 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     The purpose of this location annotator is to receive a list of intriguing regions and incorporate the
     corresponding region names into the location annotations for objects that reside within those specific regions.
     """
+
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):
@@ -84,12 +85,14 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         for region_name, region in active_regions.items():
 
             if len(self.descriptor.parameters.desired_regions) == 0:
-                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix, object_hypotheses)
+                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix,
+                                                       object_hypotheses)
 
             elif region_name in self.descriptor.parameters.desired_regions:
                 assert (isinstance(region, robokudo.semantic_map.SemanticMapEntry))
-                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix, object_hypotheses)
+                self.add_location_in_object_hypotheses(region_name, region, world_to_cam_transform_matrix,
+                                                       object_hypotheses)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

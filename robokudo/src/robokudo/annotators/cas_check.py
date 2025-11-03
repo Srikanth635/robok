@@ -38,12 +38,12 @@ class CASCheckFunc(robokudo.annotators.core.BaseAnnotator):
     def update(self):
         cas = self.get_cas()
         if self.func(cas):
-            return py_trees.Status.SUCCESS
+            return py_trees.common.Status.SUCCESS
         else:
             if self.raise_with_str != "":
                 raise Exception(self.raise_with_str)
             else:
-                return py_trees.Status.FAILURE
+                return py_trees.common.Status.FAILURE
 
 
 def any_of_type_present(annotation_type, cas: robokudo.cas.CAS):

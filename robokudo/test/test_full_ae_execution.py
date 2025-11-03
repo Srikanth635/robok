@@ -1,24 +1,24 @@
 import py_trees
 import pytest
-import rospy
-import typing
+import rclpy
+from rclpy.node import Node
 
 import robokudo.cas
+import robokudo.defs
+import robokudo.descriptors.camera_configs.config_filereader_playback
+import robokudo.descriptors.camera_configs.config_mongodb_playback
+import robokudo.garden
+import robokudo.io.file_reader_interface
+import robokudo.io.storage_reader_interface
 import robokudo.types.annotation
 import robokudo.types.scene
+import robokudo.utils.tree_execution
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo.pipeline import Pipeline
-import robokudo.garden
-import robokudo.descriptors.camera_configs.config_mongodb_playback
-import robokudo.descriptors.camera_configs.config_filereader_playback
-import robokudo.io.storage_reader_interface
-import robokudo.io.file_reader_interface
-import robokudo.defs
-import robokudo.utils.tree_execution
 
 
 @pytest.fixture(scope=u'module')
@@ -36,7 +36,8 @@ def function_setup(request, module_setup):
 
 class TestFullAEExecution(object):
     def test_run_simple_ae_successfully(self, function_setup):
-        rospy.init_node(robokudo.defs.TEST_ROS_NODE_NAME)
+        rclpy.init()
+        node = Node(robokudo.defs.TEST_ROS_NODE_NAME)
 
         cr_fr_camera_config = robokudo.descriptors.camera_configs.config_filereader_playback.CameraConfig()
         cr_fr_camera_config.loop = False
@@ -65,8 +66,8 @@ class TestFullAEExecution(object):
                 PointCloudClusterExtractor(),
             ])
 
-        tree_result = robokudo.utils.tree_execution.run_tree_once(seq)
-        assert (tree_result is py_trees.Status.SUCCESS)
+        tree_result = robokudo.utils.tree_execution.run_tree_once(seq, node)
+        assert (tree_result is py_trees.common.Status.SUCCESS)
 
         # We should have found a plane and an object
         assert (len(seq.cas.annotations) > 0)

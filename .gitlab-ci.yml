@@ -1,4 +1,4 @@
-image: osrf/ros:iron-desktop
+image: osrf/ros:jazzy-desktop
 
 default:
   tags:
@@ -29,36 +29,42 @@ run:
     - python3 -V
     - pwd
     - find .
-
-    - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-colcon-common-extensions python3-rosdep python3-pip git git-lfs apt-utils curl ros-iron-cv-bridge ros-iron-tf2-ros cloc
-
+    # Install basic dependencies
+    - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-colcon-common-extensions python3-rosdep python3-pip python3-venv git git-lfs apt-utils curl cloc ros-jazzy-cv-bridge ros-jazzy-tf2-ros ros-jazzy-py-trees ros-jazzy-py-trees-ros ros-jazzy-py-trees-ros-viewer
     - git lfs install
-    - source /opt/ros/iron/setup.bash
+    # Create RoboKudo workspace
+    - source /opt/ros/jazzy/setup.bash
     - mkdir -p ~/robokudo_ws/src
-    - cd ~/robokudo_ws/src
-    - ln -s /builds/robokudo/robokudo
-    - cd ~/robokudo_ws
-    - rosdep update && rosdep install -y --from-paths src --ignore-src
+    - ln -s /builds/robokudo/robokudo ~/robokudo_ws/src/robokudo
     - cd ~/robokudo_ws/src/robokudo
     - git submodule init
-    - git submodule update
+    - git submodule update --remote --recursive
     - ls -hal
+    # Create virtualenv with dependencies
+    - python3 -m venv --system-site-packages ~/rk_venv
+    - source ~/rk_venv/bin/activate
     - python3 -m pip install --upgrade pip
-    - python3 -m pip install --no-cache-dir --upgrade --ignore-installed numba numpy pytest pymongo matplotlib open3d
-    - cd ~/robokudo_ws/src; git clone https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
+    - python3 -m pip install --no-cache-dir --upgrade --ignore-installed -r ~/robokudo_ws/src/robokudo/requirements.txt
+    # Install rosdep dependencies
     - cd ~/robokudo_ws
-    - colcon build --symlink-install
+    - rosdep update && rosdep install -y --from-paths src --ignore-src
+    # Prepare workspace
+    - cd ~/robokudo_ws/src; git clone -b ros2_iron https://gitlab.informatik.uni-bremen.de/robokudo/robokudo_test_data.git
+    - cd ~/robokudo_ws
+    - python3 -m colcon build --symlink-install
     - source install/setup.bash
   script:
     - cd ~
-    - ls -hal 
+    - ls -hal
     - cat .profile || true
     - env
     - cat ~/.bashrc || true
     - export RK_CI_RUN=true && env
     - echo $ROS_PACKAGE_PATH
-    - source install/setup.bash; ros2 pkg list | grep robokudo
-    - source install/setup.bash; ros2 run robokudo main  # Adjust command if executable name differs
+    - source ~/robokudo_ws/install/setup.bash; ros2 pkg list | grep robokudo
+    - cd ~/robokudo_ws/src/robokudo/robokudo/test
+    - source ~/robokudo_ws/install/setup.bash; python3 -m pytest
+    # - source ~/robokudo_ws/install/setup.bash; ros2 run robokudo main _headless # Adjust command if executable name differs
     - date
 
 calculate-loc:
