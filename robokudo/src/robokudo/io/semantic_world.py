@@ -95,13 +95,28 @@ class UpdateCollisionCommand:
         self.old_collision = copy.deepcopy(old_collision)
         self.new_collision = new_collision
 
+        if type(self.old_collision) != type(self.new_collision):
+            raise ValueError(
+                "cannot update collision to different shape type"
+            )
+
     def apply(self, world):
-        self.collision.origin = self.new_collision.origin
-        # TODO: There are more specific collisions that need updates for scale, color etc.
+        old_fields = dataclasses.fields(self.old_collision)
+        for field in old_fields:
+            old_value = getattr(self.old_collision, field.name)
+            new_value = getattr(self.new_collision, field.name)
+
+            if old_value != new_value:
+                setattr(self.collision, field.name, new_value)
 
     def undo(self, world):
-        self.collision.origin = self.old_collision.origin
-        # TODO: There are more specific collisions that need updates for scale, color etc.
+        old_fields = dataclasses.fields(self.old_collision)
+        for field in old_fields:
+            old_value = getattr(self.old_collision, field.name)
+            new_value = getattr(self.new_collision, field.name)
+
+            if old_value != new_value:
+                setattr(self.collision, field.name, old_value)
 
 
 class RemoveCollisionCommand:
