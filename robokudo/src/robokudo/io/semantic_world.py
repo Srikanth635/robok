@@ -21,7 +21,6 @@ from semantic_digital_twin.adapters.urdf import URDFParser
 from semantic_digital_twin.datastructures.prefixed_name import PrefixedName
 from semantic_digital_twin.spatial_types import TransformationMatrix
 from semantic_digital_twin.world import World
-from semantic_digital_twin.world_description.connection_factories import ConnectionFactory
 from semantic_digital_twin.world_description.connections import Connection6DoF
 from semantic_digital_twin.world_description.degree_of_freedom import DegreeOfFreedom
 from semantic_digital_twin.world_description.geometry import Shape, Color, Scale, Box
@@ -164,21 +163,15 @@ class AddObjectDiff:
         conn = Connection6DoF(
             parent=self.adapter.root,
             child=self.tracked_object.body,
-            x=dofs["x"],
-            y=dofs["y"],
-            z=dofs["z"],
-            qx=dofs["qx"],
-            qy=dofs["qy"],
-            qz=dofs["qz"],
-            qw=dofs["qw"],
+            x_name=dofs["x"].name,
+            y_name=dofs["y"].name,
+            z_name=dofs["z"].name,
+            qx_name=dofs["qx"].name,
+            qy_name=dofs["qy"].name,
+            qz_name=dofs["qz"].name,
+            qw_name=dofs["qw"].name,
         )
-        self.commands.append(
-            AddConnectionModification(
-                connection_factory=ConnectionFactory.from_connection(
-                    connection=conn
-                )
-            )
-        )
+        self.commands.append(AddConnectionModification(connection=conn))
 
         for semantic_annotation in self.tracked_object.semantic_annotations:
             self.commands.append(AddSemanticAnnotationModification(semantic_annotation=semantic_annotation))
