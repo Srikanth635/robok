@@ -1,1 +1,1 @@
-from .semantic_world_demo_objects import *
+from .semantic_digital_twin_demo_objects import *

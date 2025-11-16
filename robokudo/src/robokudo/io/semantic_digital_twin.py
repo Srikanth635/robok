@@ -51,7 +51,7 @@ class TrackedObject:
 
 
 class UpdateSemanticAnnotationCommand:
-    def __init__(self, adapter: "SemanticWorldAdapter", old_semantic_annotation: SemanticAnnotation,
+    def __init__(self, adapter: "SemanticDigitalTwinAdapter", old_semantic_annotation: SemanticAnnotation,
                  new_semantic_annotation: SemanticAnnotation):
         self.adapter = adapter
         self.semantic_annotation = old_semantic_annotation
@@ -69,7 +69,7 @@ class UpdateSemanticAnnotationCommand:
 
 class AddCollisionCommand:
     def __init__(
-            self, adapter: "SemanticWorldAdapter", body: Body, new_collision: Shape
+            self, adapter: "SemanticDigitalTwinAdapter", body: Body, new_collision: Shape
     ):
         self.adapter = adapter
         self.body = body
@@ -85,7 +85,7 @@ class AddCollisionCommand:
 class UpdateCollisionCommand:
     def __init__(
             self,
-            adapter: "SemanticWorldAdapter",
+            adapter: "SemanticDigitalTwinAdapter",
             old_collision: Shape,
             new_collision: Shape,
     ):
@@ -120,7 +120,7 @@ class UpdateCollisionCommand:
 
 class RemoveCollisionCommand:
     def __init__(
-            self, adapter: "SemanticWorldAdapter", body: Body, old_collision: Shape
+            self, adapter: "SemanticDigitalTwinAdapter", body: Body, old_collision: Shape
     ):
         self.adapter = adapter
         self.body = body
@@ -134,7 +134,7 @@ class RemoveCollisionCommand:
 
 
 class AddObjectDiff:
-    def __init__(self, adapter: "SemanticWorldAdapter", new_object: Object):
+    def __init__(self, adapter: "SemanticDigitalTwinAdapter", new_object: Object):
         self.adapter = adapter
         self.new_object = new_object
         self.tracked_object = self.adapter.object_to_tracked_object(new_object)
@@ -192,7 +192,7 @@ class AddObjectDiff:
 class UpdateObjectDiff:
     def __init__(
             self,
-            adapter: "SemanticWorldAdapter",
+            adapter: "SemanticDigitalTwinAdapter",
             old_object: TrackedObject,
             new_object: Object,
     ):
@@ -253,7 +253,7 @@ class UpdateObjectDiff:
 
 
 class RemoveObjectDiff:
-    def __init__(self, adapter: "SemanticWorldAdapter", old_object: TrackedObject):
+    def __init__(self, adapter: "SemanticDigitalTwinAdapter", old_object: TrackedObject):
         self.adapter = adapter
         self.old_object = old_object
 
@@ -297,7 +297,7 @@ def load_semantic_annotation_extensions():
             print(f"Error loading semantic world extensions from package {package}: {e}")
 
 
-class SemanticWorldAdapter:
+class SemanticDigitalTwinAdapter:
     """Class to convert RoboKudo concepts to the SemanticWorld."""
 
     def __init__(self, cas, urdf_path: str = None, semantic_annotation_sources: list = None):

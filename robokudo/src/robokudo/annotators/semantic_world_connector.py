@@ -6,19 +6,18 @@ import cv2
 import numpy as np
 import py_trees.common
 
-# import robokudo.descriptors.object_knowledge.semantic_world_demo_objects
 import robokudo.pipeline
 import robokudo.types.annotation
 import robokudo.types.cv
 import robokudo.utils.annotator_helper
 from robokudo.annotators.core import BaseAnnotator
-from robokudo.io.semantic_world import SemanticWorldAdapter, Object
+from robokudo.io.semantic_digital_twin import SemanticDigitalTwinAdapter, Object
 from robokudo.types.scene import ObjectHypothesis
 
 font = cv2.FONT_HERSHEY_COMPLEX
 
 
-class SemanticWorldConnector(BaseAnnotator):
+class SemanticDigitalTwinConnector(BaseAnnotator):
     def __init__(self, name="WorldValidator"):
         """Default construction. Minimal one-time init!"""
         super().__init__(name)
@@ -29,7 +28,7 @@ class SemanticWorldConnector(BaseAnnotator):
         )
         apartment = os.path.join(urdf_dir, "apartment.urdf")
 
-        self.sw_adapter = SemanticWorldAdapter(self.get_cas)  # , urdf_path=apartment)
+        self.semdt_adapter = SemanticDigitalTwinAdapter(self.get_cas)  # , urdf_path=apartment)
 
         self.tracked_sw_objects = []
 
@@ -87,9 +86,9 @@ class SemanticWorldConnector(BaseAnnotator):
         # Get the best data from oh
         new_objects = [Object(data=self.extract_data(oh)) for oh in ohs]
 
-        diffs = self.sw_adapter.compute_diffs(new_objects)
+        diffs = self.semdt_adapter.compute_diffs(new_objects)
 
-        self.sw_adapter.apply_diffs(diffs)
+        self.semdt_adapter.apply_diffs(diffs)
 
         # def string_to_type(type_string):
         #     try:
@@ -108,7 +107,7 @@ class SemanticWorldConnector(BaseAnnotator):
         #         self.rk_logger.info(f"{test_instance}")
 
         self.rk_logger.info(
-            f"Semantic World\nKS Entities: {len(self.sw_adapter.world.kinematic_structure_entities)}\nViews: {len(self.sw_adapter.world.semantic_annotations)}\nConnections: {len(self.sw_adapter.world.connections)}"
+            f"SemDT \nKS Entities: {len(self.semdt_adapter.world.kinematic_structure_entities)}\nViews: {len(self.semdt_adapter.world.semantic_annotations)}\nConnections: {len(self.semdt_adapter.world.connections)}"
         )
 
         end_timer = default_timer()

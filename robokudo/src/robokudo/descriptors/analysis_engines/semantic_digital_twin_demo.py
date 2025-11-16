@@ -11,7 +11,7 @@ from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
-from robokudo.annotators.semantic_world_connector import SemanticWorldConnector
+from robokudo.annotators.semantic_world_connector import SemanticDigitalTwinConnector
 from robokudo.annotators.simple_yolo_annotator import SimpleYoloAnnotator
 
 
@@ -25,7 +25,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         using a YOLO annotator.
         """
 
-        sw_connector = SemanticWorldConnector()
+        sw_connector = SemanticDigitalTwinConnector()
 
         # node = rclpy.create_node("semantic_world")
         # viz = VizMarkerPublisher(world=sw_connector.sw_adapter.world, node=node)
