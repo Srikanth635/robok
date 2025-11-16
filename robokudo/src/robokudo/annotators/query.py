@@ -11,7 +11,7 @@ from rclpy.action import ActionServer, GoalResponse, CancelResponse
 from rclpy.node import Node
 
 import robokudo
-import robokudo_msgs
+import robokudo_msgs.msg
 from robokudo.annotators.core import BaseAnnotator
 from robokudo.cas import CASViews
 from robokudo.identifier import BBIdentifier
