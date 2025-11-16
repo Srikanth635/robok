@@ -1,5 +1,3 @@
-import rclpy
-
 import robokudo.analysis_engine
 import robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform
 import robokudo.idioms
@@ -15,7 +13,6 @@ from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterEx
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo.annotators.semantic_world_connector import SemanticWorldConnector
 from robokudo.annotators.simple_yolo_annotator import SimpleYoloAnnotator
-from semantic_digital_twin.adapters.viz_marker import VizMarkerPublisher
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
@@ -30,8 +27,8 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
         sw_connector = SemanticWorldConnector()
 
-        node = rclpy.create_node("semantic_world")
-        viz = VizMarkerPublisher(world=sw_connector.sw_adapter.world, node=node)
+        # node = rclpy.create_node("semantic_world")
+        # viz = VizMarkerPublisher(world=sw_connector.sw_adapter.world, node=node)
 
         kinect_camera_config = robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform.CameraConfig()
         kinect_config = CollectionReaderAnnotator.Descriptor(
