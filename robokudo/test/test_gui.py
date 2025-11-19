@@ -1,13 +1,13 @@
 import py_trees
 import pytest
+import rclpy
 
 import robokudo.annotators.testing
-from robokudo.vis.visualizer import Visualizer
+from robokudo.pipeline import Pipeline
 from robokudo.vis.cv_visualizer import CVVisualizer
 # from robokudo.vis.o3d_visualizer import O3DVisualizer # Leaving this out for now, since it introduces a SIGINT under test?
 from robokudo.vis.ros_visualizer import AllAnnotatorROSVisualizer
-
-from robokudo.pipeline import Pipeline
+from robokudo.vis.visualizer import Visualizer
 
 
 @pytest.fixture(scope=u'module')
@@ -23,8 +23,11 @@ def function_setup(request, module_setup):
     """
     :rtype: WorldObject
     """
+    rclpy.init()
     Visualizer.clear_visualizer_instances()
     FakeVisualizer.test_number = 0  # Reset test number to count calls in static post tick test
+    yield
+    rclpy.shutdown()
 
 
 class FakeVisualizer(Visualizer):

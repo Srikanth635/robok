@@ -89,7 +89,7 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
             except Exception as e:
                 self.rk_logger.warning(f"Couldn't find camera viewpoint in the CAS."
                                        f"Fail. Error: {e}")
-                return py_trees.Status.FAILURE
+                return py_trees.common.Status.FAILURE
 
             # Project cluster points to 2d (onto the world plane with z as the normal)
             min_x, min_y, min_z = numpy.asarray(cluster_cloud_in_world.points).min(axis=0)
@@ -195,4 +195,4 @@ class ClusterPoseBBAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

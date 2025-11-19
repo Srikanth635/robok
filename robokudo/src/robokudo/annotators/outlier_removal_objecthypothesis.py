@@ -1,11 +1,12 @@
-import numpy as np
-import py_trees
-import robokudo.annotators.core
-import open3d as o3d
-
-from robokudo.cas import CASViews
-import robokudo.utils.error_handling
 from timeit import default_timer
+
+import numpy as np
+import open3d as o3d
+import py_trees
+
+import robokudo.annotators.core
+import robokudo.utils.error_handling
+from robokudo.cas import CASViews
 
 """
 This module implements a statistical outlierremoval based on the standard deviation and
@@ -47,7 +48,7 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
             raise Exception("No Clusters have been found.")
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
     def cluster_statistical_outlierremoval_pcd(self):
         """

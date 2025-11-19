@@ -2,6 +2,7 @@ import copy
 from timeit import default_timer
 from typing import List
 
+import open3d as o3d
 import py_trees
 
 import robokudo.annotators
@@ -10,7 +11,6 @@ import robokudo.annotators.outputs
 import robokudo.types.annotation
 import robokudo.types.scene
 from robokudo.cas import CASViews
-import open3d as o3d
 
 
 class ClusterPositionAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -23,7 +23,7 @@ class ClusterPositionAnnotator(robokudo.annotators.core.BaseAnnotator):
                 # Object Hypothesis or specific annotations like CloudAnnotation?
                 self.analysis_scope = robokudo.types.scene.ObjectHypothesis
 
-    def __init__(self, name="ClusterPositionAnnotator",descriptor=Descriptor()):
+    def __init__(self, name="ClusterPositionAnnotator", descriptor=Descriptor()):
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
@@ -66,7 +66,7 @@ class ClusterPositionAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
     def position_annotation_from_centroid(self, centroid):
         position = robokudo.types.annotation.PositionAnnotation()

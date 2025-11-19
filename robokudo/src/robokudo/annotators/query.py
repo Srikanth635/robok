@@ -1,24 +1,23 @@
 import copy
-import logging
 import queue
 import threading
-from datetime import time
 import time
+
+# from robokudo_msgs.msg import QueryFeedback, QueryResult, ObjectDesignator
+import geometry_msgs.msg
+import py_trees
 import rclpy
-import asyncio
 from rclpy.action import ActionServer, GoalResponse, CancelResponse
 from rclpy.node import Node
+
 import robokudo
-import py_trees
-import py_trees_ros
+import robokudo_msgs.msg
 from robokudo.annotators.core import BaseAnnotator
-from robokudo.identifier import BBIdentifier
 from robokudo.cas import CASViews
+from robokudo.identifier import BBIdentifier
 from robokudo.utils.error_handling import has_blackboard_exception, get_blackboard_exception, clear_blackboard_exception
 from robokudo_msgs.action import Query
-#from robokudo_msgs.msg import QueryFeedback, QueryResult, ObjectDesignator
-import geometry_msgs.msg
-import robokudo_msgs
+
 
 class QueryAnnotator(BaseAnnotator):
     """
@@ -37,12 +36,11 @@ class QueryAnnotator(BaseAnnotator):
     def initialise(self):
         self.rk_logger.debug(f"{self.__class__.__name__}.initialise()")
         blackboard = py_trees.blackboard.Blackboard()
-        self.action_server=blackboard.get(BBIdentifier.QUERY_SERVER)
-        if self.action_server is None :
+        self.action_server = blackboard.get(BBIdentifier.QUERY_SERVER)
+        if self.action_server is None:
             query_action_server = QueryActionServer(name="query")
             blackboard = py_trees.blackboard.Blackboard()
             blackboard.set(BBIdentifier.QUERY_SERVER, query_action_server)
-
 
     def update(self):
         self.rk_logger.debug(f"{self.__class__.__name__}.update()")
@@ -62,25 +60,24 @@ class QueryAnnotator(BaseAnnotator):
         self.feedback_message = "Waiting for query"
         return py_trees.common.Status.RUNNING
 
-    def publish_feedback(self) :
+    def publish_feedback(self):
         """
         Publish feedback messages from the blackboard queue to the action server.
         """
         feedback_queue = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
-        if feedback_queue is None :
+        if feedback_queue is None:
             feedback_queue = queue.Queue()
             py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_FEEDBACK, feedback_queue)
 
-        try :
-            while not feedback_queue.empty() :
+        try:
+            while not feedback_queue.empty():
                 feedback_msg = feedback_queue.get_nowait()
-                if isinstance(feedback_msg, Query.Feedback) :
+                if isinstance(feedback_msg, Query.Feedback):
                     self.feedback_instance.feedback = feedback_msg.feedback
                     self.action_server.publish_feedback(self.feedback_instance)
                     self.rk_logger.info(f"Published feedback: {self.feedback_instance.feedback}")
-        except queue.Empty :
+        except queue.Empty:
             pass
-
 
 
 class QueryReply(BaseAnnotator):
@@ -96,7 +93,7 @@ class QueryReply(BaseAnnotator):
     def initialise(self):
         self.rk_logger.debug(f"{self.__class__.__name__}.initialise()")
 
-    def update(self) :
+    def update(self):
         self.rk_logger.debug(f"{self.__class__.__name__}.update()")
         blackboard = py_trees.blackboard.Blackboard()
         result = Query.Result()
@@ -186,7 +183,7 @@ class QueryActionServer(Node):
 
     def __init__(self, name, feedback_instance=Query.Feedback(),
                  result_instance=Query.Result(), action_type=Query):
-        super().__init__(name)
+        super().__init__(name, namespace="robokudo")
         self._action_name = name
         self._as = ActionServer(
             self,
@@ -202,6 +199,7 @@ class QueryActionServer(Node):
         self.query = None
         self.reset_bookkeeping_vars()
         self.query_processed_event = threading.Event()
+
     def reset_bookkeeping_vars(self):
         self.query = None
         self.new_query = None
@@ -209,7 +207,6 @@ class QueryActionServer(Node):
         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_FEEDBACK, queue.Queue())
         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_PREEMPT_REQUESTED, False)
         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_PREEMPT_ACK, False)
-
 
     def goal_cb(self, goal_request):
         self.get_logger().info(f"Received new goal: {goal_request}")
@@ -220,17 +217,15 @@ class QueryActionServer(Node):
         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_PREEMPT_REQUESTED, True)
         return CancelResponse.ACCEPT
 
-    def start_processing(self) :
+    def start_processing(self):
         """
         Tell the ActionServer that we are now starting the execution and it can start the monitoring/response process.
         """
         self.get_logger().info("start_processing called, setting new_query to None.")
         self.new_query = None
 
-
-    def is_active(self) :
+    def is_active(self):
         return self.query is not None
-
 
     async def execute_cb(self, goal_handle):
         self.get_logger().info(f"Received query: {goal_handle.request}")
@@ -238,12 +233,12 @@ class QueryActionServer(Node):
         self.query = goal_handle.request
 
         # Check for existing exceptions in the blackboard
-        if has_blackboard_exception() :
+        if has_blackboard_exception():
             exception_text = str(get_blackboard_exception())
             self.get_logger().error(f"Aborting due to error: {exception_text}")
             clear_blackboard_exception()
             goal_handle.abort()
-            return
+            return None
 
         self.get_logger().info("Begin waiting for new_query")
         self.get_logger().info("Processing query...")
@@ -252,16 +247,15 @@ class QueryActionServer(Node):
         self.get_logger().info("Start watching")
 
         while rclpy.ok():
-            rclpy.spin_once(self, timeout_sec=0.1)
+            time.sleep(0.1)
 
-            if goal_handle.is_cancel_requested :
+            if goal_handle.is_cancel_requested:
                 self.get_logger().info("Goal canceled by client. Returning empty result.")
-
                 goal_handle.canceled()
 
-            try :
+            try:
                 feedback_msg = feedback_queue.get_nowait()
-                if isinstance(feedback_msg, Query.Feedback) :
+                if isinstance(feedback_msg, Query.Feedback):
                     self.feedback_instance.feedback = feedback_msg.feedback  # Adjust based on actual field
                     goal_handle.publish_feedback(self.feedback_instance)
                     self.get_logger().info(f"Published feedback: {self.feedback_instance.feedback}")
@@ -274,17 +268,5 @@ class QueryActionServer(Node):
                 self.get_logger().info(f"Send: {answer}")
                 return answer
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+        goal_handle.abort()
+        return None

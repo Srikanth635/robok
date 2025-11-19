@@ -3,11 +3,10 @@ from enum import Enum
 from timeit import default_timer
 
 import cv2
+import numba
 import numpy as np
 import numpy.ma
 import numpy.typing as npt
-
-import numba
 import py_trees
 
 import robokudo.annotators
@@ -377,5 +376,6 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 hist_color_width = (histogram_size[0] * ratio)
                 hist_color_rect = (int(start + 0.5), 0, int(hist_color_width + 0.5), histogram_size[1])
                 start += hist_color_width
-                cv2.rectangle(histogram_region, hist_color_rect, self.color_name_to_bgr_values[hist_color], thickness=-1)
+                cv2.rectangle(histogram_region, hist_color_rect, self.color_name_to_bgr_values[hist_color],
+                              thickness=-1)
         return visualization_img

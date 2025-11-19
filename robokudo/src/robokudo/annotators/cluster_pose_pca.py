@@ -3,8 +3,8 @@ from timeit import default_timer
 
 import numpy as np
 import numpy.linalg
+import open3d as o3d
 import py_trees
-import scipy
 
 import robokudo.annotators
 import robokudo.annotators.core
@@ -12,7 +12,6 @@ import robokudo.annotators.outputs
 import robokudo.types.scene
 import robokudo.utils.transform
 from robokudo.cas import CASViews
-import open3d as o3d
 
 
 class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -54,16 +53,16 @@ class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
             # w,vl,vr = scipy.linalg.eig(covariance)
 
             eigenvalues_copy = copy.deepcopy(eigenvalues)
-            first_eigen_vec_idx = eigenvalues_copy.argmax() # z
-            z = eigenvectors[:,first_eigen_vec_idx]
+            first_eigen_vec_idx = eigenvalues_copy.argmax()  # z
+            z = eigenvectors[:, first_eigen_vec_idx]
             eigenvalues_copy[first_eigen_vec_idx] = -1
 
-            second_eigen_vec_idx = eigenvalues_copy.argmax() # x
-            x = eigenvectors[:,second_eigen_vec_idx]
+            second_eigen_vec_idx = eigenvalues_copy.argmax()  # x
+            x = eigenvectors[:, second_eigen_vec_idx]
             eigenvalues_copy[second_eigen_vec_idx] = -1
 
             # third_eigen_vec_idx = eigenvalues_copy.argmax()  # y
-            y = -np.cross(x,z)
+            y = -np.cross(x, z)
             # y = eigenvectors[:,third_eigen_vec_idx]
             # eigenvalues_copy[third_eigen_vec_idx] = -1
 
@@ -101,4 +100,4 @@ class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

@@ -1,4 +1,3 @@
-import copy
 from timeit import default_timer
 
 import open3d as o3d
@@ -61,4 +60,4 @@ class PointcloudCheckAnnotator(robokudo.annotators.core.BaseAnnotator):
         #
         # end_timer = default_timer()
         # self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        # return py_trees.Status.SUCCESS
+        # return py_trees.common.Status.SUCCESS

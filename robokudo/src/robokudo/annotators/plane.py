@@ -1,21 +1,15 @@
-import copy
-import math
-from queue import Queue
 from timeit import default_timer
-import threading
 
 import numpy
 import open3d as o3d
-
 import py_trees
 
 import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
-import robokudo.utils.transform
 import robokudo.types.annotation
+import robokudo.utils.transform
 from robokudo.cas import CASViews
-
 
 
 class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -33,14 +27,11 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
     def __init__(self, name="PlaneAnnotator", descriptor=Descriptor()):
         super().__init__(name, descriptor)
 
-
-
-
     def compute(self):
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
-        color_image = self.get_cas().get(CASViews.COLOR_IMAGE)   # shape [H, W, 3], usually RGB
-        depth_image = self.get_cas().get(CASViews.DEPTH_IMAGE)   # shape [H, W], float or uint16
+        color_image = self.get_cas().get(CASViews.COLOR_IMAGE)  # shape [H, W, 3], usually RGB
+        depth_image = self.get_cas().get(CASViews.DEPTH_IMAGE)  # shape [H, W], float or uint16
         cam_intrinsics = self.get_cas().get(CASViews.CAM_INTRINSIC)
         # print(f"Loaded cloud with {len(cloud.points)} points")
 
@@ -55,11 +46,6 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         plane_annotation.model = plane_model
         plane_annotation.inliers = inliers
         self.get_cas().annotations.append(plane_annotation)
-        cas = self.get_cas()
-
-        cas.annotations.append(plane_annotation)
-
-
 
         # Visualization
 
@@ -83,5 +69,4 @@ class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        cas = self.get_cas()
         return py_trees.common.Status.SUCCESS

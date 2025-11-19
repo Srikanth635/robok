@@ -9,6 +9,7 @@ class PipelineTrigger(robokudo.annotators.core.BaseAnnotator):
     before a pipeline should start.
     It basically just returns RUNNING until it received the trigger from the blackboard.
     """
+
     def __init__(self, name="PipelineTrigger"):
         super().__init__(name)
 
@@ -19,6 +20,6 @@ class PipelineTrigger(robokudo.annotators.core.BaseAnnotator):
 
         if pipeline_trigger:
             blackboard.set("pipeline_trigger", False)
-            return py_trees.Status.SUCCESS
+            return py_trees.common.Status.SUCCESS
 
-        return py_trees.Status.RUNNING
+        return py_trees.common.Status.RUNNING

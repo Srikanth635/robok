@@ -2,26 +2,24 @@ import copy
 from timeit import default_timer
 
 import cv2
-import numpy as np
-import py_trees
-import rclpy
 import numpy
-
+import numpy as np
 import open3d as o3d
+import py_trees
+from rcl_interfaces.msg import ParameterDescriptor
 
 import robokudo
-import robokudo_msgs.msg
-
 import robokudo.annotators.core
 import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 
-from rcl_interfaces.msg import ParameterDescriptor
-#from rclpy.node import Node
-from rclpy.parameter import Parameter
+
+# from rclpy.node import Node
+
 
 def on_trackbar(x):
     pass
+
 
 class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
     """Find a cluster based on Color image segmentation."""
@@ -81,24 +79,31 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.color = None
 
         # Add variables (name, description, default value, min, max, edit_method)
-        self.declare_parameter("h_min", self.descriptor.parameters.hsv_min[0], ParameterDescriptor(min_value=str(0), max_value=str(359)))
-        self.declare_parameter("h_max", self.descriptor.parameters.hsv_max[0], ParameterDescriptor(min_value=str(0), max_value=str(359)))
-        self.declare_parameter("s_min", self.descriptor.parameters.hsv_min[1], ParameterDescriptor(min_value=str(0), max_value=str(255)))
-        self.declare_parameter("s_max", self.descriptor.parameters.hsv_max[1], ParameterDescriptor(min_value=str(0), max_value=str(255)))
-              
-        self.declare_parameter("v_min", self.descriptor.parameters.hsv_min[2], ParameterDescriptor(min_value=str(0), max_value=str(255)))
-        self.declare_parameter("v_max", self.descriptor.parameters.hsv_max[2], ParameterDescriptor(min_value=str(0), max_value=str(255)))
-        
+        self.declare_parameter("h_min", self.descriptor.parameters.hsv_min[0],
+                               ParameterDescriptor(min_value=str(0), max_value=str(359)))
+        self.declare_parameter("h_max", self.descriptor.parameters.hsv_max[0],
+                               ParameterDescriptor(min_value=str(0), max_value=str(359)))
+        self.declare_parameter("s_min", self.descriptor.parameters.hsv_min[1],
+                               ParameterDescriptor(min_value=str(0), max_value=str(255)))
+        self.declare_parameter("s_max", self.descriptor.parameters.hsv_max[1],
+                               ParameterDescriptor(min_value=str(0), max_value=str(255)))
 
-        self.declare_parameter("erosion_iterations", self.descriptor.parameters.erosion_iterations, ParameterDescriptor(min_value=str(0), max_value=str(20)))
+        self.declare_parameter("v_min", self.descriptor.parameters.hsv_min[2],
+                               ParameterDescriptor(min_value=str(0), max_value=str(255)))
+        self.declare_parameter("v_max", self.descriptor.parameters.hsv_max[2],
+                               ParameterDescriptor(min_value=str(0), max_value=str(255)))
 
-        self.declare_parameter("contour_min_size", self.descriptor.parameters.contour_min_size, ParameterDescriptor(min_value=str(0), max_value=str(20000)))
+        self.declare_parameter("erosion_iterations", self.descriptor.parameters.erosion_iterations,
+                               ParameterDescriptor(min_value=str(0), max_value=str(20)))
 
-        self.declare_parameter("num_of_objects", self.descriptor.parameters.num_of_objects, ParameterDescriptor(min_value=str(1), max_value=str(6)))
+        self.declare_parameter("contour_min_size", self.descriptor.parameters.contour_min_size,
+                               ParameterDescriptor(min_value=str(0), max_value=str(20000)))
 
-        self.declare_parameter("min_points_threshold", self.descriptor.parameters.min_points_threshold, ParameterDescriptor(min_value=str(0), max_value=str(100)))
+        self.declare_parameter("num_of_objects", self.descriptor.parameters.num_of_objects,
+                               ParameterDescriptor(min_value=str(1), max_value=str(6)))
 
-        
+        self.declare_parameter("min_points_threshold", self.descriptor.parameters.min_points_threshold,
+                               ParameterDescriptor(min_value=str(0), max_value=str(100)))
 
         self.display_mode = self.ViewMode.masked_object
 
@@ -209,10 +214,10 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                                              iterations=self.descriptor.parameters.erosion_iterations)
             biggest_contour_mask_rgb = cv2.cvtColor(biggest_contour_mask, cv2.COLOR_GRAY2BGR)
 
-        # Cluster creation
-        # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
-        # https://github.com/isl-org/Open3D/issues/1662
-        # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
+            # Cluster creation
+            # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
+            # https://github.com/isl-org/Open3D/issues/1662
+            # color_rgb = cv2.cvtColor(self.color, cv2.COLOR_BGR2RGB)
             color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
             depth_masked = copy.deepcopy(self.depth)
 
@@ -229,9 +234,10 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
                 self.cam_intrinsics)
 
             if self.descriptor.parameters.outlier_removal:
-                                cloud, indices_after_outlier = \
-                    cloud.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
-                                                     std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
+                cloud, indices_after_outlier = \
+                    cloud.remove_statistical_outlier(
+                        nb_neighbors=self.descriptor.parameters.outlier_removal_nb_neighbors,
+                        std_ratio=self.descriptor.parameters.outlier_removal_std_ratio)
             visualized_geometries.append(cloud)
 
             if len(cloud.points) >= self.descriptor.parameters.min_points_threshold:
@@ -287,7 +293,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         self.get_annotator_output_struct().set_geometries(visualized_geometries)
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS
 
     def send_empty_query_answer(self):
         blackboard = py_trees.Blackboard()
@@ -300,6 +306,8 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
             self.display_mode = self.ViewMode.masked_object
         if key == ord('2'):
             self.display_mode = self.ViewMode.depth_mask
+
+
 """ROS1 TO ROS2 
 The ROS2 version uses the built-in parameter declaration system of ROS2 nodes.
  This system also allows for parameters to be changed at runtime.

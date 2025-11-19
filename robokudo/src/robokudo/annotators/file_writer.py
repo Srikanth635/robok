@@ -1,13 +1,13 @@
-import copy
 import json
+from pathlib import Path
 from timeit import default_timer
 
 import cv2
 import py_trees
+
 import robokudo.io.storage
 import robokudo.utils.type_conversion
 from robokudo.cas import CASViews
-from pathlib import Path
 
 
 class FileWriter(robokudo.annotators.core.BaseAnnotator):
@@ -73,4 +73,4 @@ class FileWriter(robokudo.annotators.core.BaseAnnotator):
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
-        return py_trees.Status.SUCCESS
+        return py_trees.common.Status.SUCCESS

@@ -3,6 +3,7 @@ import numpy
 import numpy as np
 import numpy.typing as npt
 import open3d as o3d
+import sensor_msgs.msg
 
 import robokudo.utils.transform
 
@@ -95,14 +96,14 @@ def scale_o3d_cam_intrinsics(cam_intrinsic: o3d.camera.PinholeCameraIntrinsic,
     return new_cam_intrinsic
 
 
-def o3d_cam_intrinsics_from_ros_cam_info(cam_info):
+def o3d_cam_intrinsics_from_ros_cam_info(cam_info: sensor_msgs.msg.CameraInfo):
     cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
     width = cam_info.width
     height = cam_info.height
-    fx = cam_info.K[0]
-    cx = cam_info.K[2]
-    fy = cam_info.K[4]
-    cy = cam_info.K[5]
+    fx = cam_info.k[0]
+    cx = cam_info.k[2]
+    fy = cam_info.k[4]
+    cy = cam_info.k[5]
     cam_intrinsic.set_intrinsics(width, height, fx, fy, cx, cy)
 
     return cam_intrinsic

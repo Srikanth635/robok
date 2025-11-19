@@ -1,11 +1,9 @@
 import py_trees
 import pytest
-import robokudo.cas
-import robokudo.types.annotation
-import robokudo.types.scene
-from robokudo.pipeline import Pipeline
-from robokudo.annotators.testing import FakeCollectionReaderAnnotator, FailingAnnotator, SlowAnnotator
+
 from robokudo.annotators.core import BaseAnnotator
+from robokudo.annotators.testing import FakeCollectionReaderAnnotator, FailingAnnotator, SlowAnnotator
+from robokudo.pipeline import Pipeline
 
 
 @pytest.fixture(scope=u'module')
@@ -22,7 +20,7 @@ def function_setup(request, module_setup):
 
 
 def create_test_tree():
-    root = py_trees.composites.Sequence("Sequence")
+    root = py_trees.composites.Sequence("Sequence", memory=True)
 
     # for annotator in [CollectionReader(), ThreadedAnnotator("ImagePreprocessor"), CaffeAnnotator("CaffeAnnotator")]:
     for annotator in [FakeCollectionReaderAnnotator(), FailingAnnotator("FailingAnnotator"),
@@ -48,11 +46,8 @@ class TestPipeline(object):
         annotator2 = BaseAnnotator("2")
         annotatorInSelector = BaseAnnotator("annotatorInSelector")
 
-        selector = py_trees.composites.Selector("Selector")
-        success_after_two = py_trees.behaviours.Count(name="After Two",
-                                                      fail_until=2,
-                                                      running_until=2,
-                                                      success_until=10)
+        selector = py_trees.composites.Selector("Selector", memory=True)
+        success_after_two = py_trees.behaviours.Dummy(name="After Two", )
         always_running = py_trees.behaviours.Running(name="Running")
         selector.add_children([success_after_two, always_running, annotatorInSelector])
 
@@ -67,7 +62,7 @@ class TestPipeline(object):
         annotator1 = BaseAnnotator("1")
         annotator3 = BaseAnnotator("3")
 
-        sub_sequence = py_trees.Sequence("SubSequence")
+        sub_sequence = py_trees.composites.Sequence("SubSequence", memory=True)
         annotator2 = BaseAnnotator("2")
         sub_sequence.add_child(annotator2)
 
@@ -82,7 +77,7 @@ class TestPipeline(object):
         annotator1 = BaseAnnotator("1")
         annotator3 = BaseAnnotator("3")
 
-        sub_sequence = py_trees.Sequence("SubSequence")
+        sub_sequence = py_trees.composites.Sequence("SubSequence", memory=True)
         annotator2 = BaseAnnotator("2")
         sub_sequence.add_child(annotator2)
 
