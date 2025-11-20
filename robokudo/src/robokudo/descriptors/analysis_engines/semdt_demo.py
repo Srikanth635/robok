@@ -28,7 +28,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         sw_connector = SemanticDigitalTwinConnector()
 
         # node = rclpy.create_node("semantic_world")
-        # viz = VizMarkerPublisher(world=sw_connector.sw_adapter.world, node=node)
+        # viz = VizMarkerPublisher(world=sw_connector.semdt_adapter.world, node=node)
 
         kinect_camera_config = robokudo.descriptors.camera_configs.config_kinect_robot_wo_transform.CameraConfig()
         kinect_config = CollectionReaderAnnotator.Descriptor(
