@@ -266,6 +266,7 @@ class QueryActionServer(Node):
             if answer is not None:
                 goal_handle.succeed()
                 self.get_logger().info(f"Send: {answer}")
+                self.reset_bookkeeping_vars()
                 return answer
 
         goal_handle.abort()
