@@ -3,14 +3,15 @@ import io
 import sys
 from typing import Optional
 
+import builtin_interfaces.msg
 import numpy as np
-import rclpy
 from pymongo import MongoClient
 from sensor_msgs.msg import CameraInfo
 
 import robokudo.analysis_engine
 import robokudo.cas
 import robokudo.types.tf
+from robokudo.types.tf import StampedTransform
 
 
 def recursive_convert(value):
@@ -136,33 +137,38 @@ class Storage:
     def drop_database(self):
         self.client.drop_database(self.db_name)
 
-    def nd_array_to_numpy_binary(arr):
+    @staticmethod
+    def nd_array_to_numpy_binary(arr: np.ndarray) -> bytes:
         memfile = io.BytesIO()
         np.save(memfile, arr)
         return memfile.getvalue()
 
-    def numpy_binary_to_nd_array(bin):
+    @staticmethod
+    def numpy_binary_to_nd_array(binary: bytes) -> np.ndarray:
         memfile = io.BytesIO()
-        memfile.write(bin)
+        memfile.write(binary)
         memfile.seek(0)
         return np.load(memfile)
 
     # Conversion functions for ROS messages and transforms
 
-    def ros_cam_info_to_mongo(cam_info):
+    @staticmethod
+    def ros_cam_info_to_mongo(cam_info: CameraInfo) -> dict:
         """
         Convert a ROS2 CameraInfo message into a dictionary using our custom introspection,
         ensuring that all non-BSON types (numpy.ndarray, array.array) are converted.
         """
         return ros_message_to_dict(cam_info)
 
-    def ros_cam_info_from_mongo(mongo_cam_info):
+    @staticmethod
+    def ros_cam_info_from_mongo(mongo_cam_info: dict) -> CameraInfo:
         """
         Convert a dictionary from MongoDB back into a ROS2 CameraInfo message.
         """
         return dict_to_ros_message(CameraInfo, mongo_cam_info)
 
-    def rk_stamped_transform_to_mongo(stamped_transform):
+    @staticmethod
+    def rk_stamped_transform_to_mongo(stamped_transform: StampedTransform) -> dict:
         result = stamped_transform.__dict__
         time = result['timestamp']  # this is a ros type that has no __dict__
         result['timestamp'] = {
@@ -171,15 +177,16 @@ class Storage:
         }
         return result
 
-    def rk_stamped_transform_from_mongo(stamped_transform_dict):
+    @staticmethod
+    def rk_stamped_transform_from_mongo(stamped_transform_dict: dict) -> StampedTransform:
         st = robokudo.types.tf.StampedTransform()
         st.rotation = stamped_transform_dict['rotation']
         st.translation = stamped_transform_dict['translation']
         st.frame = stamped_transform_dict['frame']
         st.child_frame = stamped_transform_dict['child_frame']
-        st.timestamp = rclpy.time.Time(
-            seconds=stamped_transform_dict['timestamp']['secs'],
-            nanoseconds=stamped_transform_dict['timestamp']['nsecs']
+        st.timestamp = builtin_interfaces.msg.Time(
+            sec=stamped_transform_dict['timestamp']['secs'],
+            nanosec=stamped_transform_dict['timestamp']['nsecs']
         )
         return st
 
