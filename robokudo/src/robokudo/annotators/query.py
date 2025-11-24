@@ -3,7 +3,6 @@ import queue
 import threading
 import time
 
-# from robokudo_msgs.msg import QueryFeedback, QueryResult, ObjectDesignator
 import geometry_msgs.msg
 import py_trees
 import rclpy
@@ -16,6 +15,9 @@ from robokudo.annotators.core import BaseAnnotator
 from robokudo.cas import CASViews
 from robokudo.identifier import BBIdentifier
 from robokudo.utils.error_handling import has_blackboard_exception, get_blackboard_exception, clear_blackboard_exception
+from robokudo.utils.query import QueryHandler
+import robokudo.types.scene
+import robokudo.types.annotation
 from robokudo_msgs.action import Query
 
 
@@ -53,31 +55,50 @@ class QueryAnnotator(BaseAnnotator):
             self.feedback_message = f"Query: {query}"
             self.get_cas().set(CASViews.QUERY, query)
             self.action_server.start_processing()
-            self.publish_feedback()
+            # self.publish_feedback()
 
             return py_trees.common.Status.SUCCESS
 
         self.feedback_message = "Waiting for query"
         return py_trees.common.Status.RUNNING
 
-    def publish_feedback(self):
-        """
-        Publish feedback messages from the blackboard queue to the action server.
-        """
-        feedback_queue = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
-        if feedback_queue is None:
-            feedback_queue = queue.Queue()
-            py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_FEEDBACK, feedback_queue)
+    # # This should already be handled by the ActionServer node.
+    # def publish_feedback(self):
+    #     """
+    #     Publish feedback messages from the blackboard queue to the action server.
+    #     """
+    #     feedback_queue = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
+    #     if feedback_queue is None:
+    #         feedback_queue = queue.Queue()
+    #         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_FEEDBACK, feedback_queue)
+    #
+    #     try:
+    #         while not feedback_queue.empty():
+    #             feedback_msg = feedback_queue.get_nowait()
+    #             if isinstance(feedback_msg, Query.Feedback):
+    #                 self.feedback_instance.feedback = feedback_msg.feedback
+    #                 self.action_server.publish_feedback(self.feedback_instance)
+    #                 self.rk_logger.info(f"Published feedback: {self.feedback_instance.feedback}")
+    #     except queue.Empty:
+    #         pass
 
-        try:
-            while not feedback_queue.empty():
-                feedback_msg = feedback_queue.get_nowait()
-                if isinstance(feedback_msg, Query.Feedback):
-                    self.feedback_instance.feedback = feedback_msg.feedback
-                    self.action_server.publish_feedback(self.feedback_instance)
-                    self.rk_logger.info(f"Published feedback: {self.feedback_instance.feedback}")
-        except queue.Empty:
-            pass
+
+class QueryFeedback(BaseAnnotator):
+    """
+    A test class which simply generates a fixed-string feedback.
+    """
+
+    def __init__(self, name="QueryFeedback", feedback_str=""):
+        super().__init__(name=name)
+        self.feedback_str = feedback_str
+
+    def update(self):
+        self.rk_logger.debug(f"{self.__class__.__name__}.update()")
+        feedback_msg = Query.Feedback()
+        feedback_msg.feedback = self.feedback_str
+        QueryHandler.send_feedback(feedback_msg)
+
+        return py_trees.common.Status.SUCCESS
 
 
 class QueryReply(BaseAnnotator):
@@ -95,7 +116,6 @@ class QueryReply(BaseAnnotator):
 
     def update(self):
         self.rk_logger.debug(f"{self.__class__.__name__}.update()")
-        blackboard = py_trees.blackboard.Blackboard()
         result = Query.Result()
         od = robokudo_msgs.msg.ObjectDesignator()
 
@@ -115,7 +135,7 @@ class QueryReply(BaseAnnotator):
         od.pose.append(pose_stamped)
         result.res = [od]
 
-        blackboard.set(BBIdentifier.QUERY_ANSWER, result)
+        QueryHandler.send_answer(result)
 
         return py_trees.common.Status.SUCCESS
 
@@ -132,7 +152,6 @@ class GenerateQueryResult(BaseAnnotator):
         super().__init__(name=name)
 
     def update(self):
-        blackboard = py_trees.blackboard.Blackboard()
         annotations = self.get_cas().annotations
         object_hypotheses_count = 0
         query_result = []
@@ -143,7 +162,7 @@ class GenerateQueryResult(BaseAnnotator):
                 continue
 
             object_hypotheses_count += 1
-            object_designator = Query.ObjectDesignator()
+            object_designator = robokudo_msgs.msg.ObjectDesignator()
 
             for oh_annotation in annotation.annotations:
                 if isinstance(oh_annotation, robokudo.types.annotation.SemanticColor):
@@ -169,7 +188,7 @@ class GenerateQueryResult(BaseAnnotator):
             query_result.append(object_designator)
 
         result.res = query_result
-        blackboard.set(BBIdentifier.QUERY_ANSWER, result)
+        QueryHandler.send_answer(result)
 
         self.feedback_message = f"Send result for {object_hypotheses_count} object hypotheses"
         return py_trees.common.Status.SUCCESS
