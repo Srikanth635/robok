@@ -61,7 +61,7 @@ class ImageClusterExtractor(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def dyn_rec_callback(self, config, level):
-        self.get_logger().info("Received reconf call: " + str(config))
+        self.rk_logger.info("Received reconf call: " + str(config))
         self.descriptor.parameters.hsv_min = (config['h_min'], config['s_min'], config['v_min'])
         self.descriptor.parameters.hsv_max = (config['h_max'], config['s_max'], config['v_max'])
         self.descriptor.parameters.erosion_iterations = config['erosion_iterations']
