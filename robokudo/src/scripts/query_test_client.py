@@ -6,14 +6,19 @@ from rclpy.node import Node
 import json
 import array  # To handle array.array types
 
-
 class RoboKudoActionClient(Node):
     """This node can be used to send an empty query to RoboKudo and check the results.
-    Compared to ros2 action send_goal it will display feedback messages. """
+    Compared to ros2 action send_goal it will display feedback messages by default AND can preempt.
+
+    Also consider using:
+      ros2 action send_goal /robokudo/query robokudo_msgs/action/Query --feedback
+    on the CLI.
+    """
 
     def __init__(self):
         super().__init__('robokudo_query_test_client')
         self._action_client = ActionClient(self, Query, '/robokudo/query')
+        self.send_preempt_on_feedback = "Count: 10"
 
     def send_goal(self):
         goal_msg = Query.Goal()
@@ -29,7 +34,16 @@ class RoboKudoActionClient(Node):
         ).add_done_callback(self.goal_response_callback)
 
     def feedback_callback(self, feedback_msg):
-        self.get_logger().info(f'Received feedback: {feedback_msg.feedback.feedback}')
+        feedback_str = feedback_msg.feedback.feedback
+        self.get_logger().info(f'Received feedback: {feedback_str}')
+
+        # Check if predefined feedback has been received that triggers us to cancel.
+        if self.send_preempt_on_feedback == feedback_str:
+            self.get_logger().info('Preempt feedback message received! Sending preemption message')
+            if hasattr(self, 'goal_handle'):
+                self.goal_handle.cancel_goal_async()
+            else:
+                self.get_logger().error('No goal handle!')
 
     def goal_response_callback(self, future):
         goal_handle = future.result()
@@ -38,6 +52,7 @@ class RoboKudoActionClient(Node):
             return
 
         self.get_logger().info('Goal accepted :)')
+        self.goal_handle = goal_handle
 
         self._get_result_future = goal_handle.get_result_async()
         self._get_result_future.add_done_callback(self.get_result_callback)
