@@ -15,7 +15,7 @@ class QueryHandler(object):
         pass
 
     @staticmethod
-    def init_feedback_queue():
+    def init_feedback_queue() -> None:
         blackboard = py_trees.blackboard.Blackboard()
         feedback_queue = blackboard.get(BBIdentifier.QUERY_FEEDBACK)
         if feedback_queue is None:
@@ -30,7 +30,7 @@ class QueryHandler(object):
         return blackboard.get(BBIdentifier.QUERY_FEEDBACK)
 
     @staticmethod
-    def send_feedback(feedback: robokudo_msgs.action.Query.Feedback):
+    def send_feedback(feedback: robokudo_msgs.action.Query.Feedback) -> None:
         """
         Add a feedback part of the Query msg to the feedback queue, ready to be sent.
         """
@@ -38,7 +38,7 @@ class QueryHandler(object):
         feedback_queue.put(feedback)
 
     @staticmethod
-    def send_feedback_str(feedback_str: str):
+    def send_feedback_str(feedback_str: str) -> None:
         """
         Add a simple string to the feedback to the feedback queue, ready to be sent.
         """
@@ -47,7 +47,7 @@ class QueryHandler(object):
         QueryHandler.send_feedback(feedback_msg)
 
     @staticmethod
-    def send_answer(result):
+    def send_answer(result: robokudo_msgs.action.Query.Result) -> None:
         if not isinstance(result, robokudo_msgs.action.Query.Result):
             raise TypeError(f"Expected standard RoboKudo Query Result type. Got {type(result)}."
                             "If you want to send other results, use QueryHandler.send_arbitrary_answer")
@@ -55,6 +55,6 @@ class QueryHandler(object):
         QueryHandler.send_arbitrary_answer(result)
 
     @staticmethod
-    def send_arbitrary_answer(result):
+    def send_arbitrary_answer(result: robokudo_msgs.action.Query.Result) -> None:
         blackboard = py_trees.blackboard.Blackboard()
         blackboard.set(BBIdentifier.QUERY_ANSWER, result)
