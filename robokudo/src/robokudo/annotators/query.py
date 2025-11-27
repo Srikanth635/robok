@@ -94,11 +94,32 @@ class QueryFeedback(BaseAnnotator):
 
     def update(self):
         self.rk_logger.debug(f"{self.__class__.__name__}.update()")
-        feedback_msg = Query.Feedback()
-        feedback_msg.feedback = self.feedback_str
-        QueryHandler.send_feedback(feedback_msg)
+        QueryHandler.send_feedback_str(self.feedback_str)
 
         return py_trees.common.Status.SUCCESS
+
+
+class QueryFeedbackAndCount(BaseAnnotator):
+    """
+    A test class which simply counts up until a fixed number.
+    Until this number is reached, a pre-defined status is returned.
+    """
+
+    def __init__(self, name="QueryFeedback", count_until=20, return_code=py_trees.common.Status.RUNNING):
+        super().__init__(name=name)
+        self.i = 0
+        self.count_until = count_until
+        self.return_code = return_code
+
+    def update(self):
+        self.rk_logger.debug(f"{self.__class__.__name__}.update()")
+        QueryHandler.send_feedback_str(f"Count: {self.i}")
+        self.i = self.i + 1
+        if self.i > self.count_until:
+            self.i = 0
+            return py_trees.common.Status.SUCCESS
+        else:
+            return self.return_code
 
 
 class QueryReply(BaseAnnotator):
