@@ -77,7 +77,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
         visualized_geometries = []
         filtered_indices = set()
 
-        self.get_logger.debug(f"Analyzing {len(active_regions.keys())}")
+        self.rk_logger.debug(f"Analyzing {len(active_regions.keys())}")
 
         for key, region in active_regions.items():
             assert (isinstance(region, robokudo.semantic_map.SemanticMapEntry))

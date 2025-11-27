@@ -252,7 +252,7 @@ class PointCloudClusterExtractor(robokudo.annotators.core.ThreadedAnnotator):
             cluster_idx += 1
 
         if len(object_hypotheses) == 0:
-            self.get_logger().warning(f"No Clusters have been found.")
+            self.rk_logger.warning(f"No Clusters have been found.")
             end_timer = default_timer()
             self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
             return py_trees.common.Status.FAILURE
