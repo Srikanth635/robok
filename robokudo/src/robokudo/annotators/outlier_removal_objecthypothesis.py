@@ -5,6 +5,7 @@ import open3d as o3d
 import py_trees
 
 import robokudo.annotators.core
+import robokudo.types.scene
 import robokudo.utils.error_handling
 from robokudo.cas import CASViews
 
@@ -37,7 +38,7 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
-    def update(self) -> py_trees.Status:
+    def update(self) -> py_trees.common.Status:
 
         start_timer = default_timer()
         pcd_cluster = self.cluster_statistical_outlierremoval_pcd()
