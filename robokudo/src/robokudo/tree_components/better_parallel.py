@@ -2,7 +2,7 @@
 # https://github.com/SemRoCo/giskardpy/blob/devel/src/giskardpy/tree/composites/better_parallel.py
 
 import py_trees.composites
-from py_trees import common, Status
+from py_trees.common import Status
 
 
 # copy paste from py_trees 2.x
@@ -80,7 +80,7 @@ class Parallel(py_trees.composites.Parallel):
         self.logger.debug("%s.tick()" % self.__class__.__name__)
         # process them all first
         for child in self.children:
-            if self.policy.synchronise and child.status == common.Status.SUCCESS:
+            if self.policy.synchronise and child.status == Status.SUCCESS:
                 continue
             for node in child.tick():
                 yield node
