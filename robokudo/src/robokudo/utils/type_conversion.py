@@ -45,10 +45,10 @@ def get_geometry_msgs_pose_from_position_annotation(position_annotation: robokud
     pose.position.x = position_annotation.translation[0]
     pose.position.y = position_annotation.translation[1]
     pose.position.z = position_annotation.translation[2]
-    pose.orientation.x = 0
-    pose.orientation.y = 0
-    pose.orientation.z = 0
-    pose.orientation.w = 1
+    pose.orientation.x = float(0)
+    pose.orientation.y = float(0)
+    pose.orientation.z = float(0)
+    pose.orientation.w = float(1)
     return pose
 
 
