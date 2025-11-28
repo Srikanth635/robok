@@ -7,7 +7,7 @@ import robokudo.tree_components.task_scheduler
 import robokudo.utils.tree
 from robokudo.cas import CASViews
 from robokudo_msgs.action import Query
-
+from robokudo.utils.tree import add_child_to_parent
 
 
 class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerBase,
@@ -50,8 +50,8 @@ class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerB
 
         if task_key in self.tasks.keys():
             job_elements = self.tasks[task_key]
-            p=job_elements.parent
-            new_job.add_child(job_elements)
+            # p = job_elements.parent
+            add_child_to_parent(new_job, job_elements)
         else:
             self.logger.debug(f"Can't find task pipeline for '{task_key}'")
 
