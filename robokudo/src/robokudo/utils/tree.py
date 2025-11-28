@@ -1,3 +1,5 @@
+import typing
+import uuid
 from typing import Optional
 import rclpy
 import py_trees
@@ -131,3 +133,40 @@ def find_root(behavior: Behaviour) -> Optional[Behaviour]:
         current_parent = current_parent.parent
 
     return previous_node
+
+def add_child_to_parent(parent: Composite, child: Behaviour) -> uuid.UUID:
+    """
+    Add a child. In contrast to the standard add_child method of py_trees,
+    this version does not check if the parent is already set.
+    This is currently required in dynamic PPT selection during runtime,
+    where subtrees are (re-)introduces based on runtime queries.
+
+    Args:
+        parent: the composite node to add child to
+        child: child to add
+
+    Raises:
+        TypeError: if the child is not an instance of :class:`~py_trees.behaviour.Behaviour`
+
+    Returns:
+        unique id of the child
+    """
+    if not isinstance(child, Behaviour):
+        raise TypeError(
+            "children must be behaviours, but you passed in {}".format(type(child))
+        )
+    parent.children.append(child)
+    child.parent = parent
+    return child.id
+
+def add_children_to_parent(parent: Composite, children: typing.List[Behaviour]) -> Behaviour:
+    """
+    Append a list of children to the current list.
+
+    Args:
+        parent: the composite node to add child to
+        children ([:class:`~py_trees.behaviour.Behaviour`]): list of children to add
+    """
+    for child in children:
+        add_child_to_parent(parent, child)
+    return parent
