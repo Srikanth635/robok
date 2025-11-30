@@ -287,7 +287,7 @@ class QueryActionServer(Node):
         self.get_logger().info("Start watching")
 
         while rclpy.ok():
-            time.sleep(0.1)
+            time.sleep(1.0/50.0)
 
             if goal_handle.is_cancel_requested:
                 self.get_logger().info("Goal canceled by client. Returning empty result.")
