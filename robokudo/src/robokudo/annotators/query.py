@@ -292,6 +292,10 @@ class QueryActionServer(Node):
             if goal_handle.is_cancel_requested:
                 self.get_logger().info("Goal canceled by client. Returning empty result.")
                 goal_handle.canceled()
+                cancel_result = Query.Result()
+                cancel_result.text_result = "Canceled"
+                self.reset_bookkeeping_vars()
+                return cancel_result
 
             try:
                 feedback_msg = feedback_queue.get_nowait()
