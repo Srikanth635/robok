@@ -1,7 +1,8 @@
 import py_trees
+from rclpy.logging import get_logger
 
+import robokudo.defs
 import robokudo.utils.error_handling
-
 from robokudo.identifier import BBIdentifier
 
 
@@ -62,16 +63,12 @@ class ActionServerNoPreemptRequest(py_trees.behaviour.Behaviour):
     def __init__(self, name="ActionServerNoPreemptRequest"):
         super().__init__(name=name)
 
-
     def update(self):
-        print(f"{self.name}: update called.")
         blackboard = py_trees.blackboard.Blackboard()
         if blackboard.get(BBIdentifier.QUERY_PREEMPT_REQUESTED):
             blackboard.set(BBIdentifier.QUERY_PREEMPT_ACK, True)
-            print("Preempt acknowledged.")
             return py_trees.common.Status.FAILURE
         else:
-            print("no Preempt acknowledged.")
             return py_trees.common.Status.SUCCESS
 
 
@@ -91,8 +88,43 @@ class RunningUntilExceptionHandled(py_trees.behaviour.Behaviour):
         self.msg = msg
 
     def update(self):
+        # No exception set yet? All good.
+        if not robokudo.utils.error_handling.has_blackboard_exception():
+            return py_trees.common.Status.SUCCESS
+
+        # Exception was already initialized but is None? All good.
         if robokudo.utils.error_handling.get_blackboard_exception() is None:
             return py_trees.common.Status.SUCCESS
 
         self.feedback_message = "Waiting for exception handling"
         return py_trees.common.Status.RUNNING
+
+
+class ActionServerPresentAndDone(py_trees.behaviour.Behaviour):
+    def __init__(self, name="ActionServerPresentAndDone"):
+        super().__init__(name=name)
+        self.rk_logger = get_logger(robokudo.defs.PACKAGE_NAME)
+
+    def update(self):
+        blackboard = py_trees.blackboard.Blackboard()
+        action_server = blackboard.get(BBIdentifier.QUERY_SERVER)
+        if action_server is None:
+            # print("No ActionServer(AS) found - Skipping all following checks that are AS related")
+            return py_trees.common.Status.SUCCESS
+
+        self.rk_logger.debug("ActionServer in pipeline!")
+
+        # The Action Server has to pick up the exception and deliver it to the client. Wait until that happened.
+        if robokudo.utils.error_handling.has_blackboard_exception() and \
+                robokudo.utils.error_handling.get_blackboard_exception() is not None:
+            self.rk_logger.info("ActionServer needs to deliver exception")
+            return py_trees.common.Status.RUNNING
+
+        # If the Action Server is still processing the current goal, wait.
+        # It's the responsibility of the rest of the tree to send the goal or re-iterate without
+        # calling *this* Behavior again.
+        if action_server.is_active():
+            self.rk_logger.info("ActionServer needs to finish current goal.")
+            return py_trees.common.Status.RUNNING
+
+        return py_trees.common.Status.SUCCESS
