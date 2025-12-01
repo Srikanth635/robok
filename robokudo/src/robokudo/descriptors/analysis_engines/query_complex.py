@@ -9,7 +9,6 @@ from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
 from robokudo.annotators.query import QueryFeedback
-from robokudo.annotators.testing import SlowAnnotator
 import robokudo.annotators.query
 
 import robokudo.descriptors.camera_configs.config_kinect_robot
@@ -43,6 +42,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
             PlaneAnnotator(),
             PointCloudClusterExtractor(),
             ClusterColorAnnotator(),
+            # AbortGoal(),
             QueryFeedbackAndCount(count_until=50, return_code=py_trees.common.Status.RUNNING),
         ])
 
@@ -62,7 +62,6 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 robokudo.annotators.query.QueryAnnotator(),
                 conditional_selector,
                 robokudo.annotators.query.GenerateQueryResult(),
-                ActionServerCheck(),
             ])
 
         return seq
