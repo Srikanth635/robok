@@ -16,8 +16,8 @@ def raise_to_blackboard(exception):
 
 
 def has_blackboard_exception():
-    return hasattr(Blackboard(), BBIdentifier.BLACKBOARD_EXCEPTION_NAME) \
-        and getattr(Blackboard(), BBIdentifier.BLACKBOARD_EXCEPTION_NAME) is not None
+    return Blackboard().exists(BBIdentifier.BLACKBOARD_EXCEPTION_NAME) \
+        and get_blackboard_exception() is not None
 
 
 def get_blackboard_exception():
