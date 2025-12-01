@@ -173,6 +173,11 @@ class GenerateQueryResult(BaseAnnotator):
         super().__init__(name=name)
 
     def update(self):
+        if QueryHandler.preempt_requested():
+            QueryHandler.acknowledge_preempt_request()
+            self.rk_logger.warning("Acknowledge preempt")
+            return py_trees.common.Status.FAILURE
+
         annotations = self.get_cas().annotations
         object_hypotheses_count = 0
         query_result = []
@@ -272,14 +277,6 @@ class QueryActionServer(Node):
         self.new_query = goal_handle.request
         self.query = goal_handle.request
 
-        # Check for existing exceptions in the blackboard
-        if has_blackboard_exception():
-            exception_text = str(get_blackboard_exception())
-            self.get_logger().error(f"Aborting due to error: {exception_text}")
-            clear_blackboard_exception()
-            goal_handle.abort()
-            return None
-
         self.get_logger().info("Begin waiting for new_query")
         self.get_logger().info("Processing query...")
 
@@ -287,15 +284,28 @@ class QueryActionServer(Node):
         self.get_logger().info("Start watching")
 
         while rclpy.ok():
-            time.sleep(1.0/50.0)
+            time.sleep(1.0 / 50.0)
 
-            if goal_handle.is_cancel_requested:
-                self.get_logger().info("Goal canceled by client. Returning empty result.")
+            # At least one node in the Tree has to acknowledge the preempt request. This allows the tree
+            # to properly shutdown.
+            preempt_acknowledge = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_PREEMPT_ACK)
+            if goal_handle.is_cancel_requested and preempt_acknowledge:
+                self.get_logger().info("Goal cancel acknowledged by PPT.")
                 goal_handle.canceled()
                 cancel_result = Query.Result()
                 cancel_result.text_result = "Canceled"
                 self.reset_bookkeeping_vars()
                 return cancel_result
+
+            if has_blackboard_exception():
+                exception_text = str(get_blackboard_exception())
+                self.get_logger().error(f"Aborting due to error: {exception_text}")
+                clear_blackboard_exception()
+                goal_handle.abort()
+                abort_result = Query.Result()
+                abort_result.text_result = "Aborted"
+                self.reset_bookkeeping_vars()
+                return abort_result
 
             try:
                 feedback_msg = feedback_queue.get_nowait()
