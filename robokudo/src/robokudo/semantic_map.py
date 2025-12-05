@@ -1,14 +1,17 @@
 from dataclasses import dataclass
 
-import rospy
+#import rospy
+import rclpy
 import visualization_msgs.msg
+from rclpy.node import Node
+from visualization_msgs.msg import MarkerArray, Marker
 
 
 class BaseSemanticMap:
     def __init__(self):
         self.entries = dict()
-        self.vis_publisher = rospy.Publisher('visualization_marker_array', visualization_msgs.msg.MarkerArray,
-                                             queue_size=10)
+        self.node = Node('base_semantic_map')
+        self.vis_publisher = self.node.create_publisher(MarkerArray, 'visualization_marker_array', 10)
 
     def add_entry(self, entry):
         if not hasattr(entry, "name"):
@@ -29,10 +32,10 @@ class BaseSemanticMap:
             marker = visualization_msgs.msg.Marker()
 
             marker.header.frame_id = entry.frame_id
-            marker.header.stamp = rospy.Time.now()
+            marker.header.stamp = self.node.get_clock().now().to_msg()
             marker.id = 0
-            marker.type = marker.CUBE
-            marker.action = marker.ADD
+            marker.type = Marker.CUBE
+            marker.action = Marker.ADD
 
             marker.pose.position.x = entry.position_x
             marker.pose.position.y = entry.position_y
@@ -56,7 +59,7 @@ class BaseSemanticMap:
             text_marker.header = marker.header
             text_marker.id = 1
             text_marker.text = name
-            text_marker.type = text_marker.TEXT_VIEW_FACING
+            text_marker.type = Marker.TEXT_VIEW_FACING
             text_marker.color.a = 1
             text_marker.pose = marker.pose
             text_marker.scale.z = 0.08
