@@ -2,8 +2,10 @@ from dataclasses import dataclass
 from timeit import default_timer as timer
 
 import py_trees
-
 import robokudo.io
+import robokudo.cas
+import robokudo.annotators
+
 
 
 class CollectionReaderAnnotator(robokudo.annotators.core.BaseAnnotator):
