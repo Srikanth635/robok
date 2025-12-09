@@ -31,8 +31,8 @@ class CameraConfig:
     color_hints = "compressed"
 
     # tf
-    tf_from = "/head_rgbd_sensor_rgb_frame"
-    tf_to = "/map"
+    tf_from = "head_rgbd_sensor_rgb_frame"
+    tf_to = "map"
     lookup_viewpoint = True  # TODO: Set to true if you want to get the cam to world transform. Requires localization!
     only_stable_viewpoints = True
     max_viewpoint_distance = 0.01

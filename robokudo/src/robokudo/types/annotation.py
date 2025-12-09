@@ -94,3 +94,11 @@ class BoundingBox3DAnnotation(robokudo.types.cv.BoundingBox3D, robokudo.types.co
 
 class CloudAnnotation(robokudo.types.cv.Points3D, robokudo.types.core.Annotation):
     pass
+    
+class SpatiallyNearestAnnotation(robokudo.types.core.Annotation):
+    """
+    Annotation to describe the spatially nearest object to the camera.
+    Supposed to be unique for an amount of objects or humans.
+    """
+    def __init__(self):
+        super().__init__()
