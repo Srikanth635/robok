@@ -2,7 +2,7 @@ import logging
 import threading
 import time
 from abc import abstractmethod
-from collections import defaultdict# noqa: B027ons import defaultdict
+from collections import defaultdict  # noqa: B027ons import defaultdict
 from typing import Optional, Any
 from concurrent.futures import Future
 import time
@@ -67,7 +67,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         # self.rk_logger.debug("%s" % (get_line_context(self)))
         self.descriptor = descriptor
 
-    def setup(self, timeout=None, node=None,visitor=None):
+    def setup(self, timeout=None, node=None, visitor=None):
         """
         Delayed initialisation. For example ROS pub/sub, drivers,
         """
@@ -225,7 +225,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         :return: True if variables shall be published, false otherwise
         """
         return hasattr(self.descriptor.parameters, "publish_variables") and \
-               self.descriptor.parameters.publish_variables
+            self.descriptor.parameters.publish_variables
 
     def setup_published_variables(self) -> None:
         """
@@ -235,8 +235,9 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         """
         if self.shall_publish_variables():
             # TODO Rewrite so that the pipeline name is also included and updated on-the-fly
-            self.variable_publisher = self.create_publisher(f'~{self.name}/published_variables', sensor_msgs.msg.JointState,
-                                                      queue_size=10)
+            self.variable_publisher = self.create_publisher(f'~{self.name}/published_variables',
+                                                            sensor_msgs.msg.JointState,
+                                                            queue_size=10)
             self.published_variables = dict()
 
     def update_published_variable(self, name: str, value: float) -> None:
@@ -288,7 +289,6 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
 # This class is based on https://stackoverflow.com/a/32913813
 
 
-
 class Worker(object):
     """
     Custom Worker/Thread class to be able to access occurred exceptions and returns
@@ -316,6 +316,7 @@ class Worker(object):
         if (self._callback):
             self._callback(self.future.result())
 
+
 class ThreadedAnnotator(BaseAnnotator):
     def __init__(self, name="ThreadedAnnotator", descriptor=BaseAnnotator.Descriptor()):
         """
@@ -326,7 +327,6 @@ class ThreadedAnnotator(BaseAnnotator):
         self.compute_worker = None
         self.compute_worker_started = False
         self.compute_worker_thread = None
-
 
     def initialise(self):
         """
@@ -373,102 +373,6 @@ class ThreadedAnnotator(BaseAnnotator):
         new_status can be SUCCESS, FAILURE or INVALID
         """
         # TODO Handle running thread?
-        self.rk_logger.debug(
-            "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
-
-
-
-
-@DeprecationWarning
-class LegacyThreadedAnnotator(BaseAnnotator):
-    def __init__(self, name="LegacyThreadedAnnotator", descriptor=BaseAnnotator.Descriptor()):
-        """
-        Default construction. Minimal one-time init!
-        """
-        super().__init__(name, descriptor)
-        self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
-        self.compute_thread = None
-        self.compute_thread_started = None
-        self.success_queue = None
-        self.feedback_message_queue = None
-
-    def initialise(self):
-        """
-        Called when first tick is received and anytime status is not running after.
-        """
-        self.rk_logger.debug("%s.initialise()" % self.__class__.__name__)
-        self.success_queue = Queue()
-        self.feedback_message_queue = Queue()
-        self.compute_thread = threading.Thread(target=self.compute,
-                                               args=(
-                                                   self.success_queue, self.feedback_message_queue))
-        self.compute_thread_started = False
-        self.feedback_message = ""
-
-    def update(self):
-        """
-        Called every time the behavior is ticked.
-        """
-        self.rk_logger.debug("%s.update()" % self.__class__.__name__)
-        if self.compute_thread.is_alive():
-            return py_trees.common.Status.RUNNING
-        elif not self.compute_thread_started:
-            self.compute_thread.start()
-            self.compute_thread_started = True
-            return py_trees.common.Status.RUNNING
-        # else
-        self.compute_thread.join()
-
-        # annotator_outputs = self.get_annotator_outputs()
-        # result_image = np.zeros((480, 640, 3), dtype="uint8")
-        # result_image[:] = (0, 128, 0)
-        #
-        # import datetime
-        # result_image = cv2.putText(result_image,
-        #                            str(datetime.datetime.now()),
-        #                            (50, 50),
-        #                            cv2.FONT_HERSHEY_SIMPLEX,
-        #                            0.5,
-        #                            (0, 255, 0),
-        #                            2)
-        #
-        # self.get_annotator_output_struct().set_image(result_image)
-
-        # Read return value from the compute method
-        assert (isinstance(self.success_queue, Queue))
-        assert (isinstance(self.feedback_message_queue, Queue))
-
-        if not self.feedback_message_queue.empty():
-            self.feedback_message = self.feedback_message_queue.get()
-
-        # success if no failure is set
-        if self.success_queue.empty():
-            return py_trees.common.Status.SUCCESS
-
-        success_feedback = self.success_queue.get()
-        if not success_feedback:
-            return py_trees.common.Status.FAILURE
-
-        if not isinstance(success_feedback, py_trees.Status):
-            self.rk_logger.error("Your ThreadedAnnotator put a non-status value into the success_queue parameter")
-            return py_trees.common.Status.FAILURE
-
-        return success_feedback
-        # return py_trees.common.Status.SUCCESS
-
-    def compute(self, success: Queue, feedback_message: Queue):
-        """
-        This method is doing the heavy lifting of the annotator, if it takes to long to run.
-        """
-        self.rk_logger.debug("%s.compute(): Start doing the heavy stuff" % self.__class__.__name__)
-        time.sleep(0.5)  # in s
-        self.rk_logger.debug("%s.compute(): Stop doing the heavy stuff" % self.__class__.__name__)
-
-    def terminate(self, new_status):
-        """
-        Called whenever behavior switches to !RUNNING state.
-        new_status can be SUCCESS, FAILURE or INVALID
-        """
         self.rk_logger.debug(
             "%s.terminate()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 
@@ -589,8 +493,8 @@ class ActionClientAnnotator(BaseAnnotator):
         """
         server_name = self.descriptor.parameters.server_name
         self._action_client = ActionClient(self,
-            ns=server_name,
-            ActionSpec=self.descriptor.parameters.action)
+                                           ns=server_name,
+                                           ActionSpec=self.descriptor.parameters.action)
         self.rk_logger.info(f"connecting to action server '{server_name}'")
         success = self._action_client.wait_for_server(timeout=Duration(secs=timeout))
         assert success, f"connection timeout for action server '{server_name}'"
@@ -605,6 +509,7 @@ class ActionClientAnnotator(BaseAnnotator):
             ros_pkg_name=self.descriptor.parameters.server_ros_pkg,
             module_name=action_server_name)
         self.rk_logger.info(f"started ros action server '{action_server_name}'")
+
 
 '''ROS1 TO ROS2 
 In ROS2, the creation of a publisher is a bit different. Instead of using a function, you use a method of the node object to create a publisher. 
