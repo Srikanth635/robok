@@ -37,8 +37,6 @@ def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.
     """
     Generate a binary mask image by projecting the input_cloud to the ref_image mask
 
-    TODO: Use the actual cam info here and not the PrimeSenseDefault
-
     :param input_cloud: 3d points which should be projected to the result maskimage
     :param ref_image: A reference image for the dimensionality of the mask
     :param cam_intrinsics: Camera intrinsics that have been used to generate input_cloud
@@ -50,8 +48,6 @@ def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.
     operation to the size of ref_image (0:height) and (0:width)
     :return: A binary mask image for OpenCV
     """
-    # K = numpy.asarray(o3d.camera.PinholeCameraIntrinsic(
-    #     o3d.camera.PinholeCameraIntrinsicParameters.PrimeSenseDefault).intrinsic_matrix)
     K = cam_intrinsics.intrinsic_matrix
     cropped_3d_points = numpy.asarray(input_cloud.points)
     uvd = cropped_3d_points @ K.T
