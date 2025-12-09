@@ -409,7 +409,7 @@ class ActionClientAnnotator(BaseAnnotator):
         self._result_is_novel = False  # TODO should this be a mutex or otherwise thread-safe var?
         self._waiting_for_result = False
 
-    def setup(self, timeout):
+    def setup(self, timeout=None, node=None, visitor=None):
         """
         Setup annotator to receive data from an action server.
         Delayed initialisation. For example ROS pub/sub, drivers, etc.
