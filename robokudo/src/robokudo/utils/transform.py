@@ -237,3 +237,32 @@ def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -
             new_rotation[:, i] = cross_product_axis
 
     return new_rotation
+
+def get_rotation_matrix_from_direction_vector(direction: npt.NDArray, up_hint=np.array([0, 0, 1])) -> npt.NDArray:
+    """
+    Construct a rotation matrix whose x-axis points along the given direction.
+    The y and z axes are constructed using an up vector hint.
+
+    :param direction: A 3D vector representing the direction.
+    :param up_hint: A 3D vector hinting the up direction, default is [0, 0, 1].
+    :return: A 3x3 rotation matrix.
+    """
+
+    # Normalize the direction vector
+    x_axis = direction / np.linalg.norm(direction)
+
+    # Avoid degeneracy if the direction and up vector are nearly aligned
+    if abs(np.dot(x_axis, up_hint)) > 0.99:
+        up_hint = np.array([0, 1, 0])
+
+    # Calculate the z-axis as the cross product of the x-axis and the up hint
+    z_axis = np.cross(x_axis, up_hint)
+    z_axis /= np.linalg.norm(z_axis)
+
+    # Calculate the y-axis as the cross product of the z-axis and the x-axis
+    y_axis = np.cross(z_axis, x_axis)
+    y_axis /= np.linalg.norm(y_axis)
+
+    # Compose 3x3 rotation matrix
+    rot = np.column_stack((x_axis, y_axis, z_axis))
+    return rot
