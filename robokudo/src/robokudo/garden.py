@@ -35,6 +35,6 @@ def grow_tree(tree: Behaviour, node: rclpy.node.Node, include_gui: bool = True,
         behavior_tree = BehaviourTree(root)
     else:
         behavior_tree = BehaviourTree(tree)
-    behavior_tree.setup(node=node, timeout=20)
+    behavior_tree.setup(node=node, timeout=360)
 
     return behavior_tree

@@ -42,6 +42,41 @@ def transform_pose_from_cam_to_world(cas: robokudo.cas.CAS,
     return new_pose
 
 
+def transform_pose_from_world_to_cam(cas: robokudo.cas.CAS,
+                                     pose: robokudo.types.annotation.PoseAnnotation) \
+        -> robokudo.types.annotation.PoseAnnotation:
+    """
+    Transform a RoboKudo PoseAnnotation from world coordinates to camera coordinates.
+    Transform will be looked up from the CAS.
+    Might throw when cam to world transform viewpoint is not in the CAS!
+
+    returns transformed pose
+    """
+    cam_to_world = cas.get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
+    assert (isinstance(cam_to_world, robokudo.types.tf.StampedTransform))
+
+    pose_quat = robokudo.utils.transform.get_rotation_matrix_from_q(numpy.asarray(pose.rotation))
+    pose_in_world = robokudo.utils.transform.get_transform_matrix(pose_quat,
+                                                                numpy.asarray(pose.translation))
+
+    cam_to_world_transform = robokudo.utils.transform.get_transform_matrix_from_q(
+        cam_to_world.rotation,
+        cam_to_world.translation)
+
+    world_to_cam_transform = numpy.linalg.inv(cam_to_world_transform)
+    # TODO Adapt following names (switch cam and world)
+    pose_in_cam = numpy.matmul(world_to_cam_transform, pose_in_world)
+    pose_quat_in_cam = robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_cam)
+    pose_translation_in_cam = robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_cam)
+
+    new_pose = robokudo.types.annotation.PoseAnnotation()
+    new_pose.rotation = list(pose_quat_in_cam)
+    new_pose.translation = list(pose_translation_in_cam)
+
+    return new_pose
+
+
+
 def transform_cloud_from_cam_to_world(cas: robokudo.cas.CAS, cloud: o3d.geometry.PointCloud,
                                       transform_inplace: bool = False) -> o3d.geometry.PointCloud:
     """
