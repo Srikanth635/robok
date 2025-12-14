@@ -159,7 +159,7 @@ def get_quaternion_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.N
     returns quaternion(x,y,z,w) in an array
     """
 
-    return Rotation.from_matrix(transform_matrix).as_quat(True)
+    return Rotation.from_matrix(transform_matrix[:3, :3]).as_quat(True)
 
 
 def get_translation_from_transform_matrix(transform_matrix: npt.NDArray) -> npt.NDArray:
@@ -237,6 +237,7 @@ def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -
             new_rotation[:, i] = cross_product_axis
 
     return new_rotation
+
 
 def get_rotation_matrix_from_direction_vector(direction: npt.NDArray, up_hint=np.array([0, 0, 1])) -> npt.NDArray:
     """

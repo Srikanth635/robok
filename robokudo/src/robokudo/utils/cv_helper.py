@@ -7,6 +7,8 @@ import numpy.typing as npt
 from cv_bridge import CvBridge, CvBridgeError
 
 import robokudo.cas
+import robokudo.types.cv
+
 from robokudo import defs
 
 LOGGER = logging.getLogger(defs.PACKAGE_NAME)
@@ -19,6 +21,12 @@ def crop_image(image, xy: tuple, wh: tuple):
     (w, h) = wh
     crop = image[y:y + h, x:x + w]
     return crop
+
+
+def crop_image_roi(image, roi: robokudo.types.cv.ImageROI):
+    return crop_image(image,
+                      (roi.roi.pos.x, roi.roi.pos.y),
+                      (roi.roi.width, roi.roi.height))
 
 
 def convert_ros_to_cv_image(ros_image):
@@ -74,6 +82,17 @@ def get_scaled_color_image_for_depth_image(cas: robokudo.cas.CAS, color_image: n
     return resized_color
 
 
+def get_scale_coordinates(color2depth_ratio: tuple, coordinates: tuple) -> tuple:
+    if not color2depth_ratio:
+        raise RuntimeError("No Color to Depth Ratio set. Can't continue.")
+
+    if color2depth_ratio == (1, 1):
+        return coordinates
+
+    return (color2depth_ratio[0] * coordinates[0],
+            color2depth_ratio[1] * coordinates[1])
+
+
 def get_hsv_for_rgb_color(rgb: tuple) -> npt.NDArray:
     return cv2.cvtColor(numpy.uint8([[list(rgb)]]), cv2.COLOR_RGB2HSV_FULL)
 
@@ -102,3 +121,137 @@ def draw_rectangle_around_center(binary_image: npt.NDArray, x: int, y: int, widt
     pt2 = (center[0] + width // 2, center[1] + height // 2)
 
     return cv2.rectangle(img=binary_image, pt1=pt1, pt2=pt2, color=value, thickness=cv2.FILLED)
+
+
+def clamp_bounding_rect(bounding_rect: cv2.boundingRect, image_width: int, image_height: int) -> cv2.boundingRect:
+    x, y, w, h = bounding_rect
+
+    # Clamp the x and y values to be within the image boundaries
+    x = max(0, min(x, image_width - 1))
+    y = max(0, min(y, image_height - 1))
+
+    # Adjust the width and height to ensure the rectangle stays within bounds
+    if x + w > image_width:
+        w = image_width - x
+    if y + h > image_height:
+        h = image_height - y
+
+    return x, y, w, h
+
+
+def sanity_checks_bounding_rects(bounding_rect: cv2.boundingRect, image_width: int, image_height: int):
+    """
+    Check basic rules of a boundingRect to reject bad ones. Might happen if projections are done on objects
+    that are out-of-view etc.
+
+    :param bounding_rect:
+    :param image_width:
+    :param image_height:
+    :return: True if rules have been passed, False otherwise
+    """
+    # Check if ROI starts out of bounds - In that case, we'll skip this Object Hypothesis
+    if bounding_rect[0] > image_width or bounding_rect[1] > image_height:
+        return False
+
+    # Check if the estimated Width and Height of the BB are even bigger than the image
+    if bounding_rect[2] > image_width or bounding_rect[3] > image_height:
+        return False
+
+    return True
+
+
+def adjust_roi(image, roi, offset):
+    """
+        Adjusts the ROI by a given offset while respecting image boundaries,
+        keeping the same center point.
+
+        :param image: The image (OpenCV format).
+        :param roi: A tuple (x, y, width, height) representing the bounding box.
+        :param offset: The amount by which to grow or shrink the ROI (can be negative).
+        :return: A tuple (new_x, new_y, new_width, new_height) representing the adjusted ROI.
+        """
+    x, y, width, height = roi
+
+    # Calculate the center of the current ROI
+    center_x = x + width // 2
+    center_y = y + height // 2
+
+    # Calculate the new width and height
+    new_width = max(1, width + 2 * offset)
+    new_height = max(1, height + 2 * offset)
+
+    # Calculate the new top-left position
+    new_x = center_x - new_width // 2
+    new_y = center_y - new_height // 2
+
+    # Ensure the new ROI fits within the image boundaries
+    if new_x < 0:
+        new_x = 0
+    if new_y < 0:
+        new_y = 0
+    if new_x + new_width > image.shape[1]:
+        new_x = image.shape[1] - new_width
+    if new_y + new_height > image.shape[0]:
+        new_y = image.shape[0] - new_height
+
+    # Adjust the width and height if ROI is at the boundary
+    if new_x < 0:
+        new_width += new_x
+        new_x = 0
+    if new_y < 0:
+        new_height += new_y
+        new_y = 0
+
+    return new_x, new_y, new_width, new_height
+
+
+def adjust_image_roi(image, image_roi, offset):
+    """
+    Adjusts the ImageROI's ROI by a given offset while respecting image boundaries,
+    keeping the same center point. This method uses the adjust_roi function.
+
+    :param image: The image this ROI is relative to. Necessary to respect the boundaries properly.
+    :param image_roi: An object of type ImageROI.
+    :param offset: The amount by which to grow or shrink the ROI (can be negative).
+    :return: None. The ImageROI's ROI is adjusted in place.
+    """
+    # Extract the current ROI as a tuple (x, y, width, height)
+    roi_tuple = (image_roi.roi.pos.x, image_roi.roi.pos.y, image_roi.roi.width, image_roi.roi.height)
+
+    # Use the adjust_roi function to get the new ROI
+    new_x, new_y, new_width, new_height = adjust_roi(image, roi_tuple, offset)
+
+    # Update the ImageROI object with the new values
+    image_roi.roi.pos.x = new_x
+    image_roi.roi.pos.y = new_y
+    image_roi.roi.width = new_width
+    image_roi.roi.height = new_height
+
+
+def adjust_mask(mask, offset, fill_value=0):
+    """
+    Adjusts the mask by a given offset. When expanding, the new areas are filled
+    with the specified fill value.
+
+    :param mask: The mask corresponding to the ROI (same dimensions as the ROI).
+    :param offset: The amount by which to grow or shrink the mask (can be negative).
+    :param fill_value: The value to fill new areas when expanding the mask.
+    :return: The adjusted mask.
+    """
+    height, width = mask.shape
+
+    # Calculate the new dimensions for the mask
+    new_width = max(1, width + 2 * offset)
+    new_height = max(1, height + 2 * offset)
+
+    if offset > 0:
+        # Growing the mask
+        new_mask = numpy.full((new_height, new_width), fill_value, dtype=mask.dtype)
+        new_mask[offset:offset + height, offset:offset + width] = mask
+    elif offset < 0:
+        # Shrinking the mask
+        new_mask = mask[-offset:-offset + new_height, -offset:-offset + new_width]
+    else:
+        new_mask = mask
+
+    return new_mask

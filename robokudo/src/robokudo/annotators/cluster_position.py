@@ -22,6 +22,7 @@ class ClusterPositionAnnotator(robokudo.annotators.core.BaseAnnotator):
                 # On which data shall we perform the position estimation?
                 # Object Hypothesis or specific annotations like CloudAnnotation?
                 self.analysis_scope = robokudo.types.scene.ObjectHypothesis
+                self.visualizer_point_radius = 0.04  # in meters
 
     def __init__(self, name="ClusterPositionAnnotator", descriptor=Descriptor()):
         super().__init__(name, descriptor)
@@ -75,7 +76,8 @@ class ClusterPositionAnnotator(robokudo.annotators.core.BaseAnnotator):
         return position
 
     def add_centroid_to_vis(self, centroid, centroids_to_visualize):
-        centroid_sphere = o3d.geometry.TriangleMesh.create_sphere(radius=0.04)  # in meters
+        centroid_sphere = o3d.geometry.TriangleMesh.create_sphere(
+            radius=self.descriptor.parameters.visualizer_point_radius)  # in meters
         centroid_sphere.paint_uniform_color([255, 0, 0])
         centroid_sphere.translate(centroid)
         centroids_to_visualize.append(centroid_sphere)

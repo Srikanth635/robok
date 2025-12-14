@@ -1,8 +1,10 @@
+import numpy
 import geometry_msgs.msg
 import sensor_msgs.msg
 from rosidl_runtime_py import message_to_ordereddict
 
 import robokudo.types.annotation
+import robokudo.utils.transform
 
 
 def ros_cam_info_to_dict(cam_info: sensor_msgs.msg.CameraInfo):
@@ -87,3 +89,31 @@ def get_geometry_msgs_pose_stamped_from_position_annotation(
     pose_stamped.header = header
 
     return pose_stamped
+
+
+def get_geometry_msgs_pose_stamped_from_position_annotation(
+        position_annotation: robokudo.types.annotation.PositionAnnotation,
+        header):
+    pose_stamped = geometry_msgs.msg.PoseStamped()
+
+    pose = get_geometry_msgs_pose_from_position_annotation(position_annotation)
+
+    pose_stamped.pose = pose
+    pose_stamped.header = header
+
+    return pose_stamped
+
+
+def get_transform_matrix_from_pose_annotation(pose_annotation: robokudo.types.annotation.PoseAnnotation):
+    t = robokudo.utils.transform.get_transform_matrix(
+        robokudo.utils.transform.get_rotation_matrix_from_q([
+            pose_annotation.rotation[0],
+            pose_annotation.rotation[1],
+            pose_annotation.rotation[2],
+            pose_annotation.rotation[3]]),
+        numpy.array([
+            pose_annotation.translation[0],
+            pose_annotation.translation[1],
+            pose_annotation.translation[2]])
+    )
+    return t

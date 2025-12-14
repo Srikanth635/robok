@@ -1,10 +1,9 @@
 from dataclasses import dataclass
 
-#import rospy
-import rclpy
-import visualization_msgs.msg
 from rclpy.node import Node
 from visualization_msgs.msg import MarkerArray, Marker
+
+from robokudo.defs import Region3DWithName
 
 
 class BaseSemanticMap:
@@ -23,9 +22,11 @@ class BaseSemanticMap:
         for entry in entries:
             self.add_entry(entry)
 
-    def publish_visualization_markers(self):
+    def publish_visualization_markers(self, highlighted: set = None, highlight_color=(0.0, 1.0, 0.0), default_color=(0.0, 0.0, 0.7)):
         import visualization_msgs.msg
         vis_marker = visualization_msgs.msg.MarkerArray()
+
+        highlighted = highlighted or set()
 
         entry = None  # type: SemanticMapEntry
         for name, entry in self.entries.items():
@@ -45,9 +46,14 @@ class BaseSemanticMap:
             marker.pose.orientation.z = entry.orientation_z
             marker.pose.orientation.w = entry.orientation_w
 
-            marker.color.r = 0.0
-            marker.color.g = 0.0
-            marker.color.b = 0.7
+            # Set color: default dark blue, switch to highlight color if intersected/highlighted
+            if name in highlighted:
+                r, g, b = highlight_color
+            else:
+                r, g, b = default_color
+            marker.color.r = r
+            marker.color.g = g
+            marker.color.b = b
             marker.color.a = 0.5
             marker.scale.x = entry.x_size
             marker.scale.y = entry.y_size
@@ -70,18 +76,7 @@ class BaseSemanticMap:
 
 
 @dataclass
-class SemanticMapEntry:
-    name: str = ""
-    position_x: float = 0.0
-    position_y: float = 0.0
-    position_z: float = 0.0
-    orientation_x: float = 0.0
-    orientation_y: float = 0.0
-    orientation_z: float = 0.0
-    orientation_w: float = 0.0
+class SemanticMapEntry(Region3DWithName):
     frame_id: str = ""
     type: str = ""
-    x_size: float = 0.0
-    y_size: float = 0.0
-    z_size: float = 0.0
     plane_equation = None

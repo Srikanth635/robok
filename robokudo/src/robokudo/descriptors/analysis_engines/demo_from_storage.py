@@ -3,6 +3,7 @@ from robokudo.annotators.camera_viewpoint_visualizer import CameraViewpointVisua
 
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
+from robokudo.annotators.outlier_removal_objecthypothesis import OutlierRemovalOnObjectHypothesisAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
@@ -38,6 +39,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
                 PointcloudCropAnnotator(),
                 PlaneAnnotator(),
                 PointCloudClusterExtractor(),
+                OutlierRemovalOnObjectHypothesisAnnotator(),
                 # SlowAnnotator("SlowAnnotator",sleep_in_s=0),
             ])
         return seq

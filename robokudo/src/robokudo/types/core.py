@@ -10,6 +10,12 @@ class Identifiable(Type):
         self.id = str("")
 
 
+class Nameable(Type):
+    def __init__(self):
+        super().__init__()
+        self.name = str("")
+
+
 class Query(Type):
     def __init__(self):
         super().__init__()

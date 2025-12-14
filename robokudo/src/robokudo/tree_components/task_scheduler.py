@@ -8,6 +8,7 @@ from py_trees.composites import Sequence
 
 
 
+from robokudo.utils.error_handling import catch_and_raise_to_blackboard
 
 
 class TaskSchedulerBase(py_trees.behaviour.Behaviour):
@@ -55,6 +56,7 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
         """
         return None
 
+    @catch_and_raise_to_blackboard
     def update(self):
         """
         Called every time the behavior is ticked.
@@ -70,7 +72,7 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
         if new_job is None:
             self.logger.debug("Couldn't find solution for Job Scheduling. Aborting...")
             self.feedback_message = "Couldn't find solution for Job Scheduling. Aborting..."
-            return py_trees.common.Status.FAILURE
+            raise Exception(self.feedback_message)
 
         if len(parent.children) > 1:
             parent.remove_child(parent.children[1])  # remove the old job, if existing

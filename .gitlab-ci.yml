@@ -5,11 +5,16 @@ default:
     - docker
     - ci
 
+# Change pip's cache directory to be inside the project directory since we can only cache local items.
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   RK_MONGO_HOST: "mongo"
   RK_MONGO_PORT: "27017"
 
+# Pip's cache doesn't store the python packages
+# https://pip.pypa.io/en/stable/reference/pip_install/#caching
+# If you want to also cache the installed packages, you have to install
+# them in a virtualenv and cache it as well.
 cache:
   paths:
     - .cache/pip
@@ -18,11 +23,18 @@ cache:
 stages:
   - build
   - stats
+  - docs
 
 services:
   - name: mongo:latest
     alias: mongo
 
+#on:
+#  push:
+#    branches: [master]
+#  pull_request:
+#    branches: [master]
+# jobs keyword required
 run:
   stage: build
   before_script:
@@ -31,7 +43,8 @@ run:
     - find .
     # Install basic dependencies
     - sudo apt update && sudo apt upgrade -y && sudo apt-get install -y python3-colcon-common-extensions python3-rosdep python3-pip python3-venv git git-lfs apt-utils curl cloc ros-jazzy-cv-bridge ros-jazzy-tf2-ros ros-jazzy-py-trees ros-jazzy-py-trees-ros ros-jazzy-py-trees-ros-viewer
-    - git lfs install
+    - which git-lfs
+    - git lfs install --force
     # Create RoboKudo workspace
     - source /opt/ros/jazzy/setup.bash
     - mkdir -p ~/robokudo_ws/src
@@ -40,6 +53,10 @@ run:
     - git submodule init
     - git submodule update --remote --recursive
     - ls -hal
+    - echo RoboKudo Commit
+    - git log --pretty=format:'%h' -n 1
+    - echo robokudo_msgs Commit
+    - cd robokudo_msgs && git log --pretty=format:'%h' -n 1
     # Create virtualenv with dependencies
     - python3 -m venv --system-site-packages ~/rk_venv
     - source ~/rk_venv/bin/activate
@@ -97,5 +114,15 @@ calculate-loc:
   artifacts:
     paths:
       - loc_badge.svg
+  only:
+    - main
+
+deploy-docs:
+  stage: docs
+  before_script:
+    - apt-get update -y
+    - apt-get install -y curl
+  script:
+    - "curl -X POST --fail -F token=$RK_WEBSITE_KEY -F ref=main https://gitlab.informatik.uni-bremen.de/api/v4/projects/30426/trigger/pipeline"
   only:
     - main

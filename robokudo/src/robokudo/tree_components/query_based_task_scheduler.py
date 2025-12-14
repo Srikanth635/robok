@@ -54,5 +54,6 @@ class QueryBasedScheduler(robokudo.tree_components.task_scheduler.TaskSchedulerB
             add_child_to_parent(new_job, job_elements)
         else:
             self.logger.debug(f"Can't find task pipeline for '{task_key}'")
+            return None
 
         return new_job

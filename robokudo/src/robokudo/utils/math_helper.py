@@ -1,5 +1,7 @@
 import numpy as np
 
+from robokudo.utils.transform import get_rotation_matrix_from_q
+
 
 def intersection_point(P1, P2, t):
     """Calculate the intersection point based on t value."""
@@ -11,8 +13,6 @@ def intersection_point(P1, P2, t):
     return (x, y, z)
 
 
-
-
 def distance(point1, point2):
     """Calculate the Euclidean distance between two points."""
     x1, y1, z1 = point1
@@ -21,12 +21,17 @@ def distance(point1, point2):
 
 
 def intersecting_spheres(P1, P2, spheres):
-    """Check where the first intersection between the line segment described by P1 and P2
+    """
+    Check where the first intersection between the line segment described by P1 and P2
     and the spheres in our parameters happens.
 
-    spheres must be a list of triples (name, center, radius)
+    Spheres must be a list of triples (name, center, radius)
 
-    Returns a list of tuples: (dist to P1, name, Center, radius, first_intersection_from_P1))
+    :param P1: Start point of the line segment (x, y, z).
+    :param P2: End point of the line segment (x, y, z).
+    :param spheres: List of tuples (name, center, radius) where center is a tuple (x, y, z).
+
+    :return: List of tuples (dist to P1, name, center, radius, first_intersection_from_P1).
     """
     intersections = []
 

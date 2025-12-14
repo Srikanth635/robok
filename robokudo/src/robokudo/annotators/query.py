@@ -2,6 +2,7 @@ import copy
 import queue
 import threading
 import time
+import logging
 
 import geometry_msgs.msg
 import py_trees
@@ -19,6 +20,11 @@ from robokudo.utils.query import QueryHandler
 import robokudo.types.scene
 import robokudo.types.annotation
 from robokudo_msgs.action import Query
+import robokudo.defs
+from robokudo.utils.annotation_conversion import SemanticColor2ODConverter, \
+    Classification2ODConverter, StampedPose2ODConverter, BoundingBox3DForShapeSizeConverter, Pose2ODConverter, \
+    Position2ODConverter, StampedPosition2ODConverter, Shape2ODConverter, Cuboid2ODConverter, Sphere2ODConverter, \
+    Location2ODConverter
 
 
 class QueryAnnotator(BaseAnnotator):
@@ -170,6 +176,34 @@ class GenerateQueryResult(BaseAnnotator):
     """
 
     def __init__(self, name="GenerateQueryResult"):
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+
+        self.color_converter = SemanticColor2ODConverter()
+        self.class_converter = Classification2ODConverter()
+        self.position_converter = Position2ODConverter()
+        self.stamped_position_converter = StampedPosition2ODConverter()
+        self.pose_converter = Pose2ODConverter()
+        self.stamped_pose_converter = StampedPose2ODConverter()
+        self.shape_converter = Shape2ODConverter()
+        self.cuboid_converter = Cuboid2ODConverter()
+        self.sphere_converter = Sphere2ODConverter()
+        self.location_converter = Location2ODConverter()
+        self.bb_size_converter = BoundingBox3DForShapeSizeConverter()
+
+        self.type_converter = {
+            robokudo.types.annotation.SemanticColor: self.color_converter,
+            robokudo.types.annotation.Classification: self.class_converter,
+            robokudo.types.annotation.PoseAnnotation: self.pose_converter,
+            robokudo.types.annotation.StampedPoseAnnotation: self.stamped_pose_converter,
+            robokudo.types.annotation.PositionAnnotation: self.position_converter,
+            robokudo.types.annotation.StampedPositionAnnotation: self.stamped_position_converter,
+            robokudo.types.annotation.Shape: self.shape_converter,
+            robokudo.types.annotation.Cuboid: self.cuboid_converter,
+            robokudo.types.annotation.Sphere: self.sphere_converter,
+            robokudo.types.annotation.LocationAnnotation: self.location_converter,
+            robokudo.types.cv.BoundingBox3D: self.bb_size_converter,
+        }
+
         super().__init__(name=name)
 
     def update(self):
@@ -178,7 +212,8 @@ class GenerateQueryResult(BaseAnnotator):
             self.rk_logger.warning("Acknowledge preempt")
             return py_trees.common.Status.FAILURE
 
-        annotations = self.get_cas().annotations
+        cas = self.get_cas()
+        annotations = cas.annotations
         object_hypotheses_count = 0
         query_result = []
         result = Query.Result()
@@ -196,20 +231,18 @@ class GenerateQueryResult(BaseAnnotator):
 
                 if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
                     ps = geometry_msgs.msg.PoseStamped()
+                converter = self.type_converter.get(type(oh_annotation), None)
+                if converter is None:
+                    self.rk_logger.warning(
+                        f"no converter available for annotation type {type(oh_annotation)}, skipping annotation.")
+                    continue
+                if not converter.can_convert(oh_annotation):
+                    self.rk_logger.warning(
+                        f"converter for {type(oh_annotation)} available but cannot convert, skipping annotation.")
+                    continue
 
-                    ps.pose.position.x = oh_annotation.translation[0]
-                    ps.pose.position.y = oh_annotation.translation[1]
-                    ps.pose.position.z = oh_annotation.translation[2]
-
-                    ps.pose.orientation.x = oh_annotation.rotation[0]
-                    ps.pose.orientation.y = oh_annotation.rotation[1]
-                    ps.pose.orientation.z = oh_annotation.rotation[2]
-                    ps.pose.orientation.w = oh_annotation.rotation[3]
-
-                    ps.header = copy.deepcopy(self.get_cas().get(CASViews.CAM_INFO).header)
-
-                    object_designator.pose.append(ps)
-                    object_designator.pose_source.append(oh_annotation.source)
+                converter.convert(oh_annotation, cas, object_designator)
+                self.rk_logger.info(f"converted {type(oh_annotation)}")
 
             query_result.append(object_designator)
 

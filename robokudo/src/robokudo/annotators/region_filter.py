@@ -1,9 +1,12 @@
+import sys
+
 from timeit import default_timer
 
-import numpy
 import numpy as np
 import open3d as o3d
 import py_trees
+import robokudo.types.scene
+import robokudo.io.tf_listener_proxy
 from scipy.spatial.transform import Rotation as R
 
 import robokudo.annotators
@@ -18,7 +21,11 @@ from robokudo.cas import CASViews
 from robokudo.utils.module_loader import ModuleLoader
 from robokudo.utils.semantic_map import get_obb_from_semantic_map_region_in_cam_coordinates, \
     get_obb_from_semantic_map_region_with_transform_matrix
+from robokudo.utils.semantic_map import get_obb_from_semantic_map_region_in_cam_coordinates, \
+    get_obb_from_semantic_map_region_with_transform_matrix
 
+import robokudo.annotators
+import robokudo.types.annotation
 
 class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
     """
@@ -93,7 +100,7 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
                 cam_to_world_transform_matrix = robokudo.utils.transform.get_transform_matrix_from_q(
                     cam_to_world_transform.rotation,
                     cam_to_world_transform.translation)
-                transform_matrix = numpy.linalg.inv(cam_to_world_transform_matrix)
+                transform_matrix = np.linalg.inv(cam_to_world_transform_matrix)
                 obb = get_obb_from_semantic_map_region_in_cam_coordinates(region,
                                                                           self.descriptor.parameters.world_frame_name,
                                                                           transform_matrix)

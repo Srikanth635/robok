@@ -3,15 +3,28 @@ import robokudo.types.annotation
 import robokudo.types.cv
 
 
-class ObjectHypothesis(robokudo.types.core.IdentifiableAnnotation):
+class AnalyzableAnnotation(robokudo.types.core.IdentifiableAnnotation):
+    """
+    An Annotation that describes an entity observed in the scene, that shall be analyzed further.
+    This is considered as a super class for everything that could potentially be necessary to look at.
+    Examples for this are: Detected objects, Detected humans, but also subparts of detected objects.
+    The latter includes specific features of an object or subcomponents that need their individual analysis.
+
+    Analyzables can get their own Annotations, might have 3D/6D points and their own ROI.
+    """
+
     def __init__(self):
         super().__init__()
         self.annotations = []
         self.points = None  # o3d.geometry.PointCloud
         self.point_indices = []  # regular python list
-        # self.centroid = []
 
         self.roi = robokudo.types.cv.ImageROI()
+
+
+class ObjectHypothesis(AnalyzableAnnotation):
+    def __init__(self):
+        super().__init__()
 
 
 class HumanHypothesis(ObjectHypothesis):
@@ -39,3 +52,48 @@ class RegionHypothesis(robokudo.types.core.IdentifiableAnnotation):
         self.annotations = []
         self.points = None # o3d.geometry.PointCloud
         self.name = "" # name of region
+
+class RegionHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
+    """
+    A region in the scene. It doesn't necessarily focus on one specific object, but is rather used as a data structure
+    to analyze a specific part of the 3d space. Examples: A region above a sofa for free seat estimation,
+    the space of a sink to check if it is filled with water, etc.
+    """
+
+    def __init__(self):
+        super().__init__()
+
+
+class ParthoodHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
+    """
+    This annotation can be used to represent parts of an object.
+    We mainly refer to 'features' and 'components'.
+    A logo at a specific place on an object would be a feature, while a control unit on an electrical device is
+    a component.
+
+    Parthood Annotations are still a Hypothesis, because due to bad pose estimation we might actually not
+    refer to the correct region of the parthood. Example: Pose estimation is off by 180 degrees around the up-axis
+    and you are referring to a feature on the front face of an object.
+    """
+
+    def __init__(self):
+        super().__init__()
+
+
+class ParthoodComponentHypothesis(ParthoodHypothesis):
+    def __init__(self):
+        super().__init__()
+
+
+class ParthoodFeatureHypothesis(ParthoodHypothesis):
+    def __init__(self):
+        super().__init__()
+
+
+class OccupiedAnnotation(robokudo.types.core.Annotation):
+    """
+    This annotation can be used to indicate that a region is occupied.
+    """
+    def __init__(self):
+        super().__init__()
+        self.occupied = False

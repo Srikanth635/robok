@@ -47,6 +47,7 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
                 self.max_value_black = 60
                 self.min_value_white = 120
                 self.ratio_annotation_threshold = 0.2
+                self.analysis_scope = robokudo.types.scene.AnalyzableAnnotation
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
@@ -276,8 +277,8 @@ class ClusterColorAnnotator(robokudo.annotators.core.BaseAnnotator):
         return py_trees.common.Status.SUCCESS
 
     def create_color_annotations(self, color):
-        # Iterate over everything that is a Object hypothesis and calculate the colors
-        object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
+        # Iterate over everything that is an Object hypothesis and calculate the colors
+        object_hypotheses = self.get_cas().filter_annotations_by_type(self.descriptor.parameters.analysis_scope)
 
         for object_hypothesis in object_hypotheses:
             if object_hypothesis.roi.mask is None:

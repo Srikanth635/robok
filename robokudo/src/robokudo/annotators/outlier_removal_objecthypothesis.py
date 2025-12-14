@@ -1,9 +1,14 @@
 from timeit import default_timer
 
+import rclpy
 import numpy as np
 import open3d as o3d
 import py_trees
+from rcl_interfaces.msg import SetParametersResult
+from rclpy.node import Node
+import threading
 
+from typing import List
 import robokudo.annotators.core
 import robokudo.types.scene
 import robokudo.utils.error_handling
@@ -18,15 +23,30 @@ remaining copy of the old state for some point cloud.
 Authors: Sorin Arion, Naser Azizi 
 """
 
+_PYTYPE_TO_ROS_FIELD = {
+    int: "integer_value",
+    float: "double_value",
+    str: "string_value",
+    bool: "bool_value",
+    list: "string_array_value",  # rclpy supports string arrays only
+}
 
 class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnnotator):
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
         class Parameters:
             def __init__(self):
-                self.dbscsan_neighbors = 90
+                # TODO Rename the dbscan_neighbors parameter. It is not about neighbors, but it is the MINIMUM
+                # amount of points to form a cluster
+                self.dbscan_neighbors = 90
                 self.dbscan_epsilon = 0.02
                 self.stat_neighbors = 200
                 self.stat_std = 0.5
+                self.test = "bruh"
+
+                # If you want to skip the complete outlier removal process on certain classes, you can
+                # add a list of strings here.
+                # The values are case-sensitive!
+                self.skip_removal_on_classes = []
 
         parameters = Parameters()
 
@@ -36,6 +56,30 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
+
+        self.node = Node(self.name)
+        
+        for param_name, default_value in vars(self.descriptor.parameters).items():
+            self.node.declare_parameter(param_name, default_value)
+
+        self.node.add_on_set_parameters_callback(self.parameters_callback)
+
+        self._spin_thread = threading.Thread(
+            target=rclpy.spin,
+            args=(self.node,),
+            daemon=True
+        )
+        self._spin_thread.start()
+
+        self.node.get_logger().info("OutlierRemovalNode initialized with current parameters")
+
+    def parameters_callback(self, params):
+        for param in params:
+            if hasattr(self.descriptor.parameters, param.name):
+                setattr(self.descriptor.parameters, param.name, param.value)
+
+        self.node.get_logger().info("Received reconf call: " + str(params))
+        return SetParametersResult(successful=True)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self) -> py_trees.common.Status:
@@ -65,6 +109,19 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         for annotation in annotations:
             if annotation.points is None:
                 continue
+
+            if len(self.descriptor.parameters.skip_removal_on_classes) > 0:
+                classes: List[robokudo.types.annotation.Classification] = self.get_cas().filter_by_type(
+                    robokudo.types.annotation.Classification, annotation.annotations)
+
+                found_class = False
+                for c in classes:
+                    if c.classname in self.descriptor.parameters.skip_removal_on_classes:
+                        found_class = True
+                        optimized_one_cluster = True  # this cluster could probably been optimized, but is ignored by config
+                        continue
+                if found_class:
+                    continue
 
             pcd = annotation.points
             cl, ind = pcd.remove_statistical_outlier(nb_neighbors=self.descriptor.parameters.stat_neighbors,

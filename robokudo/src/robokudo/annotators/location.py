@@ -54,6 +54,8 @@ class LocationAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             object_indices = obb.get_point_indices_within_bounding_box(object_hypothesis.points.points)
             # Total number of object indices
             total_indices = len(object_hypothesis.points.points)
+            if total_indices == 0:
+                continue
             # Calculate the percentage
             percentage_indices_inside = (len(object_indices) / total_indices) * 100
             if percentage_indices_inside >= self.descriptor.parameters.percentage:

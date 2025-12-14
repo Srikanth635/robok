@@ -1,7 +1,9 @@
 import array
 import io
+import os
 import sys
-from typing import Optional
+import open3d as o3d
+from typing import Optional, Any, Dict, Callable, Union
 
 import builtin_interfaces.msg
 import numpy as np
@@ -13,6 +15,9 @@ import robokudo.cas
 import robokudo.types.tf
 from robokudo.types.tf import StampedTransform
 
+import robokudo.analysis_engine
+from robokudo.cas import CAS, CASViews
+import robokudo.utils.serialization as serializer
 
 def recursive_convert(value):
     """
@@ -80,10 +85,27 @@ class Storage:
     ROS messages, etc.) into a BSON‑encodable dictionary format.
     """
 
+    BLACKLISTED_TYPES = (type(lambda x: x),)  # Example: functions
+
+    def is_blacklisted(obj):
+        """Check if an object is of a blacklisted type."""
+        return isinstance(obj, Storage.BLACKLISTED_TYPES)
+
+    @staticmethod
+    def instantiate_mongo_client():
+        # Fetch environment variables which might have been used to configure
+        # another MongoDB Host and Port
+        # This was originally introduced to support unit tests.
+        mongo_host = os.getenv("RK_MONGO_HOST", "localhost")
+        mongo_port = int(os.getenv("RK_MONGO_PORT", 27017))
+
+        return MongoClient(host=mongo_host, port=mongo_port)
+
     @DeprecationWarning  # Use ListReader instead for better pymongo compatibility across versions
     class Reader:
         def __init__(self, db_name):
-            client = MongoClient()
+            client = Storage.instantiate_mongo_client()
+
             self.db_reader = client[db_name]
             self.reset_cursor()
 
@@ -107,7 +129,7 @@ class Storage:
         """
 
         def __init__(self, db_name):
-            client = MongoClient()
+            client = Storage.instantiate_mongo_client()
             self.db_reader = client[db_name]
             self.index = None
             self.data = []
@@ -131,7 +153,7 @@ class Storage:
 
     def __init__(self, db_name):
         self.db_name = db_name
-        self.client = MongoClient()
+        self.client = Storage.instantiate_mongo_client()
         self.db = self.client[db_name]
 
     def drop_database(self):
@@ -190,48 +212,63 @@ class Storage:
         )
         return st
 
-    # View configuration specifying how each view is converted
+    # TODO Have a seperate module for conversion handling
+
+    # TODO This should be overwritable in the Descriptor/Config. Atleast the Views you want to save/restore.
     view_configuration = {
-        'color_image': {
+        CASViews.COLOR_IMAGE: {
             'to_mongo': lambda x: Storage.nd_array_to_numpy_binary(x),
-            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x),
+            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x)
         },
-        'depth_image': {
+        CASViews.DEPTH_IMAGE: {
             'to_mongo': lambda x: Storage.nd_array_to_numpy_binary(x),
-            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x),
+            'from_mongo': lambda x: Storage.numpy_binary_to_nd_array(x)
         },
-        'color2depth_ratio': {
-            'from_mongo': lambda x: tuple(x),
+        CASViews.COLOR2DEPTH_RATIO: {
+            'from_mongo': lambda x: tuple(x),  # mongodb will serialize and load to lists
         },
-        'cam_info': {
+        CASViews.CAM_INFO: {
             'to_mongo': lambda x: Storage.ros_cam_info_to_mongo(x),
-            'from_mongo': lambda x: Storage.ros_cam_info_from_mongo(x),
+            'from_mongo': lambda x: Storage.ros_cam_info_from_mongo(x)
         },
-        'viewpoint_cam_to_world': {
+        CASViews.CAM_INTRINSIC: {
+            'to_mongo': lambda x: Storage.camera_intrinsic_to_mongo(x),
+            'from_mongo': lambda x: Storage.camera_intrinsic_from_mongo(x)
+        },
+        CASViews.VIEWPOINT_CAM_TO_WORLD: {
             'to_mongo': lambda x: Storage.rk_stamped_transform_to_mongo(x),
-            'from_mongo': lambda x: Storage.rk_stamped_transform_from_mongo(x),
+            'from_mongo': lambda x: Storage.rk_stamped_transform_from_mongo(x)
         }
     }
 
-    def store_views_in_mongo(self, cas: robokudo.cas.CAS):
+    def store_views_in_mongo(self, cas_dict: Dict) -> None:
         """
-        Store the views in cas.views into MongoDB. This adds view_ids to the CAS.
+        Store the views present in cas.views.
+        Please note that this method will change cas. So make a deepcopy if you want to leave your
+        true CAS untouched!
+        :param cas_dict: CAS as a dictionary to persist
         """
         for view in Storage.view_configuration:
-            if view not in cas['views']:
+            if view not in cas_dict['views']:
                 print(f'You want to store view "{view}" but it is not in the CAS. Ignoring...')
                 continue
 
-            to_mongo_fun = Storage.view_configuration[view].get('to_mongo', lambda x: x)
-            mongo_view_data = to_mongo_fun(cas['views'][view])
+            mongo_view_data = cas_dict['views'][view]
+            if mongo_view_data is not None:
+                # get a transform function or get identity function if no special function is set
+                to_mongo_fun = Storage.view_configuration[view].get('to_mongo', lambda x: x)
+                mongo_view_data = to_mongo_fun(mongo_view_data)
+
+            # Construct the document (record) we want to save in the DB
             mongo_view_document = {'data': mongo_view_data}
             result = self.db[view].insert_one(mongo_view_document)
             if not result.acknowledged:
                 print(f'Mongo DB Error when trying to store view "{view}"')
                 sys.exit(1)
-            cas['view_ids'][view] = result.inserted_id
 
-    def store_views_from_mongo_in_cas(self, cas_document):
+            cas_dict['view_ids'][view] = result.inserted_id
+
+    def load_views_from_mongo_in_cas(self, cas_document: Dict) -> None:
         for view_name, view_id in cas_document['view_ids'].items():
             view_document = self.db[view_name].find_one({'_id': view_id})
             if not view_document:
@@ -239,19 +276,42 @@ class Storage:
                 sys.exit(1)
             from_mongo_fun = Storage.view_configuration[view_name].get('from_mongo', lambda x: x)
             view_data = from_mongo_fun(view_document['data'])
+
+            view_data = view_document['data']
+            if view_data is not None:
+                # Put the view document into the CAS we are restoring - Respect transform method if present
+                from_mongo_fun = Storage.view_configuration[view_name].get('from_mongo', lambda x: x)
+                view_data = from_mongo_fun(view_data)
+
             cas_document['views'][view_name] = view_data
 
-    def generate_dict_from_real_cas(self, cas: robokudo.cas.CAS):
+    def load_annotations_from_mongo_in_cas(self, cas_document: Dict, cas: CAS) -> None:
         """
-        Generate a dictionary representation of the CAS for storage.
+        Restore the annotations from the database and insert them into the CAS.
+        If no (pickled) annotations are available, cas will be untouched.
+
+        :param cas_document: A dict representing a frame of a CAS in the database
+        :param cas: The 'robokudo.cas.CAS' instance where the annotations shall be inserted to
         """
+        if cas_document['annotations']:
+            cas.annotations = serializer.unflatten(cas_document['annotations'])
+
+    def generate_dict_from_real_cas(self, cas: CAS) -> Dict:
+        """
+        Generate dict that we can put in mongo from CAS
+        :param cas: Input CAS that should be used to create a dict-representation of it.
+        :return: A dict with references to parts of the input CAS.
+        """
+        serialized_annotations = serializer.flatten(cas.annotations)
+
         result = {
             'timestamp': cas.timestamp,
             'timestamp_readable': cas.timestamp_readable,
-            'annotations': cas.annotations,
+            'annotations': serialized_annotations,
             'views': cas.views
         }
+
         return result
 
-    def store_cas_dict(self, cas_dict):
+    def store_cas_dict(self, cas_dict: Dict):
         return self.db.cas.insert_one(cas_dict)

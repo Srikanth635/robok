@@ -32,6 +32,69 @@ def transform_obb_relative_to_obb_center(input_obb, target_obb, transform: npt.N
     return transformed_obb
 
 
+def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray) -> o3d.geometry.OrientedBoundingBox:
+    """
+
+    :param bb_size: Numpy array with 3 elements for BoundingBox size in X,Y,Z
+    :param transform: 4x4 numpy array
+    :return: o3d.geometry.OrientedBoundingBox
+    """
+    return o3d.geometry.OrientedBoundingBox(
+        center=robokudo.utils.transform.get_translation_from_transform_matrix(transform),
+        R=robokudo.utils.transform.get_rotation_from_transform_matrix(transform),
+        extent=bb_size)
+
+
+def get_2d_corner_points_from_3d_bb(cas: robokudo.cas.CAS,
+                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.boundingRect:
+    # Create the 2D Boundingbox/ROI based on the OBB
+    pc_cam_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
+    assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
+    k = pc_cam_intrinsics.intrinsic_matrix
+    corner_points = numpy.asarray(object_bb.get_box_points())
+    uvd = corner_points @ k.T
+    corner_points_in_2d_x = (uvd[:, 0] / uvd[:, 2]).astype(int)
+    corner_points_in_2d_y = (uvd[:, 1] / uvd[:, 2]).astype(int)
+    # We have to respect the ratio of the depth and rgb image to properly project back.
+    # Invert from RGB-> Depth to Depth->RGB
+    color2depth_ratio = cas.get(robokudo.cas.CASViews.COLOR2DEPTH_RATIO)
+    depth2color_ratio = (1 / color2depth_ratio[0], 1 / color2depth_ratio[1])
+    x_scaled = (corner_points_in_2d_x * depth2color_ratio[0]).astype(int)
+    y_scaled = (corner_points_in_2d_y * depth2color_ratio[1]).astype(int)
+    corner_points_in_2d_xy = numpy.stack((x_scaled, y_scaled), axis=1)
+    return corner_points_in_2d_xy
+
+
+def get_2d_bounding_rect_from_3d_bb(cas: robokudo.cas.CAS,
+                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.boundingRect:
+    """
+    Get a cv2.boundingRect which represents the space taken by a open3d boundingbox.
+    Perspective projection and color2depth ratio is taken into account.
+
+    :param cas:
+    :param object_bb:
+    :return: cv2.boundingRect
+    """
+    corner_points_in_2d_xy = get_2d_corner_points_from_3d_bb(cas, object_bb)
+    # 0: x, 1: y, 2: w, 3: h
+    return cv2.boundingRect(corner_points_in_2d_xy)
+
+
+def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
+                                     obb: o3d.geometry.OrientedBoundingBox) -> None:
+    projected_corners = robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(cas, obb)
+    edges = [
+        (0, 1), (1, 7), (7, 2), (2, 0),  # Bottom face edges
+        (3, 6), (6, 4), (4, 5), (5, 3),  # Top face edges
+        (0, 3), (1, 6), (2, 5), (7, 4)  # Vertical edges
+    ]
+
+    for edge in edges:
+        pt1 = tuple(projected_corners[edge[0]])
+        pt2 = tuple(projected_corners[edge[1]])
+        cv2.line(image, pt1, pt2, (0, 255, 0), 2)
+
+
 def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
                              mask_scale_factor=None, crop_to_ref=None):
     """
@@ -125,7 +188,8 @@ def concatenate_clouds(clouds: list) -> o3d.geometry.PointCloud:
 def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.NDArray,
                                       mask: npt.NDArray,
                                       cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
-                                      depth_truncate: float = 9.0) -> o3d.geometry.PointCloud:
+                                      depth_truncate: float = 9.0,
+                                      mask_true_val: int = 255) -> o3d.geometry.PointCloud:
     """
     Generate a pointcloud from an object mask, rgb and depth image.
     Important: The depth_image will be changed when executing this function. Provide a copy if necessary.
@@ -139,10 +203,12 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
     :param mask: a numpy array of dtype np.uint8
     :param cam_intrinsics: Camera intrinsics for the rgb and depth image
     :param depth_truncate: During cloud creation, ignore points beyond this many meters
+    :param max_true_val: If the 'mask' contains a value equal to 'max_true_val', the corresponding value in 'depth'
+    will be included. Otherwise it will be set to 0.
     """
-    # Generate a new depth image by keeping all values of the depth image where the mask is 255.
+    # Generate a new depth image by keeping all values of the depth image where the mask is *mask_true_val*.
     # The rest will be set to 0
-    depth_image = np.where(mask == 255, depth_image, 0)
+    depth_image = np.where(mask == mask_true_val, depth_image, 0)
     o3d_color = o3d.geometry.Image(rgb_image)
     o3d_depth = o3d.geometry.Image(depth_image)
     rgbd_image = o3d.geometry.RGBDImage.create_from_color_and_depth(o3d_color, o3d_depth,
