@@ -226,11 +226,6 @@ class GenerateQueryResult(BaseAnnotator):
             object_designator = robokudo_msgs.msg.ObjectDesignator()
 
             for oh_annotation in annotation.annotations:
-                if isinstance(oh_annotation, robokudo.types.annotation.SemanticColor):
-                    object_designator.color.append(oh_annotation.color)
-
-                if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
-                    ps = geometry_msgs.msg.PoseStamped()
                 converter = self.type_converter.get(type(oh_annotation), None)
                 if converter is None:
                     self.rk_logger.warning(
