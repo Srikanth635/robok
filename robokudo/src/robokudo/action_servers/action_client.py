@@ -12,7 +12,7 @@ class DebugActionClient(Node):
 
     def __init__(self):
         super().__init__('debug_action_client')
-        self._action_client = ActionClient(self, Query, '/query')  # Connect to the action server
+        self._action_client = ActionClient(self, Query, '/robokudo/query')  # Connect to the action server
         self._goal_handle = None
         self._cancel_timer = None  # Re-enabled cancellation timer
         self.done = False  # Flag to indicate completion
