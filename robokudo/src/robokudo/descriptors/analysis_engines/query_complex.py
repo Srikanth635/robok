@@ -1,22 +1,18 @@
 import py_trees.common
+from annotators.query import QueryFeedbackAndCount
 
 import robokudo.analysis_engine
+import robokudo.annotators.query
+import robokudo.descriptors.camera_configs.config_kinect_robot
+import robokudo.idioms
+import robokudo.io.camera_interface
 from robokudo.annotators.cluster_color import ClusterColorAnnotator
-
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
-from robokudo.annotators.query import QueryFeedback
-import robokudo.annotators.query
-
-import robokudo.descriptors.camera_configs.config_kinect_robot
-
-import robokudo.io.camera_interface
-import robokudo.idioms
-from robokudo.behaviours.action_server_checks import ActionServerCheck, ActionServerNoPreemptRequest, AbortGoal
-from src.robokudo.robokudo.src.robokudo.annotators.query import QueryFeedbackAndCount
+from robokudo.behaviours.action_server_checks import ActionServerNoPreemptRequest
 
 
 class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
