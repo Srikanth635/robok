@@ -217,5 +217,5 @@ class TestUtils(object):
         pose_in_world = robokudo.utils.annotator_helper.transform_pose_from_cam_to_world(cas, pos)
         pose_back = robokudo.utils.annotator_helper.transform_pose_from_world_to_cam(cas, pose_in_world)
 
-        numpy.testing.assert_array_almost_equal(pos.translation, pose_back.translation)
-        numpy.testing.assert_array_almost_equal(pos.rotation, pose_back.rotation)
+        np.testing.assert_array_almost_equal(pos.translation, pose_back.translation)
+        np.testing.assert_array_almost_equal(pos.rotation, pose_back.rotation)
