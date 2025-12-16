@@ -1,15 +1,14 @@
-import numpy
 import numpy as np
 import py_trees
 import pytest
 
 import robokudo.cas
-import robokudo.utils
-import robokudo.utils.file_loader
 import robokudo.types.annotation
 import robokudo.types.tf
-from robokudo.utils.cv_helper import adjust_roi
+import robokudo.utils
 import robokudo.utils.annotator_helper
+import robokudo.utils.file_loader
+from robokudo.utils.cv_helper import adjust_roi
 
 
 @pytest.fixture(scope=u'module')

@@ -6,6 +6,51 @@ from dataclasses import dataclass
 #   roslaunch realsense2_camera rs_aligned_depth.launch
 @dataclass
 class CameraConfig:
+    """Configuration class for Intel RealSense cameras.
+
+    This class defines the configuration parameters for RealSense cameras,
+    particularly tested with the D435 model. It assumes the use of aligned depth
+    data and requires the RealSense ROS driver to be running.
+
+    :ivar interface_type: Type of camera interface, set to "Kinect" for compatibility
+    :type interface_type: str
+    :ivar depthOffset: Offset value for depth measurements
+    :type depthOffset: int
+    :ivar filterBlurredImages: Flag to enable/disable filtering of blurred images
+    :type filterBlurredImages: bool
+    :ivar color2depth_ratio: Ratio between color and depth image resolution (x, y)
+    :type color2depth_ratio: tuple[float, float]
+    :ivar hi_res_mode: Enable high resolution mode (disabled for RealSense)
+    :type hi_res_mode: bool
+    :ivar topic_depth: ROS topic for aligned depth image data
+    :type topic_depth: str
+    :ivar topic_color: ROS topic for color image data
+    :type topic_color: str
+    :ivar topic_cam_info: ROS topic for camera information
+    :type topic_cam_info: str
+    :ivar depth_hints: Transport hints for depth image subscription
+    :type depth_hints: str
+    :ivar color_hints: Transport hints for color image subscription
+    :type color_hints: str
+    :ivar tf_from: Frame ID of the camera's color optical frame
+    :type tf_from: str
+    :ivar tf_to: Target frame ID for transformations
+    :type tf_to: str
+    :ivar lookup_viewpoint: Flag to enable viewpoint lookup (disabled by default)
+    :type lookup_viewpoint: bool
+    :ivar only_stable_viewpoints: Flag to use only stable viewpoints
+    :type only_stable_viewpoints: bool
+    :ivar max_viewpoint_distance: Maximum allowed distance for viewpoint changes
+    :type max_viewpoint_distance: float
+    :ivar max_viewpoint_rotation: Maximum allowed rotation for viewpoint changes
+    :type max_viewpoint_rotation: float
+    :ivar semantic_map: Filename of the semantic map configuration
+    :type semantic_map: str
+
+    .. note::
+        Requires the RealSense ROS driver to be running with aligned depth:
+        roslaunch realsense2_camera rs_aligned_depth.launch
+    """
     # camera
     interface_type = "Kinect"
     depthOffset = 0

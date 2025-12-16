@@ -1,5 +1,10 @@
-import sys
+"""Region visualization for RoboKudo.
 
+This module provides an annotator for visualizing semantic map regions in both
+3D space and ROS visualization markers. It handles coordinate transformations
+between different reference frames to properly display regions.
+"""
+import sys
 from timeit import default_timer
 
 import numpy
@@ -7,31 +12,54 @@ import numpy as np
 import open3d as o3d
 import py_trees
 import rospy
-import robokudo.types.scene
-import robokudo.io.tf_listener_proxy
+from scipy.spatial.transform import Rotation as R
+
+import robokudo.annotators
 import robokudo.annotators.core
+import robokudo.io.tf_listener_proxy
 import robokudo.semantic_map
+import robokudo.types.annotation
+import robokudo.types.scene
 import robokudo.utils.error_handling
 import robokudo.utils.transform
 from robokudo.cas import CASViews
 from robokudo.utils.module_loader import ModuleLoader
 from robokudo.utils.semantic_map import get_obb_from_semantic_map_region_in_cam_coordinates, \
     get_obb_from_semantic_map_region_with_transform_matrix
-from scipy.spatial.transform import Rotation as R
-
-import robokudo.annotators
-import robokudo.types.annotation
 
 
 class RegionVisualizer(robokudo.annotators.core.ThreadedAnnotator):
-    """
-    This Annotator retrieves a semantic map and visualizes the regions in:
-      1) The 3D Annotator output
-      2) ROS Visualization Markers
+    """Annotator for visualizing semantic map regions.
+
+    This annotator retrieves a semantic map and visualizes its regions in:
+
+    1. The 3D Annotator output using Open3D
+    2. ROS Visualization Markers
+
+    The visualizer handles coordinate transformations between world frame,
+    camera frame, and region-specific frames to properly display regions
+    in the correct positions.
+
+    :ivar world_frame_name: Name of the world coordinate frame
+    :type world_frame_name: str
+    :ivar semantic_map: Loaded semantic map instance
+    :type semantic_map: robokudo.semantic_map.SemanticMap
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for region visualization."""
+
         class Parameters:
+            """Parameters for configuring region visualization.
+
+            :ivar world_frame_name: Name of the world coordinate frame, defaults to "map"
+            :type world_frame_name: str
+            :ivar semantic_map_ros_package: ROS package containing semantic map, defaults to "robokudo"
+            :type semantic_map_ros_package: str
+            :ivar semantic_map_name: Name of semantic map module, defaults to "semantic_map_iai_kitchen"
+            :type semantic_map_name: str
+            """
+
             def __init__(self):
                 self.world_frame_name = "map"
                 self.semantic_map_ros_package = "robokudo"
@@ -40,18 +68,47 @@ class RegionVisualizer(robokudo.annotators.core.ThreadedAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="RegionVisualizer", descriptor=Descriptor()):
+        """Initialize the region visualizer.
+
+        :param name: Name of the annotator instance, defaults to "RegionVisualizer"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: RegionVisualizer.Descriptor, optional
+        """
         super().__init__(name=name, descriptor=descriptor)
         self.world_frame_name = self.descriptor.parameters.world_frame_name
         self.semantic_map = None
         self.load_semantic_map()
 
     def load_semantic_map(self) -> None:
+        """Load the semantic map from the configured ROS package.
+
+        Uses ModuleLoader to dynamically load the semantic map module.
+        """
         module_loader = ModuleLoader()
         self.semantic_map = module_loader.load_semantic_map(self.descriptor.parameters.semantic_map_ros_package,
                                                             self.descriptor.parameters.semantic_map_name)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
+        """Compute the visualization of semantic map regions.
+
+        Creates visualizations containing:
+
+        * 3D oriented bounding boxes for each region
+        * Point cloud data
+        * World coordinate frame
+        * ROS visualization markers (via semantic map)
+
+        Handles coordinate transformations between:
+
+        * World frame to camera frame
+        * Region-specific frames to camera frame
+
+        :return: SUCCESS after creating visualizations
+        :rtype: py_trees.common.Status
+        :raises AssertionError: If region is not a valid SemanticMapEntry
+        """
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
 

@@ -1,3 +1,10 @@
+"""Object knowledge visualization for RoboKudo.
+
+This module provides an annotator for visualizing object knowledge, including
+reference frames, components, and features of detected objects. It integrates
+with the object knowledge base to display semantic information about objects
+and their parts.
+"""
 import copy
 
 import numpy as np
@@ -24,12 +31,31 @@ from robokudo.types.scene import ParthoodComponentHypothesis, ParthoodHypothesis
 
 
 class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
-    """
-    This annotator shows the reference frame of an object and its components/features.
+    """Annotator for visualizing object knowledge and part relationships.
+
+    This annotator displays reference frames of objects and their components/features
+    by integrating with the object knowledge base. It creates visualizations showing:
+    - Object reference frames
+    - Component and feature bounding boxes
+    - Part relationships
+    - 2D ROIs for parts in images
+
+    :ivar object_kb: Object knowledge base instance
+    :type object_kb: robokudo.object_knowledge_base.BaseObjectKnowledgeBase
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for object knowledge visualization."""
+
         class Parameters:
+            """Parameters for configuring object knowledge visualization.
+
+            :ivar object_knowledge_base_ros_package: ROS package containing knowledge base, defaults to "robokudo"
+            :type object_knowledge_base_ros_package: str
+            :ivar object_knowledge_base_name: Name of knowledge base module, defaults to "object_knowledge_iai_kitchen"
+            :type object_knowledge_base_name: str
+            """
+
             def __init__(self):
                 self.object_knowledge_base_ros_package = "robokudo"
                 self.object_knowledge_base_name = "object_knowledge_iai_kitchen"
@@ -37,18 +63,28 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="ObjectKnowledgeVisualizer", descriptor=Descriptor()):
+        """Initialize the object knowledge visualizer.
+
+        :param name: Name of the annotator instance, defaults to "ObjectKnowledgeVisualizer"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: ObjectKnowledgeVisualizer.Descriptor, optional
+        """
         super().__init__(name, descriptor)
         self.object_kb = robokudo.utils.knowledge.load_object_knowledge_base(self)
 
     def fill_parthood_hypothesis(self, ph: ParthoodHypothesis, object_knowledge: ObjectKnowledge,
                                  transform: npt.NDArray) -> bool:
-        """
-        Insert into a given ParthoodHypothesis the information that can be extracted from the object knowledge
+        """Insert into a given ParthoodHypothesis the information that can be extracted from the object knowledge
 
         :param ph: A ParthoodHypothesis or one of its childs.
-        :param object_knowledge:
+        :type ph: ParthoodHypothesis
+        :param object_knowledge: Knowledge about the object and its parts
+        :type object_knowledge: ObjectKnowledge
         :param transform: Transform between cam and parent object
+        :type transform: npt.NDArray
         :return: bool: True if parthood hypothesis could be generated, False otherwise
+        :rtype: bool
         """
         ph.name = object_knowledge.name
         ph.source = robokudo.utils.annotator_helper.generate_source_name(self)
@@ -79,6 +115,18 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         return True
 
     def generate_parthood_hypotheses(self, object_knowledge: ObjectKnowledge, transform: npt.NDArray):
+        """Generate hypotheses for object parts and features.
+
+        Creates ParthoodComponentHypothesis and ParthoodFeatureHypothesis objects
+        for all components and features defined in the object knowledge.
+
+        :param object_knowledge: Knowledge about the object and its parts
+        :type object_knowledge: ObjectKnowledge
+        :param transform: Transform between camera and object
+        :type transform: npt.NDArray
+        :return: List of generated hypotheses or None if no parts exist
+        :rtype: list[ParthoodHypothesis] or None
+        """
         if not BaseObjectKnowledgeBase.has_parthood_childs(object_knowledge):
             return
         annotations = []
@@ -95,6 +143,18 @@ class ObjectKnowledgeVisualizer(robokudo.annotators.core.BaseAnnotator):
         return annotations
 
     def update(self):
+        """Update the visualization with current object knowledge.
+
+        Creates visualizations containing:
+
+        * Object reference frames
+        * Oriented bounding boxes for objects and parts
+        * 2D ROIs in the color image
+        * Part relationship annotations in the CAS
+
+        :return: SUCCESS after creating visualizations
+        :rtype: py_trees.common.Status
+        """
         self.object_kb = robokudo.utils.knowledge.load_object_knowledge_base(self)
         cloud = self.get_cas().get(CASViews.CLOUD)
         color = self.get_cas().get_copy(CASViews.COLOR_IMAGE)

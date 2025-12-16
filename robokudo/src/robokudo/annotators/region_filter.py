@@ -1,19 +1,38 @@
-import sys
+"""Point cloud filtering based on semantic regions.
 
+This module provides an annotator for:
+
+* Filtering point clouds using semantic map regions
+* Supporting regions in world and local frames
+* Creating region hypotheses with poses
+* Visualizing filtered regions and clouds
+
+The module uses:
+
+* Semantic maps to define regions of interest
+* Frame transformations for region alignment
+* Oriented bounding boxes for point filtering
+
+.. note::
+   Regions can be defined in either world frame or local frames.
+"""
+import sys
 from timeit import default_timer
 
 import numpy as np
 import open3d as o3d
 import py_trees
-import robokudo.types.scene
-import robokudo.io.tf_listener_proxy
 from scipy.spatial.transform import Rotation as R
 
 import robokudo.annotators
+import robokudo.annotators
 import robokudo.annotators.core
+import robokudo.io.tf_listener_proxy
 import robokudo.io.tf_listener_proxy
 import robokudo.semantic_map
 import robokudo.types.annotation
+import robokudo.types.annotation
+import robokudo.types.scene
 import robokudo.types.scene
 import robokudo.utils.error_handling
 import robokudo.utils.transform
@@ -21,21 +40,43 @@ from robokudo.cas import CASViews
 from robokudo.utils.module_loader import ModuleLoader
 from robokudo.utils.semantic_map import get_obb_from_semantic_map_region_in_cam_coordinates, \
     get_obb_from_semantic_map_region_with_transform_matrix
-from robokudo.utils.semantic_map import get_obb_from_semantic_map_region_in_cam_coordinates, \
-    get_obb_from_semantic_map_region_with_transform_matrix
 
-import robokudo.annotators
-import robokudo.types.annotation
 
 class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
-    """
+    """Point cloud filtering using semantic map regions.
+
     The RegionFilter can be used to filter point clouds based on a environment model based on different
     regions. These regions are collected in a 'SemanticMap' which has one 'SemanticMapEntry' per region of interest.
     Semantics to these regions are linked by referencing well-known names from your URDF and/or knowledge base.
+
+    .. note::
+       Regions are defined in a SemanticMap with SemanticMapEntry objects.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for region filtering."""
+
         class Parameters:
+            """Parameters for configuring region filtering.
+
+            Frame parameters:
+
+            :ivar world_frame_name: Name of the world coordinate frame, defaults to "map"
+            :type world_frame_name: str
+
+            Semantic map parameters:
+
+            :ivar semantic_map_ros_package: ROS package containing semantic map, defaults to "robokudo"
+            :type semantic_map_ros_package: str
+            :ivar semantic_map_name: Name of semantic map module, defaults to "semantic_map_iai_kitchen"
+            :type semantic_map_name: str
+
+            Region selection:
+
+            :ivar active_region: Name of active region to filter, empty for all regions
+            :type active_region: str
+            """
+
             def __init__(self):
                 self.world_frame_name = "map"
                 self.semantic_map_ros_package = "robokudo"
@@ -45,6 +86,13 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="RegionFilter", descriptor=Descriptor()):
+        """Initialize the region filter.
+
+        :param name: Name of this annotator instance, defaults to "RegionFilter"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: RegionFilter.Descriptor, optional
+        """
         super().__init__(name=name, descriptor=descriptor)
         self.world_frame_name = self.descriptor.parameters.world_frame_name
         self.semantic_map = None
@@ -52,12 +100,34 @@ class RegionFilter(robokudo.annotators.core.ThreadedAnnotator):
         self.active_region = self.descriptor.parameters.active_region
 
     def load_semantic_map(self) -> None:
+        """Load semantic map from configured package and module.
+
+        Uses ModuleLoader to dynamically load the semantic map module.
+        """
         module_loader = ModuleLoader()
         self.semantic_map = module_loader.load_semantic_map(self.descriptor.parameters.semantic_map_ros_package,
                                                             self.descriptor.parameters.semantic_map_name)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def compute(self):
+        """Filter point cloud using semantic map regions.
+
+        The method:
+
+        * Loads point cloud and query from CAS
+        * Updates semantic map and active regions
+        * For each active region:
+          * Transforms region to camera frame
+          * Creates oriented bounding box
+          * Filters points within box
+          * Creates region hypothesis with pose
+        * Updates CAS with filtered cloud
+        * Creates visualization markers
+
+        :return: SUCCESS after processing
+        :rtype: py_trees.Status
+        :raises Exception: If queried region not found in map
+        """
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
 

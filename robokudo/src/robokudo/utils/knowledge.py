@@ -1,7 +1,24 @@
-import numpy
-import open3d as o3d
-import numpy.typing as npt
+"""Object knowledge utilities for Robokudo.
+
+This module provides utility functions for working with object knowledge bases
+and transforming object representations. It supports:
+
+* Transform matrix generation from object knowledge
+* Bounding box calculations
+* Object knowledge base loading
+* Oriented bounding box generation for objects and their parts
+
+The module integrates with:
+* Open3D for geometric operations
+* NumPy for numerical computations
+* Object knowledge base system
+"""
+
 from typing import Dict
+
+import numpy
+import numpy.typing as npt
+import open3d as o3d
 
 import robokudo.annotators.core
 import robokudo.object_knowledge_base
@@ -9,35 +26,61 @@ import robokudo.utils.transform
 from robokudo.utils.module_loader import ModuleLoader
 
 
-def get_transform_matrix_from_object_knowledge(ok: robokudo.object_knowledge_base.ObjectKnowledge):
+def get_transform_matrix_from_object_knowledge(ok: robokudo.object_knowledge_base.ObjectKnowledge) -> npt.NDArray:
+    """Extract transform matrix from object knowledge.
+
+    Creates a 4x4 transformation matrix from the object's position and orientation.
+
+    :param ok: Object knowledge containing pose information
+    :type ok: robokudo.object_knowledge_base.ObjectKnowledge
+    :return: 4x4 transformation matrix
+    :rtype: npt.NDArray
+    """
     return robokudo.utils.transform.get_transform_matrix_from_q(
         quaternion=[ok.orientation_x, ok.orientation_y, ok.orientation_z, ok.orientation_w],
         translation=[ok.position_x, ok.position_y, ok.position_z]
     )
 
 
-def get_bb_size_from_object_knowledge(ok: robokudo.object_knowledge_base.ObjectKnowledge):
+def get_bb_size_from_object_knowledge(ok: robokudo.object_knowledge_base.ObjectKnowledge) -> npt.NDArray:
+    """Extract bounding box dimensions from object knowledge.
+
+    :param ok: Object knowledge containing size information
+    :type ok: robokudo.object_knowledge_base.ObjectKnowledge
+    :return: Array of [x_size, y_size, z_size]
+    :rtype: npt.NDArray
+    """
     return numpy.array([ok.x_size, ok.y_size, ok.z_size])
 
 
 def load_object_knowledge_base(
         annotator: robokudo.annotators.core.BaseAnnotator) -> robokudo.object_knowledge_base.BaseObjectKnowledgeBase:
+    """Load object knowledge base from annotator parameters.
+
+    :param annotator: Annotator containing knowledge base parameters
+    :type annotator: robokudo.annotators.core.BaseAnnotator
+    :return: Loaded object knowledge base
+    :rtype: robokudo.object_knowledge_base.BaseObjectKnowledgeBase
+    """
     module_loader = ModuleLoader()
     return module_loader.load_object_knowledge_base(
         annotator.descriptor.parameters.object_knowledge_base_ros_package,
         annotator.descriptor.parameters.object_knowledge_base_name)
 
 
-def get_obb_for_object_and_transform(object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge, transform: npt.NDArray) \
+def get_obb_for_object_and_transform(object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge,
+                                     transform: npt.NDArray) \
         -> o3d.geometry.OrientedBoundingBox:
-    """
-    Get an OBB only for THIS object and not any descendants.
+    """Get an OBB only for THIS object and not any descendants.
 
     :param object_knowledge:
+    :type object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge
     :param transform: Transformation matrix describing the position of the object.
                       This is usually used for objects that have been perceived and do not have fixed
                       Position/Orientation information.
+    :type transform: npt.NDArray
     :return: A OrientedBoundingbox
+    :rtype: o3d.geometry.OrientedBoundingBox
     """
     mug_bb_size = numpy.array([
         object_knowledge.x_size,
@@ -47,8 +90,21 @@ def get_obb_for_object_and_transform(object_knowledge: robokudo.object_knowledge
     return robokudo.utils.o3d_helper.get_obb_from_size_and_transform(mug_bb_size, transform)
 
 
-def get_obb_for_child_object_and_transform(object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge, parent_transform: npt.NDArray) \
+def get_obb_for_child_object_and_transform(object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge,
+                                           parent_transform: npt.NDArray) \
         -> o3d.geometry.OrientedBoundingBox:
+    """Create oriented bounding box for child object.
+
+    Creates an oriented bounding box for a child object by combining its local
+    transform with the parent's transform.
+
+    :param object_knowledge: Knowledge about the child object
+    :type object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge
+    :param parent_transform: 4x4 transformation matrix of parent object
+    :type parent_transform: npt.NDArray
+    :return: Oriented bounding box for child object
+    :rtype: o3d.geometry.OrientedBoundingBox
+    """
     object_transform = robokudo.utils.knowledge.get_transform_matrix_from_object_knowledge(object_knowledge)
     object_transform = parent_transform @ object_transform
     object_bb_size = robokudo.utils.knowledge.get_bb_size_from_object_knowledge(object_knowledge)
@@ -58,8 +114,23 @@ def get_obb_for_child_object_and_transform(object_knowledge: robokudo.object_kno
     return object_bb
 
 
-def get_obbs_for_object_and_childs(object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge, transform: npt.NDArray) \
+def get_obbs_for_object_and_childs(object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge,
+                                   transform: npt.NDArray) \
         -> Dict[str, o3d.geometry.OrientedBoundingBox]:
+    """Create oriented bounding boxes for object and all children.
+
+    Creates oriented bounding boxes for:
+    * Main object
+    * Component parts
+    * Feature parts
+
+    :param object_knowledge: Knowledge about main object and its parts
+    :type object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge
+    :param transform: 4x4 transformation matrix for main object
+    :type transform: npt.NDArray
+    :return: Dictionary mapping object names to bounding boxes
+    :rtype: Dict[str, o3d.geometry.OrientedBoundingBox]
+    """
     obbs = {
         object_knowledge.name: get_obb_for_object_and_transform(object_knowledge, transform)
     }
