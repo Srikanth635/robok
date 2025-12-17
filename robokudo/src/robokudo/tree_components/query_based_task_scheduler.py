@@ -11,6 +11,7 @@ import logging
 from typing import Optional, Callable
 
 import py_trees
+import rclpy.node
 
 import robokudo.tree_components.task_scheduler
 import robokudo.utils.tree
