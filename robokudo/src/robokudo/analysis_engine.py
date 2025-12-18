@@ -44,3 +44,14 @@ class AnalysisEngineInterface(Protocol):
         :rtype: :class:`py_trees.Behaviour`
         """
         return None
+
+class SubtreeInterface(AnalysisEngineInterface):
+    """
+    Analysis Engines often contain reusable components which are used across different use cases.
+    To represent these parts, use the SubtreeInterface and create a subclass.
+    Similarly to an AnalysisEngine, return the py_trees.Behaviour in the implementation method.
+
+    To provide semantic difference,
+    """
+    top_level = False
+
