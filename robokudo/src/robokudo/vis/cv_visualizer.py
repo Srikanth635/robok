@@ -1,3 +1,29 @@
+"""OpenCV-based visualization for RoboKudo pipelines.
+
+This module provides OpenCV-based visualization capabilities for RoboKudo pipelines.
+It handles:
+
+* 2D image visualization with annotator overlays
+* Mouse interaction handling
+* Keyboard controls for navigation and control
+* Window management
+* Pipeline state visualization
+
+Dependencies
+-----------
+* cv2 for image display and window management
+* numpy for image manipulation
+* py_trees for behavior tree integration
+* robokudo.annotators for annotator access
+* robokudo.vis.visualizer for base visualization interface
+
+See Also
+--------
+* :mod:`robokudo.vis.visualizer` : Base visualization interface
+* :mod:`robokudo.vis.o3d_visualizer` : 3D visualization
+* :mod:`robokudo.vis.ros_visualizer` : ROS-based visualization
+"""
+
 import subprocess
 import sys
 
@@ -10,13 +36,56 @@ from robokudo.vis.visualizer import Visualizer
 
 
 class CVVisualizer(Visualizer, Visualizer.Observer):
+    """OpenCV-based visualizer for 2D image data.
+
+    This class provides visualization of 2D image data from pipeline annotators using
+    OpenCV windows. It supports:
+
+    * Image display with annotator overlays
+    * Mouse interaction handling
+    * Keyboard navigation between annotators
+    * Window management
+    * Shared visualization state
+
+    Parameters
+    ----------
+    *args
+        Variable length argument list passed to parent classes
+    **kwargs
+        Arbitrary keyword arguments passed to parent classes
+
+    Attributes
+    ----------
+    shared_visualizer_state : Visualizer.SharedState
+        Shared state object for coordinating between visualizers
+    update_output : bool
+        Flag indicating if display needs updating
+    """
 
     def __init__(self, *args, **kwargs):
+        """Initialize the OpenCV visualizer.
+
+        Parameters
+        ----------
+        *args
+            Variable length argument list passed to parent classes
+        **kwargs
+            Arbitrary keyword arguments passed to parent classes
+        """
         super().__init__(*args, **kwargs)
         # This Visualizer works with a shared state and needs notifications
         self.shared_visualizer_state.register_observer(self)
 
     def tick(self):
+        """Update the visualization display.
+
+        This method:
+
+        * Gets current annotator outputs
+        * Updates display if needed
+        * Renders annotator name overlay
+        * Manages OpenCV window
+        """
         # print("Tick method called")
         annotator_outputs = self.get_visualized_annotator_outputs_for_pipeline()
         # print(f"outputs are {annotator_outputs}")
@@ -64,12 +133,21 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
             cv2.setMouseCallback(window_title, self.mouse_callback_cv)
             cv2.imshow(window_title, img_with_annotator_text)
 
-
-
     def mouse_callback_cv(self, event, x, y, flags, param):
         """
         Mouse callback for the 2D Visualizer.
         Prints double click events and forwards every event to the active annotator.
+
+        :param event: OpenCV mouse event type
+        :type event: int
+        :param x: X coordinate of mouse event
+        :type x: int
+        :param y: Y coordinate of mouse event
+        :type y: int
+        :param flags: OpenCV event flags
+        :type flags: int
+        :param param: Additional parameters (unused)
+        :type param: any
         """
         if event == cv2.EVENT_LBUTTONDBLCLK:
             print(f"2D Visualizer double-clicked at ({x},{y})")
@@ -79,15 +157,32 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
         active_annotator_instance.mouse_callback(event, x, y, flags, param)
 
     def window_title(self):
+        """Get the window title for this visualizer.
+
+        :returns: Window title in format "RoboKudo/pipeline_name"
+        :rtype: str
+        """
         window_name = "RoboKudo/" + self.pipeline.name
         return window_name
 
     def notify(self, observable, *args, **kwargs):
+        """Handle notification of state changes.
+
+        :param observable: The object that sent the notification
+        :type observable: object
+        """
         self.update_output = True
 
-  
     @staticmethod
     def static_post_tick():
+        """Handle keyboard input after visualization update.
+
+        This method:
+
+        * Checks for keyboard input
+        * Routes input to appropriate visualizer
+        * Handles termination requests
+        """
         # print("static_post_tick called")
         key = cv2.waitKey(1)
         # print(f"Key code received: {key}")
@@ -106,6 +201,11 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
 
     @staticmethod
     def get_gui_handler_for_detected_key():  # -> Optional[robokudo.vis.visualizer.CVVisualizer]:
+        """Get the visualizer instance for the focused window.
+
+        :returns: The visualizer instance for the focused window, or None if not found
+        :rtype: Optional[CVVisualizer]
+        """
         # Place a system call to get the title of the window that is currently focussed.
         get_imshow_title = \
             subprocess.run(
@@ -131,7 +231,9 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
         Handle a key-press that happened in the corresponding GUI of this GUIHandler.
 
         :param key: An ASCII char
+        :type key: int
         :return: false if GUI reports abort (right now this only happens when ESC is pressed)
+        :rtype: bool
         """
         # print(f"Key pressed: {key}")
         vis_state: Visualizer.SharedState = self.shared_visualizer_state
@@ -171,4 +273,3 @@ class CVVisualizer(Visualizer, Visualizer.Observer):
         # all other keys can be handled by the annotator
         active_annotator_instance.key_callback(key)
         return True
-

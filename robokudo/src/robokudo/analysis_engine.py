@@ -1,24 +1,48 @@
 from typing import Protocol
+
 from py_trees.behaviour import Behaviour
-import py_trees
+
+"""
+Analysis Engine interface for RoboKudo.
+
+This module provides the interface that all Analysis Engines must implement.
+Analysis Engines are responsible for defining behavior trees that implement
+specific robotic tasks or pipelines.
+"""
 
 
 class AnalysisEngineInterface(Protocol):
     """
-    Interface for Analysis Engines to implement. This will be loaded by the RK runner.
-    Please do NOT instantiate this class directly. 
-    The idea is to define a subclass of this interface which is providing an implementation of your desired behaviour tree.
-    See src/robokudo/descriptors/analysis_engines for examples.
-    The AE is always the top-level part of the executed tree. For included subparts, please checkout
-    SubtreeInterface.
+    Protocol defining the interface for Analysis Engines.
+
+    This interface must be implemented by all Analysis Engines in RoboKudo.
+    Each Analysis Engine provides a behavior tree implementation for a specific
+    task or pipeline. The RoboKudo runner will load and execute these
+    implementations.
+
+    .. warning::
+        Do not instantiate this class directly. Instead, create a subclass
+        that implements this interface.
+
+    See :mod:`robokudo.descriptors.analysis_engines` for example implementations.
     """
 
-    top_level: bool = True
-
     def name(self) -> str:
+        """
+        Get the name of this Analysis Engine.
+
+        :return: The unique name identifying this Analysis Engine
+        :rtype: str
+        """
         return None
 
     def implementation(self) -> Behaviour:
+        """
+        Get the behavior tree implementation for this Analysis Engine.
+
+        :return: The root node of the behavior tree implementing this engine
+        :rtype: :class:`py_trees.Behaviour`
+        """
         return None
 
 class SubtreeInterface(AnalysisEngineInterface):

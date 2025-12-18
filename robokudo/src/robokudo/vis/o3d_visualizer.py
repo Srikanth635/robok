@@ -1,3 +1,28 @@
+"""Open3D-based visualization for RoboKudo pipelines.
+
+This module provides 3D visualization capabilities for RoboKudo pipelines using Open3D.
+It handles:
+
+* 3D geometry visualization
+* Point cloud rendering
+* Camera control
+* Coordinate frame display
+* Window management
+
+Dependencies
+-----------
+* open3d for 3D visualization
+* logging for status messages
+* robokudo.annotators for annotator access
+* robokudo.vis.visualizer for base visualization interface
+
+See Also
+--------
+* :mod:`robokudo.vis.visualizer` : Base visualization interface
+* :mod:`robokudo.vis.cv_visualizer` : 2D visualization
+* :mod:`robokudo.vis.ros_visualizer` : ROS-based visualization
+"""
+
 import logging
 
 import open3d as o3d  # this import creates a SIGINT during unit test execution....
@@ -8,17 +33,78 @@ from robokudo.vis.visualizer import Visualizer
 
 
 class O3DVisualizer(Visualizer, Visualizer.Observer):
+    """Open3D-based visualizer for 3D geometry data.
+
+    This class provides visualization of 3D geometry data from pipeline annotators using
+    Open3D windows. It supports:
+
+    * 3D geometry visualization
+    * Point cloud rendering
+    * Camera control
+    * Coordinate frame display
+    * Shared visualization state
+
+    Parameters
+    ----------
+    *args
+        Variable length argument list passed to parent classes
+    **kwargs
+        Arbitrary keyword arguments passed to parent classes
+
+    Attributes
+    ----------
+    viewer3d : Viewer3D
+        Open3D viewer instance
+    shared_visualizer_state : Visualizer.SharedState
+        Shared state object for coordinating between visualizers
+    update_output : bool
+        Flag indicating if display needs updating
+    """
 
     def __init__(self, *args, **kwargs):
+        """Initialize the Open3D visualizer.
+
+        Parameters
+        ----------
+        *args
+            Variable length argument list passed to parent classes
+        **kwargs
+            Arbitrary keyword arguments passed to parent classes
+        """
         super().__init__(*args, **kwargs)
         self.viewer3d = None
         # This Visualizer works with a shared state and needs notifications
         self.shared_visualizer_state.register_observer(self)
 
     def notify(self, observable, *args, **kwargs):
+        """Handle notification of state changes.
+
+        Parameters
+        ----------
+        observable : object
+            The object that sent the notification
+        *args
+            Variable length argument list
+        **kwargs
+            Arbitrary keyword arguments
+        """
         self.update_output = True
 
     def tick(self):
+        """Update the visualization display.
+
+        This method:
+        
+        * Initializes viewer if needed
+        * Gets current annotator outputs
+        * Updates display if needed
+        * Handles viewer lifecycle
+
+        Returns
+        -------
+        bool
+            False if visualization should terminate, True otherwise
+        """
         if self.viewer3d is None:
             self.viewer3d = Viewer3D(self.window_title() + "_3D")
 
@@ -46,14 +132,60 @@ class O3DVisualizer(Visualizer, Visualizer.Observer):
         if not tick_result:
             self.indicate_termination_var = True
 
-    # TODO Refactor with CVVisualizer
     def window_title(self):
+        """Get the window title for this visualizer.
+
+        Returns
+        -------
+        str
+            Window title in format "RoboKudo/pipeline_name"
+
+        Notes
+        -----
+        .. todo::
+           Refactor with CVVisualizer
+        """
         window_name = "RoboKudo/" + self.pipeline.name
         return window_name
 
 
 class Viewer3D(object):
+    """Open3D viewer wrapper for 3D visualization.
+
+    This class wraps the Open3D visualization functionality to provide:
+
+    * Window management
+    * Geometry updates
+    * Camera control
+    * Coordinate frame display
+
+    Parameters
+    ----------
+    title : str
+        Window title for the viewer
+
+    Attributes
+    ----------
+    first_cloud : bool
+        Flag indicating if this is the first cloud being displayed
+    CLOUD_NAME : str
+        Name identifier for the point cloud
+    rk_logger : logging.Logger
+        Logger instance
+    main_vis : o3d.visualization.O3DVisualizer
+        Open3D visualizer instance
+    visualized_geometries : list
+        Names of currently visualized geometries
+    """
+
     def __init__(self, title):
+        """Initialize the 3D viewer.
+
+        Parameters
+        ----------
+        title : str
+            Window title for the viewer
+        """
         self.first_cloud = True
         self.CLOUD_NAME = 'Viewer3D'
         self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
@@ -69,6 +201,13 @@ class Viewer3D(object):
         self.visualized_geometries = []  # names of visualized geometries
 
     def tick(self):
+        """Update the viewer display.
+
+        Returns
+        -------
+        bool
+            False if visualization should terminate, True otherwise
+        """
         app = o3d.visualization.gui.Application.instance
         tick_return = app.run_one_tick()
         if tick_return:
@@ -76,15 +215,25 @@ class Viewer3D(object):
         return tick_return
 
     def update_cloud(self, geometries):
-        """
-        This method will update the o3d visualizer based on the outputs of the annotators.
+        """Update the displayed geometries.
 
-        :param geometries: This parameter holds the geometries to be drawn. It should behave like o3d.visualization.draw,
-        which means that you can either pass a drawable geometry, a dict with a drawable geometry
-        (see
-        https://github.com/isl-org/Open3D/blob/73bbddc8851b1670b7e74b7cf7af969360f48317/examples/python/visualization/draw.py#L123
-        for an example) or a list of both.
-        :return: None
+        This method updates the Open3D visualizer based on the outputs of the annotators.
+        For the first update, it also sets up the camera and coordinate frame.
+
+        Parameters
+        ----------
+        geometries : Union[o3d.geometry.Geometry3D, dict, list, None]
+            Geometries to display. Can be:
+            
+            * A single geometry object
+            * A dict with geometry configuration
+            * A list of geometries or dicts
+            * None to clear display
+
+        Notes
+        -----
+        The dict format follows Open3D's draw() convention. See:
+        https://github.com/isl-org/Open3D/blob/master/examples/python/visualization/draw.py
         """
         if geometries is None:
             return

@@ -1,4 +1,23 @@
-import copy
+"""
+Query handling annotator for RoboKudo.
+
+This module provides an annotator that handles queries from external ROS nodes.
+It supports:
+
+* Spawning an action server for query handling
+* Type-agnostic query processing
+* Asynchronous query response
+* Integration with ROS action system
+* CAS annotation with query data
+
+The module is used for:
+
+* External system integration
+* Query-based perception
+* Interactive perception tasks
+* Asynchronous data exchange
+"""
+import logging
 import queue
 import threading
 import time
@@ -10,32 +29,57 @@ from rclpy.action import ActionServer, GoalResponse, CancelResponse
 from rclpy.node import Node
 
 import robokudo
+import robokudo.defs
+import robokudo.types.annotation
+import robokudo.types.scene
 import robokudo_msgs.msg
 from robokudo.annotators.core import BaseAnnotator
 from robokudo.cas import CASViews
 from robokudo.identifier import BBIdentifier
+from robokudo.utils.annotation_conversion import SemanticColor2ODConverter, \
+    Classification2ODConverter, StampedPose2ODConverter, BoundingBox3DForShapeSizeConverter, Pose2ODConverter, \
+    Position2ODConverter, StampedPosition2ODConverter, Shape2ODConverter, Cuboid2ODConverter, Sphere2ODConverter, \
+    Location2ODConverter
 from robokudo.utils.error_handling import has_blackboard_exception, get_blackboard_exception, clear_blackboard_exception
 from robokudo.utils.query import QueryHandler
-import robokudo.types.scene
-import robokudo.types.annotation
 from robokudo_msgs.action import Query
 
 
 class QueryAnnotator(BaseAnnotator):
-    """
+    """Handle external queries through ROS action server.
+
     This Annotator spawns an Action Server that listens for Queries from external ROS nodes.
     It will then annotate the CAS and put the Query into CASViews.QUERY.
     The Annotator and the Actionserver are type-agnostic, which means that you are not bound
     to a specific type of query. You can pass these from your AE to this QueryAnnotator.
+
+    :ivar feedback_instance: Feedback message template
+    :type feedback_instance: robokudo_msgs.msg.QueryFeedback
+    :ivar result_instance: Result message template
+    :type result_instance: robokudo_msgs.msg.QueryResult
+    :ivar action_server: server for action request handling
+    :type action_server: ActionServer
     """
 
     def __init__(self, name="QueryAnnotator"):
+        """Initialize the query annotator.
+
+        :param name: Annotator name, defaults to "QueryAnnotator"
+        :type name: str, optional
+        """
         super().__init__(name=name)
         self.feedback_instance = Query.Feedback()
         self.result_instance = Query.Result()
         self.action_server = None  # Placeholder for Action Server
 
     def initialise(self):
+        """Initialize query handling.
+
+        Sets up the action server if not already initialized.
+        Stores server instance on blackboard for access by other nodes.
+
+        :return: None
+        """
         self.rk_logger.debug(f"{self.__class__.__name__}.initialise()")
         blackboard = py_trees.blackboard.Blackboard()
         self.action_server = blackboard.get(BBIdentifier.QUERY_SERVER)
@@ -45,6 +89,14 @@ class QueryAnnotator(BaseAnnotator):
             blackboard.set(BBIdentifier.QUERY_SERVER, query_action_server)
 
     def update(self):
+        """Process new queries and update CAS.
+
+        Checks for new queries from action server and updates CAS if found.
+        Provides feedback about query status.
+
+        :return: SUCCESS if query processed, RUNNING if waiting
+        :rtype: py_trees.Status
+        """
         self.rk_logger.debug(f"{self.__class__.__name__}.update()")
 
         assert self.action_server is not None, "Action server should be initialized by now."
@@ -130,12 +182,28 @@ class QueryReply(BaseAnnotator):
     """
 
     def __init__(self, name="QueryReply"):
+        """Initialize query reply generator.
+
+        :param name: Annotator name, defaults to "QueryReply"
+        :type name: str, optional
+        """
         super().__init__(name=name)
 
     def initialise(self):
+        """Initialize reply generator.
+
+        :return: None
+        """
         self.rk_logger.debug(f"{self.__class__.__name__}.initialise()")
 
-    def update(self):
+    def update(self) -> py_trees.common.Status:
+        """Generate test query response.
+
+        Creates an empty ObjectDesignator with a test pose and adds it to blackboard.
+
+        :return: SUCCESS after generating response
+        :rtype: py_trees.Status
+        """
         self.rk_logger.debug(f"{self.__class__.__name__}.update()")
         result = Query.Result()
         od = robokudo_msgs.msg.ObjectDesignator()
@@ -170,10 +238,61 @@ class GenerateQueryResult(BaseAnnotator):
     """
 
     def __init__(self, name="GenerateQueryResult"):
+        """Initialize query result generator.
+
+        :param name: Annotator name, defaults to "GenerateQueryResult"
+        :type name: str, optional
+        """
+        self.rk_logger = logging.getLogger(robokudo.defs.PACKAGE_NAME)
+
+        self.color_converter = SemanticColor2ODConverter()
+        self.class_converter = Classification2ODConverter()
+        self.position_converter = Position2ODConverter()
+        self.stamped_position_converter = StampedPosition2ODConverter()
+        self.pose_converter = Pose2ODConverter()
+        self.stamped_pose_converter = StampedPose2ODConverter()
+        self.shape_converter = Shape2ODConverter()
+        self.cuboid_converter = Cuboid2ODConverter()
+        self.sphere_converter = Sphere2ODConverter()
+        self.location_converter = Location2ODConverter()
+        self.bb_size_converter = BoundingBox3DForShapeSizeConverter()
+
+        self.type_converter = {
+            robokudo.types.annotation.SemanticColor: self.color_converter,
+            robokudo.types.annotation.Classification: self.class_converter,
+            robokudo.types.annotation.PoseAnnotation: self.pose_converter,
+            robokudo.types.annotation.StampedPoseAnnotation: self.stamped_pose_converter,
+            robokudo.types.annotation.PositionAnnotation: self.position_converter,
+            robokudo.types.annotation.StampedPositionAnnotation: self.stamped_position_converter,
+            robokudo.types.annotation.Shape: self.shape_converter,
+            robokudo.types.annotation.Cuboid: self.cuboid_converter,
+            robokudo.types.annotation.Sphere: self.sphere_converter,
+            robokudo.types.annotation.LocationAnnotation: self.location_converter,
+            robokudo.types.cv.BoundingBox3D: self.bb_size_converter,
+        }
+
         super().__init__(name=name)
 
     def update(self):
-        annotations = self.get_cas().annotations
+        """Generate query result from current CAS annotations.
+
+        For each ObjectHypothesis in CAS:
+        * Creates ObjectDesignator
+        * Adds color information if available
+        * Adds classification if available
+        * Adds pose information if available
+        * Packages into query result
+
+        :return: SUCCESS after generating result
+        :rtype: py_trees.Status
+        """
+        if QueryHandler.preempt_requested():
+            QueryHandler.acknowledge_preempt_request()
+            self.rk_logger.warning("Acknowledge preempt")
+            return py_trees.common.Status.FAILURE
+
+        cas = self.get_cas()
+        annotations = cas.annotations
         object_hypotheses_count = 0
         query_result = []
         result = Query.Result()
@@ -186,25 +305,18 @@ class GenerateQueryResult(BaseAnnotator):
             object_designator = robokudo_msgs.msg.ObjectDesignator()
 
             for oh_annotation in annotation.annotations:
-                if isinstance(oh_annotation, robokudo.types.annotation.SemanticColor):
-                    object_designator.color.append(oh_annotation.color)
+                converter = self.type_converter.get(type(oh_annotation), None)
+                if converter is None:
+                    self.rk_logger.warning(
+                        f"no converter available for annotation type {type(oh_annotation)}, skipping annotation.")
+                    continue
+                if not converter.can_convert(oh_annotation):
+                    self.rk_logger.warning(
+                        f"converter for {type(oh_annotation)} available but cannot convert, skipping annotation.")
+                    continue
 
-                if isinstance(oh_annotation, robokudo.types.annotation.PoseAnnotation):
-                    ps = geometry_msgs.msg.PoseStamped()
-
-                    ps.pose.position.x = oh_annotation.translation[0]
-                    ps.pose.position.y = oh_annotation.translation[1]
-                    ps.pose.position.z = oh_annotation.translation[2]
-
-                    ps.pose.orientation.x = oh_annotation.rotation[0]
-                    ps.pose.orientation.y = oh_annotation.rotation[1]
-                    ps.pose.orientation.z = oh_annotation.rotation[2]
-                    ps.pose.orientation.w = oh_annotation.rotation[3]
-
-                    ps.header = copy.deepcopy(self.get_cas().get(CASViews.CAM_INFO).header)
-
-                    object_designator.pose.append(ps)
-                    object_designator.pose_source.append(oh_annotation.source)
+                converter.convert(oh_annotation, cas, object_designator)
+                self.rk_logger.info(f"converted {type(oh_annotation)}")
 
             query_result.append(object_designator)
 
@@ -216,9 +328,19 @@ class GenerateQueryResult(BaseAnnotator):
 
 
 class QueryActionServer(Node):
-    """
+    """ROS action server for handling perception queries.
+
     Action server that listens for queries and executes them by checking blackboard
     for results generated by QueryAnnotator and QueryReply.
+
+    :ivar _action_name: Name of ROS action
+    :type _action_name: str
+    :ivar _as: Action server instance
+    :type _as: actionlib.SimpleActionServer
+    :ivar new_query: Latest received query
+    :type new_query: robokudo_msgs.msg.QueryGoal
+    :ivar query: Currently processing query
+    :type query: robokudo_msgs.msg.QueryGoal
     """
 
     def __init__(self, name, feedback_instance=Query.Feedback(),
@@ -241,6 +363,12 @@ class QueryActionServer(Node):
         self.query_processed_event = threading.Event()
 
     def reset_bookkeeping_vars(self):
+        """Reset internal state variables.
+
+        Clears query state and blackboard variables.
+
+        :return: None
+        """
         self.query = None
         self.new_query = None
         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_ANSWER, None)
@@ -258,27 +386,40 @@ class QueryActionServer(Node):
         return CancelResponse.ACCEPT
 
     def start_processing(self):
-        """
+        """Start processing new query.
+
         Tell the ActionServer that we are now starting the execution and it can start the monitoring/response process.
+
+        :return: None
         """
         self.get_logger().info("start_processing called, setting new_query to None.")
         self.new_query = None
 
     def is_active(self):
+        """Check if query is being processed.
+
+        :return: True if query active, False otherwise
+        :rtype: bool
+        """
         return self.query is not None
 
     async def execute_cb(self, goal_handle):
+        """Action server execution callback.
+
+        Handles:
+        * Query reception and validation
+        * Processing status monitoring
+        * Preemption requests
+        * Error handling
+        * Result generation and sending
+
+        :param goal_handle: Query goal from client
+        :type goal_handle:
+        :return: None
+        """
         self.get_logger().info(f"Received query: {goal_handle.request}")
         self.new_query = goal_handle.request
         self.query = goal_handle.request
-
-        # Check for existing exceptions in the blackboard
-        if has_blackboard_exception():
-            exception_text = str(get_blackboard_exception())
-            self.get_logger().error(f"Aborting due to error: {exception_text}")
-            clear_blackboard_exception()
-            goal_handle.abort()
-            return None
 
         self.get_logger().info("Begin waiting for new_query")
         self.get_logger().info("Processing query...")
@@ -287,11 +428,28 @@ class QueryActionServer(Node):
         self.get_logger().info("Start watching")
 
         while rclpy.ok():
-            time.sleep(0.1)
+            time.sleep(1.0 / 50.0)
 
-            if goal_handle.is_cancel_requested:
-                self.get_logger().info("Goal canceled by client. Returning empty result.")
+            # At least one node in the Tree has to acknowledge the preempt request. This allows the tree
+            # to properly shutdown.
+            preempt_acknowledge = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_PREEMPT_ACK)
+            if goal_handle.is_cancel_requested and preempt_acknowledge:
+                self.get_logger().info("Goal cancel acknowledged by PPT.")
                 goal_handle.canceled()
+                cancel_result = Query.Result()
+                cancel_result.text_result = "Canceled"
+                self.reset_bookkeeping_vars()
+                return cancel_result
+
+            if has_blackboard_exception():
+                exception_text = str(get_blackboard_exception())
+                self.get_logger().error(f"Aborting due to error: {exception_text}")
+                clear_blackboard_exception()
+                goal_handle.abort()
+                abort_result = Query.Result()
+                abort_result.text_result = "Aborted"
+                self.reset_bookkeeping_vars()
+                return abort_result
 
             try:
                 feedback_msg = feedback_queue.get_nowait()

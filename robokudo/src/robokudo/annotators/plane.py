@@ -1,3 +1,21 @@
+"""Plane detection and visualization in point clouds.
+
+This module provides an annotator for:
+
+* Detecting dominant planes using RANSAC
+* Creating plane model annotations
+* Visualizing detected planes and inliers
+* Supporting threaded execution
+
+The plane detection uses:
+
+* RANSAC for robust model fitting
+* Distance threshold for inlier selection
+* Plane equation in ax + by + cz + d = 0 form
+
+.. note::
+   Plane visualization includes both inlier points and a mesh model.
+"""
 from timeit import default_timer
 
 import numpy
@@ -13,21 +31,63 @@ from robokudo.cas import CASViews
 
 
 class PlaneAnnotator(robokudo.annotators.core.ThreadedAnnotator):
-    """
-    Find the biggest plane in a cloud and store it as an annotation in the CAS.
+    """Plane detector and visualizer for point clouds.
+
+    This annotator:
+
+    * Detects largest plane using RANSAC
+    * Creates plane model annotations
+    * Visualizes plane inliers and model
+    * Runs in a separate thread
+
+    .. note::
+       Uses Open3D's plane segmentation with configurable parameters.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for plane detection."""
+
         class Parameters:
+            """Parameters for configuring plane detection.
+
+            :ivar visualize_plane_model: Show plane model mesh, defaults to True
+            :type visualize_plane_model: bool
+            """
             def __init__(self):
                 self.visualize_plane_model = True
 
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="PlaneAnnotator", descriptor=Descriptor()):
+        """Initialize the plane detector.
+
+        :param name: Name of this annotator instance, defaults to "PlaneAnnotator"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: PlaneAnnotator.Descriptor, optional
+        """
         super().__init__(name, descriptor)
 
     def compute(self):
+        """Detect and annotate dominant plane in point cloud.
+
+        The method:
+
+        * Loads point cloud from CAS
+        * Detects plane using RANSAC:
+          * Distance threshold: 0.02
+          * Sample size: 3 points
+          * Iterations: 50
+        * Creates plane annotation with:
+          * Model parameters (a, b, c, d)
+          * Inlier point indices
+        * Visualizes results:
+          * Inlier points in original cloud
+          * Optional plane model mesh
+
+        :return: SUCCESS after processing
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
         cloud = self.get_cas().get(CASViews.CLOUD)
         color_image = self.get_cas().get(CASViews.COLOR_IMAGE)  # shape [H, W, 3], usually RGB

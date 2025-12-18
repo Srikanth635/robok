@@ -15,34 +15,54 @@ from robokudo.cas import CASViews
 """
 Robokudo Size Annotator on Bounding Boxes 3D
 
-Overview:
----------
-Overall, this annotator performs an analysis of the 3D point cloud from any object hypothesis to 
+:class:`SizeBBAnnotator` performs an analysis of the 3D point cloud from any object hypothesis to 
 derive the size of the objects from 3D oriented bounding boxes and annotates
-the information found for later processing steps
+the information found for later processing steps.
 
-Processing steps of annotator:
-------------------
-1. The object's point cluster is copied and transformed into world coordinates.
-2. The minimum enclosing box (bounding box) is created on the 2D projections of 
-   the points to determine the object's size and rotation.
-3. The transformations of the minimum enclosing box are converted to camera coordinates.
-4. A 3D oriented bounding box is generated based on the transformations.
-5. Compute sizes along minimum and maximum bounds of newly constructed oriented 3D bounding box.
-6. The size of the bounding box is stored in the object's annotations.
+Processing steps:
+----------------
 
+* The object's point cluster is copied and transformed into world coordinates.
+* The minimum enclosing box (bounding box) is created on the 2D projections of 
+  the points to determine the object's size and rotation.
+* The transformations of the minimum enclosing box are converted to camera coordinates.
+* A 3D oriented bounding box is generated based on the transformations.
+* Compute sizes along minimum and maximum bounds of newly constructed oriented 3D bounding box.
+* The size of the bounding box is stored in the object's annotations.
 """
 
 
-class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
-    def __init__(self, name="SizeAnnotatorBB"):
-        """
-        Default construction. Minimal one-time init!
-        """
+class SizeBBAnnotator(robokudo.annotators.core.BaseAnnotator):
+    """A class to analyze 3D point clouds and compute oriented bounding box sizes.
+
+    This annotator processes object hypotheses by computing their oriented 3D bounding boxes
+    and storing size information as annotations. It performs coordinate transformations and
+    uses minimum area rectangles to determine object dimensions.
+
+    :param name: Name of the annotator instance
+    :type name: str
+    """
+
+    def __init__(self, name="SizeBBAnnotator"):
+        """ Default construction. Minimal one-time init! """
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def update(self) -> py_trees.common.Status:
+        """Process object hypotheses to compute and annotate their 3D bounding box sizes.
+
+        For each object hypothesis with sufficient points:
+
+        * Transforms point cloud to world coordinates
+        * Projects points to 2D and finds minimum area rectangle
+        * Computes 3D oriented bounding box
+        * Annotates size information
+        * Updates visualization
+
+        :return: SUCCESS if processing completed, FAILURE if camera viewpoint not found
+        :rtype: py_trees.Status
+        :raises Exception: If camera viewpoint transform cannot be found in CAS
+        """
         start_timer = default_timer()
         vis_geometries = [self.get_cas().get_copy(CASViews.CLOUD)]
         object_hypotheses = self.get_cas().filter_annotations_by_type(robokudo.types.scene.ObjectHypothesis)
@@ -123,9 +143,9 @@ class SizeAnnotatorBB(robokudo.annotators.core.BaseAnnotator):
             size_annotation.y_length = y
             size_annotation.z_length = z
 
-            self.rk_logger.info(
-                f"x length: {x}, y_length {y}, z_length {z}"
-                f" of type object: {oh.classification.classname}")
+            # self.rk_logger.info(
+            #     f"x length: {x}, y_length {y}, z_length {z}"
+            #     f" of type object: {oh.classification.classname}")
             oh.annotations.append(size_annotation)
             vis_geometries.extend([cluster_obb, pcd])
 

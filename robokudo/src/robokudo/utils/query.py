@@ -58,3 +58,13 @@ class QueryHandler(object):
     def send_arbitrary_answer(result: robokudo_msgs.action.Query.Result) -> None:
         blackboard = py_trees.blackboard.Blackboard()
         blackboard.set(BBIdentifier.QUERY_ANSWER, result)
+
+    @staticmethod
+    def preempt_requested() -> bool:
+        blackboard = py_trees.blackboard.Blackboard()
+        return blackboard.get(BBIdentifier.QUERY_PREEMPT_REQUESTED)
+
+    @staticmethod
+    def acknowledge_preempt_request() -> None:
+        blackboard = py_trees.blackboard.Blackboard()
+        blackboard.set(BBIdentifier.QUERY_PREEMPT_ACK, True)

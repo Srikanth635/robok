@@ -15,7 +15,9 @@ def module_setup(request):
     py_trees.logging.level = py_trees.logging.Level.DEBUG
     print("Module setup")
     # rospy.init_node('RoboKudo')
-    pass
+    rclpy.init()
+    yield
+    rclpy.shutdown()
 
 
 @pytest.fixture()
@@ -23,11 +25,9 @@ def function_setup(request, module_setup):
     """
     :rtype: WorldObject
     """
-    rclpy.init()
     Visualizer.clear_visualizer_instances()
     FakeVisualizer.test_number = 0  # Reset test number to count calls in static post tick test
     yield
-    rclpy.shutdown()
 
 
 class FakeVisualizer(Visualizer):

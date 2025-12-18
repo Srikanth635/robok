@@ -20,14 +20,13 @@ import py_trees_ros.trees
 # RoboKudo imports
 import robokudo.defs
 import robokudo.garden
-from robokudo.utils.module_loader import ModuleLoader   # <-- REFACTORED MODULE_LOADER
+from robokudo.utils.module_loader import ModuleLoader  # <-- REFACTORED MODULE_LOADER
 from robokudo.annotators.query import QueryActionServer
 from robokudo.identifier import BBIdentifier
 from robokudo.utils.logging_configuration import configure_logging
 
 # For time measurements or additional logic
 from timeit import default_timer as timer
-
 
 # Silence some TensorFlow GPU logs if needed
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
@@ -114,7 +113,7 @@ def main():
 
     # 6. Start executors in separate threads
     executor_main = SingleThreadedExecutor()
-    executor_asrv = SingleThreadedExecutor()
+    executor_asrv = MultiThreadedExecutor() # Necessary to handle long-running goals AND incoming preempts
 
     executor_main.add_node(node1)
     executor_asrv.add_node(query_action_server)
