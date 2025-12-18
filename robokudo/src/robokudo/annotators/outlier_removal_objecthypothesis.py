@@ -109,28 +109,28 @@ class OutlierRemovalOnObjectHypothesisAnnotator(robokudo.annotators.core.BaseAnn
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
-        self.node = Node(self.name)
+        # self.node = Node(self.name)
+        #
+        # for param_name, default_value in vars(self.descriptor.parameters).items():
+        #     self.node.declare_parameter(param_name, default_value)
+        #
+        # self.node.add_on_set_parameters_callback(self.parameters_callback)
 
-        for param_name, default_value in vars(self.descriptor.parameters).items():
-            self.node.declare_parameter(param_name, default_value)
+        # self._spin_thread = threading.Thread(
+        #     target=rclpy.spin,
+        #     args=(self.node,),
+        #     daemon=True
+        # )
+        # self._spin_thread.start()
 
-        self.node.add_on_set_parameters_callback(self.parameters_callback)
-
-        self._spin_thread = threading.Thread(
-            target=rclpy.spin,
-            args=(self.node,),
-            daemon=True
-        )
-        self._spin_thread.start()
-
-        self.node.get_logger().info("OutlierRemovalNode initialized with current parameters")
+        # self.node.get_logger().info("OutlierRemovalNode initialized with current parameters")
 
     def parameters_callback(self, params):
         for param in params:
             if hasattr(self.descriptor.parameters, param.name):
                 setattr(self.descriptor.parameters, param.name, param.value)
 
-        self.node.get_logger().info("Received reconf call: " + str(params))
+        # self.node.get_logger().info("Received reconf call: " + str(params))
         return SetParametersResult(successful=True)
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
