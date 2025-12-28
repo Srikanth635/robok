@@ -1,14 +1,29 @@
+"""
+Global parameter definitions for RoboKudo annotators.
+
+This module provides predefined global configuration parameters that are used
+across different annotators in RoboKudo. These parameters control common
+functionality like depth processing and visualization.
+"""
+
+
 class AnnotatorPredefinedParameters:
     """
-    Definition of the predefined 'global' configuration parameters used in the annotators.
-    These parameters are typically rather generic and not specific to a certain vision method.
-    If you need to define parameters for an individual Annotator, use their Annotator.Parameters class instead.
+    Global configuration parameters for annotators.
+
+    This class defines predefined parameters that are shared across all annotators.
+    These parameters control generic functionality and are not specific to any
+    particular vision method. For annotator-specific parameters, use the
+    Annotator.Parameters class of the respective annotator.
+
+    :cvar global_with_depth: Whether to use depth image and derived data
+    :type global_with_depth: bool
+    :cvar global_with_visualization: Whether annotators should create visualizations
+    :type global_with_visualization: bool
     """
 
-    # If the depth image and derived data from it, e.g. point cloud, should be used.
-    # Set to 'False', if no depth image will be available.
+    #: If True, use depth image and derived data (e.g. point clouds)
     global_with_depth = True
 
-    # If the annotators should create a visual representation for their results.
-    # Set to 'False' to save computation time.
+    #: If True, annotators will create visual representations of their results
     global_with_visualization = True

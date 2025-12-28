@@ -1,3 +1,25 @@
+"""
+Camera interface module for RoboKudo.
+
+This module provides base classes and implementations for interfacing with
+various camera types in RoboKudo. It supports:
+
+* ROS camera interfaces (raw and compressed)
+* Kinect-style RGB-D cameras
+* Camera calibration handling
+* Transform lookups
+* Synchronized data acquisition
+* Thread-safe operation
+
+The module handles:
+
+* RGB and depth image acquisition
+* Camera calibration information
+* Camera-to-world transforms
+* Data synchronization
+* Format conversions
+"""
+import logging
 import struct
 import threading
 
@@ -20,12 +42,38 @@ from robokudo.cas import CASViews
 
 
 class CameraInterface(object):
+    """
+    Base class for all camera interfaces in RoboKudo.
+
+    This class defines the basic interface that all camera implementations
+    must provide. It handles configuration and data availability tracking.
+
+    :ivar _has_new_data: Whether new data is available
+    :type _has_new_data: bool
+    :ivar camera_config: Camera configuration object
+    :type camera_config: Any
+    :ivar rk_logger: RoboKudo logger instance
+    :type rk_logger: logging.Logger
+    """
+
     def __init__(self, camera_config):
+        """
+        Initialize the camera interface.
+
+        :param camera_config: Configuration for the camera
+        :type camera_config: Any
+        """
         self._has_new_data = False
         self.camera_config = camera_config
         self.rk_logger = rcutils_logger.RcutilsLogger(name=robokudo.defs.PACKAGE_NAME)
 
     def has_new_data(self):
+        """
+        Check if new data is available.
+
+        :return: True if new data is available, False otherwise
+        :rtype: bool
+        """
         return self._has_new_data
 
     def set_data(self, cas: robokudo.cas.CAS):
@@ -36,12 +84,37 @@ class CameraInterface(object):
         Callbacks should be short.
 
         :param cas: The CAS where the data should be placed in
+        :type cas: robokudo.cas.CAS
         """
         raise NotImplementedError
 
 
 class ROSCameraInterface(CameraInterface):
+    """
+    Base class for ROS-based camera interfaces.
+
+    This class extends the base camera interface with ROS-specific
+    functionality like transform lookups and camera intrinsics handling.
+
+    :ivar lookup_viewpoint: Whether to look up camera transforms
+    :type lookup_viewpoint: bool
+    :ivar tf_from: Transform source frame
+    :type tf_from: str
+    :ivar tf_to: Transform target frame
+    :type tf_to: str
+    :ivar transform_listener: ROS transform listener
+    :type transform_listener: tf.TransformListener
+    """
+
     def __init__(self, camera_config, node=None):
+        """
+        Initialize the ROS camera interface.
+
+        :param camera_config: Configuration for the ROS camera
+        :type camera_config: Any
+        :param node: A ROS node for transform lookups
+        :type node: rclpy.node.Node
+        """
         super().__init__(camera_config)
         self.node = node if node is not None else Node("ros_camera_node")
         if hasattr(self.camera_config, "lookup_viewpoint"):
@@ -55,6 +128,12 @@ class ROSCameraInterface(CameraInterface):
             self.transform_listener = robokudo.io.tf_listener_proxy.instance(self.node)
 
     def lookup_transform(self):
+        """
+        Look up the camera transform from TF.
+
+        :return: True if transform lookup succeeded, False otherwise
+        :rtype: bool
+        """
         if self.lookup_viewpoint:
             time = Time()
             try:
@@ -74,6 +153,12 @@ class ROSCameraInterface(CameraInterface):
         return True
 
     def set_o3d_cam_intrinsics_from_ros_cam_info(self):
+        """
+        Convert ROS camera info to Open3D camera intrinsics.
+
+        Creates an Open3D camera intrinsics object from the ROS camera
+        calibration parameters.
+        """
         # Construct o3d camera intrinsics from cam info in CAS
         self.cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
         width = self.cam_info.width
@@ -86,8 +171,18 @@ class ROSCameraInterface(CameraInterface):
 
 
 def depth_convert_workaround(msg):
-    # Source: https://answers.ros.org/question/249775/display-compresseddepth-image-python-cv2/
+    """
+    Convert compressed depth image to proper depth format.
 
+    This is a workaround for handling compressed depth images in ROS.
+    Source: https://answers.ros.org/question/249775/display-compresseddepth-image-python-cv2/
+
+    :param msg: Compressed depth image message
+    :type msg: sensor_msgs.msg.CompressedImage
+    :return: Depth image as numpy array
+    :rtype: numpy.ndarray
+    :raises Exception: If compression type is wrong or decoding fails
+    """
     # 'msg' as type CompressedImage
     depth_fmt, compr_type = msg.format.split(';')
     # remove white space
@@ -128,7 +223,49 @@ def depth_convert_workaround(msg):
 
 
 class KinectCameraInterface(ROSCameraInterface):
+    """
+    Interface for Kinect-style RGB-D cameras using ROS.
+
+    This class implements a camera interface for RGB-D cameras that publish
+    color and depth images through ROS topics. It supports both raw and
+    compressed image formats.
+
+    :ivar color_subscriber: Color image subscriber
+    :type color_subscriber: message_filters.Subscriber
+    :ivar depth_subscriber: Depth image subscriber
+    :type depth_subscriber: message_filters.Subscriber
+    :ivar cam_info_subscriber: Camera info subscriber
+    :type cam_info_subscriber: message_filters.Subscriber
+    :ivar color: Latest color image
+    :type color: numpy.ndarray
+    :ivar depth: Latest depth image
+    :type depth: numpy.ndarray
+    :ivar cam_info: Latest camera calibration
+    :type cam_info: sensor_msgs.msg.CameraInfo
+    :ivar cam_intrinsic: Open3D camera intrinsics
+    :type cam_intrinsic: o3d.camera.PinholeCameraIntrinsic
+    :ivar color2depth_ratio: Ratio between color and depth image sizes
+    :type color2depth_ratio: tuple
+    :ivar cam_translation: Camera translation from TF
+    :type cam_translation: list
+    :ivar cam_quaternion: Camera rotation from TF
+    :type cam_quaternion: list
+    :ivar timestamp: Latest message timestamp
+    :type timestamp: rospy.Time
+    :ivar lock: Thread synchronization lock
+    :type lock: threading.Lock
+    """
+
     def __init__(self, camera_config):
+        """
+        Initialize the Kinect camera interface.
+
+        Sets up ROS subscribers and synchronization for color, depth,
+        and camera info topics.
+
+        :param camera_config: Configuration for the Kinect camera
+        :type camera_config: Any
+        """
         super().__init__(camera_config, node=Node("kinect_camera_node"))
 
         if self.compressed_color_configured():
@@ -176,21 +313,45 @@ class KinectCameraInterface(ROSCameraInterface):
     # threading.Thread(target=rclpy.spin_once, args=(self.node,), daemon=True).start()
 
     def compressed_depth_configured(self):
+        """
+        Check if compressed depth images are configured.
+
+        :return: True if compressed depth is configured, False otherwise
+        :rtype: bool
+        """
         return hasattr(self.camera_config, "depth_hints") and self.camera_config.depth_hints == "compressedDepth"
 
     def compressed_color_configured(self):
+        """
+        Check if compressed color images are configured.
+
+        :return: True if compressed color is configured, False otherwise
+        :rtype: bool
+        """
         return hasattr(self.camera_config, "color_hints") and self.camera_config.color_hints == "compressed"
 
     def get_node(self):
         return self.node
 
     def callback(self, color_data, depth_data=None, cam_info=None):
-        '''
+        """
+        Process synchronized camera data.
+
+        This callback handles incoming color, depth, and camera info messages.
+        It converts the data to OpenCV format and stores it for later use.
+
         TODO make this generic. handle the encoding and order properly.
         For standard and compressed images.
         this might also depend on the fix of image_transport_plugins being published as a package.
         Startpoint can be found at the bottom of this method.
-        '''
+
+        :param color_data: Color image message
+        :type color_data: sensor_msgs.msg.Image or sensor_msgs.msg.CompressedImage
+        :param depth_data: Depth image message
+        :type depth_data: sensor_msgs.msg.Image or sensor_msgs.msg.CompressedImage
+        :param cam_info: Camera calibration message
+        :type cam_info: sensor_msgs.msg.CameraInfo
+        """
         self.lock.acquire()
 
         if self.compressed_color_configured():

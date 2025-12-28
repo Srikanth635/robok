@@ -1,3 +1,22 @@
+"""3D pose estimation using principal component analysis.
+
+This module provides an annotator for:
+
+* Calculating 3D poses for object hypotheses
+* Using PCA for orientation estimation
+* Computing oriented bounding boxes
+* Generating visualization markers
+
+The module uses:
+
+* Principal component analysis for axes
+* Eigenvalue decomposition
+* Coordinate frame alignment
+* Open3D visualization tools
+
+.. note::
+   Requires at least 10 points per object hypothesis.
+"""
 import copy
 from timeit import default_timer
 
@@ -15,16 +34,45 @@ from robokudo.cas import CASViews
 
 
 class ClusterPosePCAAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Calculate the 3D Pose based on simple PCA for every Object Hypothesis (cluster) that has 3d points"""
+    """3D pose estimation using principal component analysis.
+    
+    This annotator:
+    
+    * Calculates 3D poses for object point clusters
+    * Uses PCA for orientation estimation
+    * Aligns coordinate frames with principal axes
+    * Creates pose annotations
+    * Generates visualization markers
+    
+    .. note::
+       Requires minimum 10 points per object hypothesis.
+    """
 
     def __init__(self, name="ClusterPosePCAAnnotator"):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the PCA pose estimator.
+
+        :param name: Name of this annotator instance, defaults to "ClusterPosePCAAnnotator"
+        :type name: str, optional
         """
         super().__init__(name)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def update(self):
+        """Process object hypotheses and estimate poses.
+
+        The method:
+        
+        * Loads point cloud from CAS
+        * For each object hypothesis:
+          * Computes centroid and covariance
+          * Performs eigenvalue decomposition
+          * Aligns coordinate frame with principal axes
+          * Creates pose annotations
+          * Creates visualization markers
+        
+        :return: SUCCESS after processing
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
 
         cloud = self.get_cas().get(CASViews.CLOUD)

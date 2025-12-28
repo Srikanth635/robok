@@ -1,5 +1,15 @@
 """
-Base module for implementing a ros action server.
+Base module for implementing ROS action servers in RoboKudo.
+
+This module provides a base class for creating ROS action servers that can:
+
+* Handle action goals and feedback
+* Process client requests asynchronously
+* Support preemption of running goals
+* Manage server lifecycle (initialization, starting, etc.)
+
+The base class abstracts common action server functionality while allowing
+specific implementations through subclassing.
 """
 import logging
 import time
@@ -13,23 +23,47 @@ from robokudo import defs
 
 class ActionServerBase:
     """
-    A base class for ros action servers.
+    A base class for implementing ROS action servers.
+
+    This class provides the core functionality needed to create ROS action servers
+    in RoboKudo. It handles:
+
+    * Server initialization and startup
+    * Goal reception and processing
+    * Feedback and result message management
+    * Preemption support
+
+    Subclasses must implement the _compute_result method to define specific
+    server behavior.
+
+    :ivar logger: Logger instance for this action server
+    :type logger: logging.Logger
+    :ivar _feedback: Feedback message type for the action
+    :type _feedback: Any
+    :ivar _result: Result message type for the action
+    :type _result: Any
+    :ivar _action_server: The ROS action server instance
+    :type _action_server: actionlib.SimpleActionServer
+    :ivar _feedback_msg: Current feedback message instance
+    :type _feedback_msg: Any
+    :ivar _result_msg: Current result message instance
+    :type _result_msg: Any
     """
     ros_pkg_name = defs.PACKAGE_NAME
     name = "action_server"
 
     def __init__(self, action, feedback, result, auto_start: bool = True):
         """
-        Initialize a ros action server.
+        Initialize a ROS action server.
 
-        Parameter
-        ---------
-        action:
-            a ros action
-        feedback:
-            a ros action feedback
-        result:
-            a ros action result
+        :param action: The ROS action type for this server
+        :type action: Any
+        :param feedback: The feedback message type for this action
+        :type feedback: Any
+        :param result: The result message type for this action
+        :type result: Any
+        :param auto_start: Whether to automatically start the server after initialization, defaults to True
+        :type auto_start: bool, optional
         """
         self.logger = logging.getLogger(self.ros_pkg_name)
         self._feedback = feedback
@@ -47,7 +81,10 @@ class ActionServerBase:
 
     def start_server(self):
         """
-        Start the ros action server.
+        Start the ROS action server.
+
+        Initializes feedback and result message instances and starts
+        the underlying ROS action server.
         """
         self.logger.info("starting...")
         self._feedback_msg = self._feedback()
@@ -57,12 +94,13 @@ class ActionServerBase:
 
     def _on_receive(self, goal):
         """
-        Callback method to receive goals.
+        Callback method executed when a new goal is received.
 
-        Parameters
-        ----------
-        goal:
-            goal received from a client
+        Processes the goal by calling _compute_result and handles success/failure
+        cases appropriately.
+
+        :param goal: The goal received from a client
+        :type goal: Any
         """
         self.logger.info(f"received goal: {type(goal)}")
         start = time.time()
@@ -80,26 +118,32 @@ class ActionServerBase:
     @abstractmethod
     def _compute_result(self, goal) -> bool:
         """
-        Compute result and send feedback messages if desired.
+        Compute result for a received goal.
 
-        During computation, regularly call self._check_for_preempt(), set self._feedback_msg,
-        and call self._send_feedback(). Finally, set self._result_msg.
+        This abstract method must be implemented by subclasses to define how
+        goals are processed. During computation, implementations should:
 
-        Returns
-        -------
-        success: bool
-            if computation was successful
+        * Regularly call self._check_for_preempt() to handle preemption
+        * Update self._feedback_msg with progress information
+        * Call self._send_feedback() to publish feedback
+        * Set self._result_msg with the final result
+
+        :param goal: The goal to process
+        :type goal: Any
+        :return: True if goal was processed successfully, False otherwise
+        :rtype: bool
         """
         pass
 
     def _check_for_preempt(self) -> bool:
         """
-        Check if preempt was requested.
+        Check if the current goal has been preempted.
 
-        Returns
-        -------
-        preempt_requested: bool
-            if preempt was requested.
+        If preemption is requested, marks the goal as preempted and stops
+        processing.
+
+        :return: True if preemption was requested, False otherwise
+        :rtype: bool
         """
         if self._action_server.is_preempt_requested():
             self._action_server.set_preempted()
@@ -109,6 +153,9 @@ class ActionServerBase:
 
     def _send_feedback(self):
         """
-        Send the currently set feedback to the client.
+        Send the current feedback message to the action client.
+
+        Publishes the current state of self._feedback_msg to update
+        clients on goal processing progress.
         """
         self._action_server.publish_feedback(self._feedback_msg)

@@ -1,5 +1,15 @@
 """
-Module with recurring patterns of Annotators & Behaviours.
+Common behavior patterns for RoboKudo pipelines.
+
+This module provides reusable behavior patterns that are commonly used in
+RoboKudo pipelines. These patterns encapsulate standard combinations of
+annotators and behaviors that are frequently needed together.
+
+The module provides:
+
+* Standard initialization sequences for pipelines
+* Common error handling patterns
+* Reusable behavior combinations
 """
 import py_trees
 from py_trees.behaviour import Behaviour
@@ -30,6 +40,9 @@ def pipeline_init() -> Behaviour:
     It will reset the visualization outputs (Annotator Outputs), waits until all pending operations
     on the query server (if present) are done (abort goal operations, send goal results, etc.).
     Finally, it will clear any previous exceptions present in the error variable.
+
+    :return: A sequence behavior containing initialization steps
+    :rtype: py_trees.behaviour.Behaviour
     """
     seq = py_trees.composites.Sequence(name="Initialization Sequence", memory=True)
     seq.add_children([

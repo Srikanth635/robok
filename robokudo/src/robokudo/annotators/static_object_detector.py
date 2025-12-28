@@ -1,3 +1,13 @@
+"""
+Robokudo Static Object Detector Module
+
+This module provides functionality for detecting objects at predefined locations
+using either manually configured bounding boxes or object knowledge from a database.
+The detector can create object hypotheses with poses, masks, and class labels.
+
+.. note::
+   All poses are defined relative to the camera frame by default unless pose_in_world_coordinates is True.
+"""
 import copy
 from timeit import default_timer
 
@@ -27,14 +37,42 @@ from robokudo.utils.transform import get_rotation_matrix_from_euler_angles
 
 
 def on_trackbar(x):
+    """Callback function for trackbar changes.
+
+    :param x: New trackbar value
+    :type x: int
+    """
     pass
 
 
 class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Find a cluster based on a preconfigured Bounding Box, Pose and Class name."""
+    """Find a cluster based on a preconfigured Bounding Box, Pose and Class name.
+
+    This annotator can:
+
+    * Create object hypotheses at fixed locations using manual bounding box coordinates
+    * Load object knowledge from a database to automatically infer bounding boxes
+    * Generate pose annotations in either camera or world coordinates
+    * Create masks for the detected regions
+
+    .. note::
+       The detector supports both Euler angles and quaternions for rotation specification.
+       Parameters can be dynamically reconfigured through ROS dynamic reconfigure.
+    """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for the StaticObjectDetectorAnnotator.
+
+        Defines all configurable parameters including:
+
+        * Bounding box dimensions and position
+        * Object knowledge database settings
+        * Pose generation options
+        * Coordinate frame settings
+        """
+
         class Parameters:
+            """Parameters controlling the static object detection behavior."""
             def __init__(self):
                 self.bounding_box_x = 1
                 self.bounding_box_y = 1
@@ -79,6 +117,15 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="StaticObjectDetector", descriptor=Descriptor()):
+        """Default construction. Minimal one-time init!
+
+        Sets up dynamic reconfigure server and configures all adjustable parameters.
+
+        :param name: Name of the annotator instance, defaults to "StaticObjectDetector"
+        :type name: str
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: StaticObjectDetectorAnnotator.Descriptor
+        """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
@@ -109,6 +156,24 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
+        """Process current scene to detect configured static objects.
+
+        Steps:
+
+        * Gets current color image, depth image and point cloud
+        * If using object knowledge, validates object class exists
+        * Scales color image to match depth image
+        * Creates object hypothesis with:
+
+          * Bounding box from configuration or object knowledge
+          * Pose annotation if enabled
+          * Point cloud from ROI
+          * Mask if enabled
+
+        :return: SUCCESS if detection completed, FAILURE if required transforms not found
+        :rtype: py_trees.Status
+        :raises Exception: If camera parameters are invalid or missing
+        """
         start_timer = default_timer()
 
         self.color = self.get_cas().get(CASViews.COLOR_IMAGE)

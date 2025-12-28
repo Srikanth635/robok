@@ -1,3 +1,18 @@
+"""Logging configuration utilities for Robokudo.
+
+This module provides functionality for configuring Python logging in a ROS environment.
+It handles:
+
+* Logger configuration from YAML files
+* ROS-Python logging integration
+* Custom log formatting
+* Per-module log level control
+
+.. note::
+   ROS normally disables Python's default logging system. This module provides
+   a workaround to enable proper Python logging alongside ROS logging.
+"""
+
 import logging
 import sys
 
@@ -5,23 +20,31 @@ import yaml
 
 
 def configure_logging(logging_config_file_name: str):
-    """
-    Configures the python default logger.
+    """Configure Python logging system with ROS integration.
 
-    The logging level for each logger of each module can be set in logging_levels.py.
-    If you add a new library you may add its loggers to that file.
-    All loggers are forwarded to the standard python logging module (incl. rospy).
-    This forwarding is necessary because rospy has its own logging system and disables pythons
-    default logging system.
+    Sets up Python logging with:
+    
+    * Console output to stdout
+    * Custom formatter for detailed log messages
+    * Per-module log levels from YAML config
+    * ROS logging integration
 
-    Fix logging since rospy disables standard python logging.
-    discussion: https://github.com/ros/ros_comm/issues/1384
-    might get fixed soon: https://github.com/ros/ros_comm/pull/2243
+    The YAML config file should map logger names to logging levels:
 
-    Parameters
-    ----------
-    logging_config_file_name: str
-        name of a yaml file with a logging level set for each logger
+    .. code-block:: yaml
+
+        logger_name1: INFO
+        logger_name2: DEBUG
+        ...
+
+    :param logging_config_file_name: Path to YAML config file
+    :type logging_config_file_name: str
+    :raises FileNotFoundError: If config file not found
+    :raises yaml.YAMLError: If config file has invalid format
+
+    .. note::
+       This is needed because ROS disables standard Python logging.
+       See: https://github.com/ros/ros_comm/issues/1384
     """
     console = logging.StreamHandler(stream=sys.stdout)
     formatter = logging.Formatter(

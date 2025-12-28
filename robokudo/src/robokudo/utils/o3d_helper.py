@@ -1,3 +1,21 @@
+"""Open3D helper utilities for Robokudo.
+
+This module provides helper functions for working with Open3D geometries and cameras.
+It supports:
+
+* Oriented bounding box operations
+* Point cloud manipulation
+* Camera intrinsics handling
+* 2D-3D projections
+* Visualization utilities
+
+The module integrates with:
+* Open3D for 3D geometry operations
+* OpenCV for image operations
+* NumPy for numerical computations
+* ROS for camera info conversion
+"""
+
 import cv2
 import numpy
 import numpy as np
@@ -8,9 +26,19 @@ import sensor_msgs.msg
 import robokudo.utils.transform
 
 
-def put_obb_on_target_obb(input_obb, target_obb):
-    """
-    We assume that positive z is 'up'
+def put_obb_on_target_obb(input_obb: o3d.geometry.OrientedBoundingBox,
+                          target_obb: o3d.geometry.OrientedBoundingBox) -> o3d.geometry.OrientedBoundingBox:
+    """Place one oriented bounding box on top of another.
+
+    Places input_obb on top of target_obb by aligning their centers and
+    adjusting height based on extents. Assumes positive Z is up.
+
+    :param input_obb: Bounding box to place
+    :type input_obb: o3d.geometry.OrientedBoundingBox
+    :param target_obb: Target bounding box to place on
+    :type target_obb: o3d.geometry.OrientedBoundingBox
+    :return: Transformed input bounding box
+    :rtype: o3d.geometry.OrientedBoundingBox
     """
     put_on_translation = numpy.eye(4)
     # set the z(height) based on the extents of the input_obb
@@ -20,7 +48,20 @@ def put_obb_on_target_obb(input_obb, target_obb):
     return transform_obb_relative_to_obb_center(input_obb, target_obb, put_on_translation)
 
 
-def transform_obb_relative_to_obb_center(input_obb, target_obb, transform: npt.NDArray):
+def transform_obb_relative_to_obb_center(input_obb: o3d.geometry.OrientedBoundingBox,
+                                         target_obb: o3d.geometry.OrientedBoundingBox,
+                                         transform: npt.NDArray) -> o3d.geometry.OrientedBoundingBox:
+    """Transform bounding box relative to another's center.
+
+    :param input_obb: Bounding box to transform
+    :type input_obb: o3d.geometry.OrientedBoundingBox
+    :param target_obb: Reference bounding box
+    :type target_obb: o3d.geometry.OrientedBoundingBox
+    :param transform: 4x4 transform matrix relative to target center
+    :type transform: npt.NDArray
+    :return: Transformed bounding box
+    :rtype: o3d.geometry.OrientedBoundingBox
+    """
     target_obb_transform = robokudo.utils.transform.get_transform_matrix(target_obb.R, target_obb.center)
     input_to_target_transform = np.matmul(target_obb_transform, transform)
 
@@ -33,11 +74,14 @@ def transform_obb_relative_to_obb_center(input_obb, target_obb, transform: npt.N
 
 
 def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray) -> o3d.geometry.OrientedBoundingBox:
-    """
+    """Create oriented bounding box from size and transform.
 
     :param bb_size: Numpy array with 3 elements for BoundingBox size in X,Y,Z
+    :type bb_size: npt.NDArray
     :param transform: 4x4 numpy array
-    :return: o3d.geometry.OrientedBoundingBox
+    :type transform: npt.NDArray
+    :return: Oriented bounding box
+    :rtype: o3d.geometry.OrientedBoundingBox
     """
     return o3d.geometry.OrientedBoundingBox(
         center=robokudo.utils.transform.get_translation_from_transform_matrix(transform),
@@ -47,6 +91,15 @@ def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray
 
 def get_2d_corner_points_from_3d_bb(cas: robokudo.cas.CAS,
                                     object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.boundingRect:
+    """Project 3D bounding box corners to 2D image points.
+
+    :param cas: CAS containing camera parameters
+    :type cas: robokudo.cas.CAS
+    :param object_bb: 3D bounding box to project
+    :type object_bb: o3d.geometry.OrientedBoundingBox
+    :return: Array of 2D corner points
+    :rtype: npt.NDArray
+    """
     # Create the 2D Boundingbox/ROI based on the OBB
     pc_cam_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
     assert (isinstance(pc_cam_intrinsics, o3d.camera.PinholeCameraIntrinsic))
@@ -82,6 +135,17 @@ def get_2d_bounding_rect_from_3d_bb(cas: robokudo.cas.CAS,
 
 def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
                                      obb: o3d.geometry.OrientedBoundingBox) -> None:
+    """Draw 3D bounding box wireframe on image.
+
+    Projects 3D box edges to image plane and draws lines.
+
+    :param cas: CAS containing camera parameters
+    :type cas: robokudo.cas.CAS
+    :param image: Image to draw on
+    :type image: npt.NDArray
+    :param obb: 3D bounding box to visualize
+    :type obb: o3d.geometry.OrientedBoundingBox
+    """
     projected_corners = robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(cas, obb)
     edges = [
         (0, 1), (1, 7), (7, 2), (2, 0),  # Bottom face edges
@@ -95,21 +159,29 @@ def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
         cv2.line(image, pt1, pt2, (0, 255, 0), 2)
 
 
-def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
-                             mask_scale_factor=None, crop_to_ref=None):
+def get_mask_from_pointcloud(input_cloud: o3d.geometry.PointCloud,
+                             ref_image: npt.NDArray,
+                             cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
+                             mask_scale_factor: float = None, crop_to_ref: bool = None) -> npt.NDArray:
     """
     Generate a binary mask image by projecting the input_cloud to the ref_image mask
 
     :param input_cloud: 3d points which should be projected to the result maskimage
+    :type input_cloud: o3d.geometry.PointCloud
     :param ref_image: A reference image for the dimensionality of the mask
+    :type ref_image: npt.NDArray
     :param cam_intrinsics: Camera intrinsics that have been used to generate input_cloud
+    :type cam_intrinsics: o3d.camera.PinholeCameraIntrinsic
     :param mask_scale_factor: If your color and depth image size mismatch, l
     you might have to scale your depth-based mask image to the dimensions of your color image.
     Please provide that factor here. Example: Kinect has 1280x images were as the depth images are only 640x .
     This would require a scale factor of 2.0
+    :type mask_scale_factor: float, optional
     :param crop_to_ref: This is usually set to True, if mask_scale_factor has been set. Crop the result of the scale
     operation to the size of ref_image (0:height) and (0:width)
+    :type crop_to_ref: bool, optional
     :return: A binary mask image for OpenCV
+    :rtype: npt.NDArray
     """
     K = cam_intrinsics.intrinsic_matrix
     cropped_3d_points = numpy.asarray(input_cloud.points)
@@ -131,15 +203,21 @@ def get_mask_from_pointcloud(input_cloud, ref_image, cam_intrinsics: o3d.camera.
 
 def scale_o3d_cam_intrinsics(cam_intrinsic: o3d.camera.PinholeCameraIntrinsic,
                              scalex: float, scaley: float) -> o3d.camera.PinholeCameraIntrinsic:
-    """
+    """Scale camera intrinsics by x and y factors.
+
     Create and return a  new cam intrinsic by scaling an input cam_intrinsic
     based on a scale factor scalex and scaley.
     Scaling will be done by multipling the factor with the relevant properties.
     Example: new_height = height * scaley
 
-    :param cam_intrinsic:
+    :param cam_intrinsic: Original camera intrinsics
+    :type cam_intrinsic: o3d.camera.PinholeCameraIntrinsic
     :param scalex: Scale factor for width/x
+    :type scalex: float
     :param scaley: Scale factor for height/y
+    :type scaley: float
+    :return: Scaled camera intrinsics
+    :rtype: o3d.camera.PinholeCameraIntrinsic
     """
     new_cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
 
@@ -155,7 +233,14 @@ def scale_o3d_cam_intrinsics(cam_intrinsic: o3d.camera.PinholeCameraIntrinsic,
     return new_cam_intrinsic
 
 
-def o3d_cam_intrinsics_from_ros_cam_info(cam_info: sensor_msgs.msg.CameraInfo):
+def o3d_cam_intrinsics_from_ros_cam_info(cam_info: sensor_msgs.msg.CameraInfo) -> o3d.camera.PinholeCameraIntrinsic:
+    """Convert ROS CameraInfo to Open3D camera intrinsics.
+
+    :param cam_info: ROS camera info message
+    :type cam_info: sensor_msgs.CameraInfo
+    :return: Open3D camera intrinsics
+    :rtype: o3d.camera.PinholeCameraIntrinsic
+    """
     cam_intrinsic = o3d.camera.PinholeCameraIntrinsic()
     width = cam_info.width
     height = cam_info.height
@@ -169,11 +254,14 @@ def o3d_cam_intrinsics_from_ros_cam_info(cam_info: sensor_msgs.msg.CameraInfo):
 
 
 def concatenate_clouds(clouds: list) -> o3d.geometry.PointCloud:
-    """
-    Combine a list of clouds into a single PointCloud, respecting the set colors.
+    """Combine multiple point clouds into one.
 
-    :param clouds: List of open3d.geometry.PointCloud
-    :return: A single PointCloud, containing the same points and colors
+    Concatenates points and colors from input clouds.
+
+    :param clouds: List of point clouds to combine
+    :type clouds: list[o3d.geometry.PointCloud]
+    :return: Combined point cloud
+    :rtype: o3d.geometry.PointCloud
     """
     visualization_cloud = o3d.geometry.PointCloud()
 
@@ -190,7 +278,8 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
                                       cam_intrinsics: o3d.camera.PinholeCameraIntrinsic,
                                       depth_truncate: float = 9.0,
                                       mask_true_val: int = 255) -> o3d.geometry.PointCloud:
-    """
+    """Create point cloud from RGB-D images and mask.
+
     Generate a pointcloud from an object mask, rgb and depth image.
     Important: The depth_image will be changed when executing this function. Provide a copy if necessary.
 
@@ -199,12 +288,24 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
 
 
     :param rgb_image: An image in RGB order. Please note, that cv2 normally uses BGR order. So you have to convert first.
+    :type rgb_image: npt.NDArray
     :param depth_image: A depth image
+    :type depth_image: npt.NDArray
     :param mask: a numpy array of dtype np.uint8
+    :type mask: npt.NDArray
     :param cam_intrinsics: Camera intrinsics for the rgb and depth image
+    :type cam_intrinsics: o3d.camera.PinholeCameraIntrinsic
     :param depth_truncate: During cloud creation, ignore points beyond this many meters
+    :type depth_truncate: float
     :param max_true_val: If the 'mask' contains a value equal to 'max_true_val', the corresponding value in 'depth'
     will be included. Otherwise it will be set to 0.
+    :type mask_true_val: int
+    :return: Point cloud from masked RGB-D data
+    :rtype: o3d.geometry.PointCloud
+
+    .. warning::
+       The depth_image will be modified during processing.
+       Provide a copy if original needs to be preserved.
     """
     # Generate a new depth image by keeping all values of the depth image where the mask is *mask_true_val*.
     # The rest will be set to 0
@@ -219,13 +320,16 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
 
 
 def create_line_for_visualization(origin: list, target: list, color: list) -> o3d.geometry.LineSet:
-    """
-    Create a LineSet that you can use to visualize a line between two points
+    """Create a LineSet that you can use to visualize a line between two points
 
     :param origin: 3 element list: [x,y,z]
+    :type origin: list
     :param target: 3 element list: [x,y,z]
+    :type target: list
     :param color: 3 element list: [r,g,b]
-    :return: o3d.geometry.LineSet
+    :type color: list
+    :return: Line segment geometry
+    :rtype: o3d.geometry.LineSet
     """
     o3d_pointing_points = [origin, target]
     o3d_pointing_lines = [[0, 1]]
@@ -236,14 +340,17 @@ def create_line_for_visualization(origin: list, target: list, color: list) -> o3
     return line_set
 
 
-def create_sphere_from_translation(origin: numpy.ndarray, color: list, radius: float):
-    """
-    Create an o3d sphere for visualization.
+def create_sphere_from_translation(origin: numpy.ndarray, color: list, radius: float) -> o3d.geometry.TriangleMesh:
+    """Create an o3d sphere for visualization.
 
     :param origin: 3d translation vector
+    :type origin: numpy.ndarray
     :param color: 3 element list with entries 0-1 for RGB
+    :type color: list
     :param radius: radius of sphere in meters
+    :type radius: float
     :return: o3d sphere
+    :rtype: o3d.geometry.TriangleMesh
     """
     sphere = o3d.geometry.TriangleMesh.create_sphere(radius=radius)
     sphere.paint_uniform_color(color)

@@ -1,3 +1,21 @@
+"""Color histogram analysis for object hypotheses.
+
+This module provides an annotator for:
+
+* Calculating 2D color histograms for object hypotheses
+* Analyzing hue and saturation distributions
+* Supporting masked ROI analysis
+* Optional visualization of histogram plots
+
+The module uses:
+
+* HSV color space for analysis
+* 2D histograms for hue-saturation distributions
+* Matplotlib for optional visualization
+
+.. note::
+   Histogram plotting is optional and can be disabled for performance.
+"""
 import copy
 import math
 from timeit import default_timer
@@ -18,11 +36,37 @@ from robokudo.cas import CASViews
 
 
 class ClusterColorHistogramAnnotator(robokudo.annotators.core.BaseAnnotator):
-    """Calculate the Hue and Saturation Histogram for every Object Hypothesis (cluster) that has a RGB ROI and
-    a Mask """
+    """Hue and saturation histogram analysis for object hypotheses with RGB ROI and Mask.
+    
+    This annotator:
+    
+    * Calculates 2D histograms of hue and saturation
+    * Processes masked ROIs from object hypotheses
+    * Normalizes histogram distributions
+    * Optionally generates visualization plots
+    
+    .. warning::
+       Histogram plotting can significantly impact performance (200-500ms).
+    """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for color histogram analysis."""
+
         class Parameters:
+            """Parameters for configuring histogram calculation.
+
+            Histogram parameters:
+            
+            :ivar histogram_cols: Number of histogram columns (hue bins), defaults to 16
+            :type histogram_cols: int
+            :ivar histogram_rows: Number of histogram rows (saturation bins), defaults to 16
+            :type histogram_rows: int
+            
+            Visualization:
+            
+            :ivar generate_plot_output: Whether to generate histogram plots, defaults to False
+            :type generate_plot_output: bool
+            """
             def __init__(self):
                 self.histogram_cols = 16
                 self.histogram_rows = 16
@@ -31,13 +75,28 @@ class ClusterColorHistogramAnnotator(robokudo.annotators.core.BaseAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="ClusterColorHistogramAnnotator", descriptor=Descriptor()):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the color histogram analyzer. Minimal one-time init!
+
+        :param name: Name of this annotator instance, defaults to "ClusterColorHistogramAnnotator"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: ClusterColorHistogramAnnotator.Descriptor, optional
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
 
     def update(self):
+        """Process object hypotheses and calculate color histograms.
+
+        The method:
+        
+        * Loads point cloud and color image from CAS
+        * Creates color histogram annotations
+        * Updates visualization if enabled
+        
+        :return: SUCCESS after processing
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
 
         cloud = self.get_cas().get(CASViews.CLOUD)
@@ -65,13 +124,21 @@ class ClusterColorHistogramAnnotator(robokudo.annotators.core.BaseAnnotator):
         return py_trees.common.Status.SUCCESS
 
     def create_color_histogram_annotations(self, color: npt.NDArray):
-        """
-        Takes the image of the scene and calculates for each cluster/object hypothesis a 2D Color Histogram. The
-        histogram contains the distribution of pixel values over the Hue and Saturation channel.
+        """Calculate 2D color histograms for object hypotheses.
 
-        :param color: The color image of the scene.
-        :return: An image with a plot over all cluster histograms when
-        self.descriptor.parameters.generate_plot_output is True . None otherwise.
+        For each object hypothesis with a valid ROI mask:
+        
+        * Extracts color image region and mask
+        * Converts to HSV color space
+        * Calculates 2D histogram of hue and saturation
+        * Normalizes histogram distribution
+        * Creates histogram annotation
+        * Optionally generates visualization plot
+        
+        :param color: Input color image
+        :type color: numpy.ndarray
+        :return: Combined histogram plot image if enabled, None otherwise
+        :rtype: numpy.ndarray or None
         """
         # Iterate over everything that is a Object hypothesis and calculate the colors
         cluster_index = 0

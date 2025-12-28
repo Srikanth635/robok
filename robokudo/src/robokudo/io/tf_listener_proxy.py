@@ -1,13 +1,27 @@
-import rclpy
+"""
+Transform listener proxy for RoboKudo.
 
+This module provides a singleton proxy for ROS transform listeners. It ensures
+that only one transform listener instance is created per node, which is important
+because:
 
+* The tf_static topic is latched and requires a single listener
+* Multiple listeners in one node can cause buffer synchronization issues
+* Transform lookups are more efficient with a shared listener
+
+The module maintains a single global instance that can be accessed by all
+components needing transform information.
+"""
 import sys
+
+import rclpy
 from tf2_ros import TransformListener, Buffer
 
 # Module-level singleton-like variables
 this = sys.modules[__name__]
 this.tf_buffer = None
 this.tf_listener = None
+
 
 def instance(node):
     """
@@ -16,11 +30,10 @@ def instance(node):
     In ROS 2, a single TransformListener is recommended per node to ensure proper
     handling of the tf_static topic. Use this instance to access the tf_buffer.
 
-    Args:
-        node: The ROS 2 node that will own the TransformListener.
-
-    Returns:
-        The tf_buffer associated with the TransformListener.
+    :param node: The ROS 2 node that will own the TransformListener.
+    :type node: rclpy.node.Node
+    :return: The tf_buffer associated with the TransformListener.
+    :rtype: tf2_ros.Buffer
     """
     if this.tf_listener is None:
         print("Initializing TF Listener")

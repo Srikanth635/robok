@@ -1,15 +1,14 @@
-import numpy
 import numpy as np
 import py_trees
 import pytest
 
 import robokudo.cas
-import robokudo.utils
-import robokudo.utils.file_loader
 import robokudo.types.annotation
 import robokudo.types.tf
-from robokudo.utils.cv_helper import adjust_roi
+import robokudo.utils
 import robokudo.utils.annotator_helper
+import robokudo.utils.file_loader
+from robokudo.utils.cv_helper import adjust_roi
 
 
 @pytest.fixture(scope=u'module')
@@ -218,5 +217,5 @@ class TestUtils(object):
         pose_in_world = robokudo.utils.annotator_helper.transform_pose_from_cam_to_world(cas, pos)
         pose_back = robokudo.utils.annotator_helper.transform_pose_from_world_to_cam(cas, pose_in_world)
 
-        numpy.testing.assert_array_almost_equal(pos.translation, pose_back.translation)
-        numpy.testing.assert_array_almost_equal(pos.rotation, pose_back.rotation)
+        np.testing.assert_array_almost_equal(pos.translation, pose_back.translation)
+        np.testing.assert_array_almost_equal(pos.rotation, pose_back.rotation)

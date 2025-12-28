@@ -1,3 +1,23 @@
+"""Pose refinement using iterative closest point (ICP).
+
+This module provides an annotator for:
+
+* Refining object pose estimates using ICP
+* Matching against reference point cloud models
+* Supporting multiple initial pose variants
+* Evaluating registration quality
+
+The module uses:
+
+* Open3D ICP implementation
+* Point-to-point registration
+* Multiple pose hypotheses
+* PLY model loading
+* Visualization tools
+
+.. warning::
+   Currently limited to refining against a single pre-loaded model.
+"""
 import copy
 import math
 from pathlib import Path
@@ -17,19 +37,37 @@ from robokudo.cas import CASViews
 
 
 class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
-    """
-    Read existing Pose Annotations from a Cluster and try to improve them by applying ICP.
-    The model for ICP has to be stated explicitly in the parameters.
-
-    Please note, that of today we can only refine against one model that has been loaded in the beginning.
-    self.class_name_to_ply_model could be extended in the future to cope with this limitation.
-
-    PointCloud models can be easily generated from meshes by using the tool CloudCompare.
-    Check out the "Sample points on a mesh" feature.
+    """Pose refinement using iterative closest point (ICP).
+    
+    This annotator:
+    
+    * Refines object pose estimates using ICP
+    * Matches against reference point cloud models
+    * Evaluates multiple initial pose variants
+    * Selects best registration result
+    * Creates refined pose annotations
+    
+    .. note::
+       Point cloud models can be generated from meshes using CloudCompare's
+       "Sample points on a mesh" feature.
+       
+    .. warning::
+       Currently limited to refining against a single pre-loaded model.
     """
 
     class Descriptor(robokudo.annotators.core.BaseAnnotator.Descriptor):
+        """Configuration descriptor for ICP refinement."""
+
         class Parameters:
+            """Parameters for configuring model loading.
+
+            Path parameters:
+            
+            :ivar ros_pkg_path: ROS package containing models, defaults to None
+            :type ros_pkg_path: str, optional
+            :ivar data_path: Path to model directory (absolute or relative to ros_pkg_path), defaults to None
+            :type data_path: str, optional
+            """
             def __init__(self):
                 self.ros_pkg_path = None  # If set, use use data_path as a relative path to self.ros_pkg_path
                 self.data_path = None  # Relative Path to the folder containing the models
@@ -37,8 +75,12 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="ICPPoseRefinementAnnotator", descriptor=Descriptor()):
-        """
-        Default construction. Minimal one-time init!
+        """Initialize the ICP pose refiner.
+
+        :param name: Name of this annotator instance, defaults to "ICPPoseRefinementAnnotator"
+        :type name: str, optional
+        :param descriptor: Configuration descriptor, defaults to Descriptor()
+        :type descriptor: ICPPoseRefinementAnnotator.Descriptor, optional
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
@@ -59,6 +101,18 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
 
     # TODO Rewrite this so that we can load multiple files from the directory at once
     def get_model_path(self, class_name: str = ""):
+        """Get path to PLY model file.
+
+        Resolves model path using:
+        
+        * ROS package path if provided
+        * Direct data path otherwise
+        
+        :param class_name: Name of object class to load model for
+        :type class_name: str, optional
+        :return: Path to PLY file or None if not found
+        :rtype: pathlib.Path or None
+        """
         if self.descriptor.parameters.ros_pkg_path is not None:
             # if using ros_pkg_path, data_path has to be set as well!
             assert (self.descriptor.parameters.data_path is not None)
@@ -87,6 +141,21 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         return ply_path
 
     def compute(self):
+        """Process object hypotheses and refine poses.
+
+        The method:
+        
+        * Loads point cloud and object hypotheses
+        * For each hypothesis with pose:
+          * Creates initial pose variants
+          * Performs ICP registration for each variant
+          * Selects best registration result
+          * Creates refined pose annotation
+          * Generates visualization markers
+        
+        :return: SUCCESS after processing, even if annotator deactivated
+        :rtype: py_trees.Status
+        """
         start_timer = default_timer()
 
         if self.annotator_deactivated:

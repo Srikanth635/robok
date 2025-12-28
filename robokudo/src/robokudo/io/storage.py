@@ -1,9 +1,28 @@
+"""
+MongoDB storage interface for RoboKudo.
+
+This module provides the core interface between RoboKudo and MongoDB for storing
+and retrieving sensor data and annotations. It supports:
+
+* Serialization of complex data types
+* Conversion between ROS and MongoDB formats
+* Efficient binary storage of numpy arrays
+* Configurable view storage and restoration
+* Thread-safe database operations
+
+The module handles:
+
+* RGB-D camera data
+* Camera calibration information
+* ROS messages and transforms
+* Open3D data structures
+* Custom RoboKudo types
+"""
 import array
 import io
 import os
 import sys
-import open3d as o3d
-from typing import Optional, Any, Dict, Callable, Union
+from typing import Optional, Dict
 
 import builtin_interfaces.msg
 import numpy as np
@@ -11,13 +30,13 @@ from pymongo import MongoClient
 from sensor_msgs.msg import CameraInfo
 
 import robokudo.analysis_engine
+import robokudo.analysis_engine
 import robokudo.cas
 import robokudo.types.tf
+import robokudo.utils.serialization as serializer
+from robokudo.cas import CAS, CASViews
 from robokudo.types.tf import StampedTransform
 
-import robokudo.analysis_engine
-from robokudo.cas import CAS, CASViews
-import robokudo.utils.serialization as serializer
 
 def recursive_convert(value):
     """
@@ -79,20 +98,44 @@ def dict_to_ros_message(message_type, data_dict):
 
 
 class Storage:
-    """
+    """Main interface between RoboKudo and MongoDB.
+
     This class holds the main interface code between RoboKudo and the MongoDB database.
     It stores sensor data and CAS views by converting specialized types (NumPy arrays,
     ROS messages, etc.) into a BSON‑encodable dictionary format.
+
+    :ivar db_name: Name of the MongoDB database
+    :type db_name: str
+    :ivar client: MongoDB client connection
+    :type client: pymongo.MongoClient
+    :ivar db: MongoDB database instance
+    :type db: pymongo.database.Database
     """
 
     BLACKLISTED_TYPES = (type(lambda x: x),)  # Example: functions
 
     def is_blacklisted(obj):
-        """Check if an object is of a blacklisted type."""
+        """
+        Check if an object is of a blacklisted type.
+
+        :param obj: Object to check
+        :type obj: Any
+        :return: True if object type is blacklisted, False otherwise
+        :rtype: bool
+        """
         return isinstance(obj, Storage.BLACKLISTED_TYPES)
 
     @staticmethod
     def instantiate_mongo_client():
+        """
+        Create a MongoDB client instance.
+
+        Uses environment variables RK_MONGO_HOST and RK_MONGO_PORT if set,
+        otherwise defaults to localhost:27017.
+
+        :return: MongoDB client instance
+        :rtype: pymongo.MongoClient
+        """
         # Fetch environment variables which might have been used to configure
         # another MongoDB Host and Port
         # This was originally introduced to support unit tests.
@@ -103,32 +146,80 @@ class Storage:
 
     @DeprecationWarning  # Use ListReader instead for better pymongo compatibility across versions
     class Reader:
+        """
+        Deprecated cursor-based MongoDB reader.
+
+        .. deprecated:: Use ListReader instead for better pymongo compatibility
+        """
+
         def __init__(self, db_name):
+            """
+            Initialize the reader.
+
+            :param db_name: Name of the MongoDB database
+            :type db_name: str
+            """
             client = Storage.instantiate_mongo_client()
 
             self.db_reader = client[db_name]
             self.reset_cursor()
 
         def reset_cursor(self):
+            """Reset the cursor to the start of the collection."""
             self.cursor = self.db_reader.cas.find()
 
         def collection_has_frames(self):
+            """
+            Check if collection has any frames.
+
+            :return: True if frames exist, False otherwise
+            :rtype: bool
+            """
             return self.db_reader.cas.find().alive
 
         def cursor_has_frames(self):
+            """
+            Check if cursor has more frames.
+
+            :return: True if more frames exist, False otherwise
+            :rtype: bool
+            """
             return self.cursor.alive
 
         def get_next_frame(self) -> Optional[dict]:
+            """
+            Get the next frame from the cursor.
+
+            :return: Next frame data or None if no more frames
+            :rtype: dict or None
+            """
             if not self.cursor_has_frames():
                 return None
             return self.cursor.next()
 
     class ListReader:
         """
-        Reads all matching records into a list for easy iteration.
+        List-based MongoDB reader.
+
+        This class reads all matching records into a list for iteration,
+        providing better compatibility across pymongo versions and simpler
+        cursor management.
+
+        :ivar db_reader: MongoDB database instance
+        :type db_reader: pymongo.database.Database
+        :ivar index: Current position in data list
+        :type index: int or None
+        :ivar data: List of loaded documents
+        :type data: list
         """
 
         def __init__(self, db_name):
+            """
+            Initialize the list reader.
+
+            :param db_name: Name of the MongoDB database
+            :type db_name: str
+            """
             client = Storage.instantiate_mongo_client()
             self.db_reader = client[db_name]
             self.index = None
@@ -136,15 +227,32 @@ class Storage:
             self.reset_cursor()
 
         def reset_cursor(self):
+            """
+            Reset the reader state.
+
+            Clears and reloads all documents from the database.
+            """
             self.data.clear()
             for data in self.db_reader.cas.find():
                 self.data.append(data)
             self.index = 0 if self.data else None
 
         def cursor_has_frames(self):
+            """
+            Check if more frames are available.
+
+            :return: True if more frames exist, False otherwise
+            :rtype: bool
+            """
             return self.index is not None and self.index < len(self.data)
 
         def get_next_frame(self) -> Optional[dict]:
+            """
+            Get the next frame from the data list.
+
+            :return: Next frame data or None if no more frames
+            :rtype: dict or None
+            """
             if not self.cursor_has_frames():
                 return None
             data = self.data[self.index]
@@ -152,21 +260,44 @@ class Storage:
             return data
 
     def __init__(self, db_name):
+        """
+        Initialize the storage interface.
+
+        :param db_name: Name of the MongoDB database
+        :type db_name: str
+        """
         self.db_name = db_name
         self.client = Storage.instantiate_mongo_client()
         self.db = self.client[db_name]
 
     def drop_database(self):
+        """Drop the entire database."""
         self.client.drop_database(self.db_name)
 
     @staticmethod
     def nd_array_to_numpy_binary(arr: np.ndarray) -> bytes:
+        """
+        Convert numpy array to binary format for storage.
+
+        :param arr: Numpy array to convert
+        :type arr: numpy.ndarray
+        :return: Binary representation of array
+        :rtype: bytes
+        """
         memfile = io.BytesIO()
         np.save(memfile, arr)
         return memfile.getvalue()
 
     @staticmethod
     def numpy_binary_to_nd_array(binary: bytes) -> np.ndarray:
+        """
+        Convert binary data back to numpy array.
+
+        :param bin: Binary data to convert
+        :type bin: bytes
+        :return: Reconstructed numpy array
+        :rtype: numpy.ndarray
+        """
         memfile = io.BytesIO()
         memfile.write(binary)
         memfile.seek(0)
@@ -176,21 +307,39 @@ class Storage:
 
     @staticmethod
     def ros_cam_info_to_mongo(cam_info: CameraInfo) -> dict:
-        """
+        """Convert ROS camera info to MongoDB format.
+
         Convert a ROS2 CameraInfo message into a dictionary using our custom introspection,
         ensuring that all non-BSON types (numpy.ndarray, array.array) are converted.
+
+        :param cam_info: ROS camera info message
+        :type cam_info: sensor_msgs.msg.CameraInfo
+        :return: Dictionary representation of camera info
+        :rtype: dict
         """
         return ros_message_to_dict(cam_info)
 
     @staticmethod
     def ros_cam_info_from_mongo(mongo_cam_info: dict) -> CameraInfo:
-        """
-        Convert a dictionary from MongoDB back into a ROS2 CameraInfo message.
+        """Convert a dictionary from MongoDB back into a ROS2 CameraInfo message.
+
+        :param mongo_cam_info: Dictionary representation of camera info
+        :type mongo_cam_info: dict
+        :return: ROS camera info message
+        :rtype: sensor_msgs.msg.CameraInfo
         """
         return dict_to_ros_message(CameraInfo, mongo_cam_info)
 
     @staticmethod
     def rk_stamped_transform_to_mongo(stamped_transform: StampedTransform) -> dict:
+        """
+        Convert RoboKudo stamped transform to MongoDB format.
+
+        :param stamped_transform: RoboKudo stamped transform
+        :type stamped_transform: robokudo.types.tf.StampedTransform
+        :return: Dictionary representation of transform
+        :rtype: dict
+        """
         result = stamped_transform.__dict__
         time = result['timestamp']  # this is a ros type that has no __dict__
         result['timestamp'] = {
@@ -201,6 +350,14 @@ class Storage:
 
     @staticmethod
     def rk_stamped_transform_from_mongo(stamped_transform_dict: dict) -> StampedTransform:
+        """
+        Convert MongoDB transform back to RoboKudo format.
+
+        :param stamped_transform_dict: Dictionary representation of transform
+        :type stamped_transform_dict: dict
+        :return: RoboKudo stamped transform
+        :rtype: robokudo.types.tf.StampedTransform
+        """
         st = robokudo.types.tf.StampedTransform()
         st.rotation = stamped_transform_dict['rotation']
         st.translation = stamped_transform_dict['translation']
@@ -242,11 +399,14 @@ class Storage:
     }
 
     def store_views_in_mongo(self, cas_dict: Dict) -> None:
-        """
+        """Store CAS views in MongoDB.
+
         Store the views present in cas.views.
         Please note that this method will change cas. So make a deepcopy if you want to leave your
         true CAS untouched!
+
         :param cas_dict: CAS as a dictionary to persist
+        :type cas_dict: dict
         """
         for view in Storage.view_configuration:
             if view not in cas_dict['views']:
@@ -269,6 +429,14 @@ class Storage:
             cas_dict['view_ids'][view] = result.inserted_id
 
     def load_views_from_mongo_in_cas(self, cas_document: Dict) -> None:
+        """Load views from MongoDB into a CAS document.
+
+        Retrieves and converts each view referenced in the CAS document from its
+        MongoDB representation back to its original format.
+
+        :param cas_document: CAS document to update with loaded views
+        :type cas_document: dict
+        """
         for view_name, view_id in cas_document['view_ids'].items():
             view_document = self.db[view_name].find_one({'_id': view_id})
             if not view_document:
@@ -286,21 +454,28 @@ class Storage:
             cas_document['views'][view_name] = view_data
 
     def load_annotations_from_mongo_in_cas(self, cas_document: Dict, cas: CAS) -> None:
-        """
+        """Load annotations from MongoDB into a CAS.
+
         Restore the annotations from the database and insert them into the CAS.
         If no (pickled) annotations are available, cas will be untouched.
 
         :param cas_document: A dict representing a frame of a CAS in the database
+        :type cas_document: dict
         :param cas: The 'robokudo.cas.CAS' instance where the annotations shall be inserted to
+        :type cas: robokudo.cas.CAS
         """
         if cas_document['annotations']:
             cas.annotations = serializer.unflatten(cas_document['annotations'])
 
     def generate_dict_from_real_cas(self, cas: CAS) -> Dict:
-        """
+        """Convert a CAS instance to a MongoDB-compatible dictionary.
+
         Generate dict that we can put in mongo from CAS
+
         :param cas: Input CAS that should be used to create a dict-representation of it.
+        :type cas: robokudo.cas.CAS
         :return: A dict with references to parts of the input CAS.
+        :rtype: dict
         """
         serialized_annotations = serializer.flatten(cas.annotations)
 
@@ -314,4 +489,15 @@ class Storage:
         return result
 
     def store_cas_dict(self, cas_dict: Dict):
+        """
+        Store a CAS dictionary in MongoDB.
+
+        Stores the views and creates a CAS document in MongoDB that references
+        them.
+
+        :param cas_dict: Dictionary representation of a CAS
+        :type cas_dict: dict
+        :return: MongoDB ObjectId of the stored CAS document
+        :rtype: bson.objectid.ObjectId
+        """
         return self.db.cas.insert_one(cas_dict)
