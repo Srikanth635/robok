@@ -23,6 +23,8 @@ class BBIdentifier(object):
 
     #: Action server instance for handling queries
     QUERY_SERVER = "query_server"
+    #: Indicate that a node in the pipeline actually requires the Action Server
+    QUERY_SERVER_IN_PIPELINE = "query_server_in_pipeline"
 
     #: Result message instance from the action server (typically robokudo_msgs.msg.QueryResult)
     QUERY_ANSWER = "query_answer"

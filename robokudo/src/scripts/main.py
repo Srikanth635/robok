@@ -110,6 +110,7 @@ def main():
     query_action_server = QueryActionServer(name="query")
     blackboard = py_trees.blackboard.Blackboard()
     blackboard.set(BBIdentifier.QUERY_SERVER, query_action_server)
+    blackboard.set(BBIdentifier.QUERY_SERVER_IN_PIPELINE, False)  # Ownership in Pipeline has to be declared first
 
     # 6. Start executors in separate threads
     executor_main = SingleThreadedExecutor()

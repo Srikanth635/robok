@@ -261,6 +261,10 @@ class ActionServerPresentAndDone(py_trees.behaviour.Behaviour):
             # print("No ActionServer(AS) found - Skipping all following checks that are AS related")
             return py_trees.common.Status.SUCCESS
 
+        if not blackboard.get(BBIdentifier.QUERY_SERVER_IN_PIPELINE):
+            # print("ActionServer(AS) found, but not used in Pipeline")
+            return py_trees.common.Status.SUCCESS
+
         self.rk_logger.debug("ActionServer in pipeline!")
 
         # The Action Server has to pick up the exception and deliver it to the client. Wait until that happened.

@@ -88,6 +88,8 @@ class QueryAnnotator(BaseAnnotator):
             blackboard = py_trees.blackboard.Blackboard()
             blackboard.set(BBIdentifier.QUERY_SERVER, query_action_server)
 
+        blackboard.set(BBIdentifier.QUERY_SERVER_IN_PIPELINE, True)
+
     def update(self):
         """Process new queries and update CAS.
 
