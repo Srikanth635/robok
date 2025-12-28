@@ -6,27 +6,29 @@ import os
 import sys
 import threading
 import traceback
-
-# ROS imports
-import rclpy
-from rclpy.executors import SingleThreadedExecutor
-from rclpy.executors import MultiThreadedExecutor
-from rclpy.parameter import Parameter
+from pathlib import Path
+# For time measurements or additional logic
+from timeit import default_timer as timer
 
 # PyTrees
 import py_trees
 import py_trees_ros.trees
+# ROS imports
+import rclpy
+import rclpy.logging
+from ament_index_python.packages import get_package_share_directory
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.executors import SingleThreadedExecutor
+from rclpy.impl.logging_severity import LoggingSeverity
+from rclpy.parameter import Parameter
 
 # RoboKudo imports
 import robokudo.defs
 import robokudo.garden
-from robokudo.utils.module_loader import ModuleLoader  # <-- REFACTORED MODULE_LOADER
 from robokudo.annotators.query import QueryActionServer
 from robokudo.identifier import BBIdentifier
 from robokudo.utils.logging_configuration import configure_logging
-
-# For time measurements or additional logic
-from timeit import default_timer as timer
+from robokudo.utils.module_loader import ModuleLoader  # <-- REFACTORED MODULE_LOADER
 
 # Silence some TensorFlow GPU logs if needed
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
@@ -85,18 +87,22 @@ def main():
                         help='A suffix to add to the ROS node name.')
     parser.add_argument('_tickrate', dest='tickrate', type=int, nargs='?', const=1, default=5,
                         help='Rate (Hz) to tick the Behavior Tree.')
+    parser.add_argument('_debugmode', action='store_true',
+                        help='If set, the rcply root logger will be set to DEBUG log level which will yield many ROS-related debug messages.')
+    parser.set_defaults(debugmode=False)
     args = parser.parse_args()
 
     # 2. Initialize RCL
     rclpy.init(args=sys.argv)
 
+    if args.debugmode:
+        rclpy.logging.set_logger_level('', LoggingSeverity.DEBUG)
+
     # 3. Logging setup
     logger = logging.getLogger('robokudo_main')
-    logger.setLevel(logging.INFO)
-    # If you want to load a logging config from a YAML file:
-    #   from ament_index_python.packages import get_package_share_directory
-    #   log_cfg_file = Path(get_package_share_directory('robokudo')) / 'scripts' / 'logging_levels.yaml'
-    #   configure_logging(logging_config_file_name=log_cfg_file)
+
+    log_cfg_file = Path(get_package_share_directory('robokudo')) / 'logging_levels.yaml'
+    configure_logging(logging_config_file_name=str(log_cfg_file))
 
     # 4. Create a main ROS node
     node_name = robokudo.defs.PACKAGE_NAME + args.nodesuffix
@@ -114,7 +120,7 @@ def main():
 
     # 6. Start executors in separate threads
     executor_main = SingleThreadedExecutor()
-    executor_asrv = MultiThreadedExecutor() # Necessary to handle long-running goals AND incoming preempts
+    executor_asrv = MultiThreadedExecutor()  # Necessary to handle long-running goals AND incoming preempts
 
     executor_main.add_node(node1)
     executor_asrv.add_node(query_action_server)

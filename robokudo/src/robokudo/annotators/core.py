@@ -123,7 +123,8 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         :type ros_pkg_name: str
         """
         super().__init__(name)
-        self.rk_logger = get_logger(ros_pkg_name)
+        # self.rk_logger = get_logger(ros_pkg_name)
+        self.rk_logger = logging.getLogger(ros_pkg_name)
 
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         # self.rk_logger.debug("%s" % (get_line_context(self)))

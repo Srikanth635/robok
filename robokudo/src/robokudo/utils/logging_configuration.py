@@ -14,9 +14,59 @@ It handles:
 """
 
 import logging
+import os
+import re
 import sys
 
 import yaml
+
+
+class DynamicCompactFormatter(logging.Formatter):
+    def __init__(self, fmt=None, datefmt=None, style='%'):
+        super().__init__(fmt, datefmt, style)
+        self._parse_field_width()
+
+    def _parse_field_width(self):
+        """Parse format string to find filename_line width"""
+        if not self._fmt:
+            return
+
+        # Match %(filename_line)-WIDTHs pattern
+        match = re.search(r'%\(filename_line\)-(\d+)s', self._fmt)
+        if match:
+            self.max_file_line_width = int(match.group(1))
+        else:
+            self.max_file_line_width = 44  # Default
+
+    def format(self, record):
+        filename = os.path.basename(record.filename)
+        funcname = record.funcName
+
+        # New format: filename@methodname:lineno
+        file_line = f"{filename}/{funcname}:{record.lineno}"
+
+        # Dynamic truncation using parsed width
+        if len(file_line) > self.max_file_line_width:
+            # Reserve space for @methodname:lineno + "..."
+            lineno_part = f":{record.lineno}"
+            method_part = f"/{funcname}"
+            reserved_len = len(method_part) + len(lineno_part) + 3  # "..."
+
+            max_filename_len = self.max_file_line_width - reserved_len
+            if max_filename_len > 0:
+                short_filename = filename[:max_filename_len - 3] + "..."
+                file_line = f"{short_filename}/{funcname}:{record.lineno}"
+            else:
+                # Fallback: truncate method name too
+                max_method_len = self.max_file_line_width - len(lineno_part) - 4  # "...@"
+                if max_method_len > 0:
+                    short_method = funcname[:max_method_len - 3] + "..."
+                    file_line = f".../{short_method}:{record.lineno}"
+                else:
+                    file_line = f"...:{record.lineno}"
+
+        record.filename_line = file_line.ljust(self.max_file_line_width)
+        return super().format(record)
 
 
 def configure_logging(logging_config_file_name: str):
@@ -47,9 +97,12 @@ def configure_logging(logging_config_file_name: str):
        See: https://github.com/ros/ros_comm/issues/1384
     """
     console = logging.StreamHandler(stream=sys.stdout)
-    formatter = logging.Formatter(
-        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)-36s in %(lineno)-8s %('
-        'funcName)-42s %(message)s')
+    # formatter = logging.Formatter(
+    #     '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)-36s:%(lineno)-8s %('
+    #     'funcName)-42s %(message)s')
+    formatter = DynamicCompactFormatter(
+        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename_line)-50s %(message)s'
+    )
     console.setFormatter(formatter)
     logging.getLogger().addHandler(console)
     with open(logging_config_file_name, 'r') as yaml_file:

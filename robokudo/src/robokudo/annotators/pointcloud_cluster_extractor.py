@@ -13,6 +13,7 @@ The module uses DBSCAN clustering and oriented bounding boxes (OBB) for object d
 """
 import copy
 from timeit import default_timer
+import logging
 
 import cv2
 import numpy
@@ -96,7 +97,7 @@ def generate_roi_with_mask_from_points(image_height: int, image_width: int,
 
 
 def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points: int,
-                   rk_logger: rclpy.logging.get_logger('rk_logger')) -> list:
+                   rk_logger: logging.Logger) -> list:
     """Cluster points using DBSCAN algorithm.
 
     :param input_cloud: Point cloud to cluster
@@ -114,7 +115,7 @@ def cluster_points(input_cloud: o3d.geometry.PointCloud, eps: float, min_points:
        Points labeled as noise (label=-1) are ignored in the output.
     """
     # Only print progress of DBSCAN when in logging level DEBUG
-    if rk_logger.get_effective_level() < rclpy.logging.LoggingSeverity.DEBUG:
+    if rk_logger.getEffectiveLevel() < logging.getLevelNamesMapping()['DEBUG']:
         print_progress = True
     else:
         print_progress = False
