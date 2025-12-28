@@ -1,5 +1,4 @@
 import py_trees.common
-from annotators.query import QueryFeedbackAndCount
 
 import robokudo.analysis_engine
 import robokudo.annotators.query
@@ -12,6 +11,7 @@ from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.annotators.plane import PlaneAnnotator
 from robokudo.annotators.pointcloud_cluster_extractor import PointCloudClusterExtractor
 from robokudo.annotators.pointcloud_crop import PointcloudCropAnnotator
+from robokudo.annotators.query import QueryFeedbackAndCount
 from robokudo.behaviours.action_server_checks import ActionServerNoPreemptRequest
 
 
