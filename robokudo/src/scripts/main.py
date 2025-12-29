@@ -101,7 +101,7 @@ def main():
     # 3. Logging setup
     logger = logging.getLogger(robokudo.defs.LOGGING_IDENTIFIER_MAIN_EXECUTABLE)
 
-    log_cfg_file = Path(get_package_share_directory('robokudo')) / 'logging_levels.yaml'
+    log_cfg_file = Path(get_package_share_directory(robokudo.defs.PACKAGE_NAME)) / 'logging_levels.yaml'
     configure_logging(logging_config_file_name=str(log_cfg_file))
 
     # 4. Create a main ROS node

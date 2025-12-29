@@ -101,7 +101,7 @@ def configure_logging(logging_config_file_name: str):
     #     '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename)-36s:%(lineno)-8s %('
     #     'funcName)-42s %(message)s')
     formatter = DynamicCompactFormatter(
-        '%(name)-28s %(levelname)-8s %(asctime)-28s %(filename_line)-50s %(message)s'
+        '%(name)-28s %(levelname)-8s %(asctime)-24s %(filename_line)-50s %(message)s'
     )
     console.setFormatter(formatter)
     logging.getLogger().addHandler(console)

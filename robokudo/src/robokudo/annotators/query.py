@@ -31,6 +31,7 @@ from rclpy.node import Node
 import robokudo
 import robokudo.defs
 import robokudo.types.annotation
+import robokudo.types.cv
 import robokudo.types.scene
 import robokudo_msgs.msg
 from robokudo.annotators.core import BaseAnnotator
@@ -58,7 +59,7 @@ class QueryAnnotator(BaseAnnotator):
     :ivar result_instance: Result message template
     :type result_instance: robokudo_msgs.msg.QueryResult
     :ivar action_server: server for action request handling
-    :type action_server: ActionServer
+    :type action_server: QueryActionServer or None
     """
 
     def __init__(self, name="QueryAnnotator"):
