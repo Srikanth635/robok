@@ -9,7 +9,8 @@
 
 # robokudo
 robokudo: 20
-robokudo_main: 20
+robokudo.main: 20
+robokudo.query: 20
 robokudo_example_package: 20
 
 # ROS2 (rclpy and related libraries)

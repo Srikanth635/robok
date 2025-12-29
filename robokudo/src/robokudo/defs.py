@@ -23,6 +23,11 @@ TEST_ROS_NODE_NAME = "robokudo_test"
 #: The base name for RoboKudo
 NAME = "robokudo"
 
+#: Logging name constants for core RoboKudo functionality. Other RK packages may choose to use others!
+LOGGING_IDENTIFIER_MAIN = PACKAGE_NAME
+LOGGING_IDENTIFIER_MAIN_EXECUTABLE = "robokudo.main"
+LOGGING_IDENTIFIER_QUERY = "robokudo.query"
+
 
 @dataclass
 class Region3DWithName:

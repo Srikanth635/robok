@@ -41,7 +41,7 @@ def run_ae(ae_name: str,
     """
     Run an Analysis Engine (AE) by periodically ticking the Behavior Tree.
     """
-    logger = logging.getLogger('robokudo_main')
+    logger = logging.getLogger(robokudo.defs.LOGGING_IDENTIFIER_MAIN_EXECUTABLE)
     logger.info(f"Running AE named '{ae_name}'...")
 
     blackboard = py_trees.blackboard.Blackboard()
@@ -99,7 +99,7 @@ def main():
         rclpy.logging.set_logger_level('', LoggingSeverity.DEBUG)
 
     # 3. Logging setup
-    logger = logging.getLogger('robokudo_main')
+    logger = logging.getLogger(robokudo.defs.LOGGING_IDENTIFIER_MAIN_EXECUTABLE)
 
     log_cfg_file = Path(get_package_share_directory('robokudo')) / 'logging_levels.yaml'
     configure_logging(logging_config_file_name=str(log_cfg_file))

@@ -303,7 +303,6 @@ class GenerateQueryResult(BaseAnnotator):
             if not isinstance(annotation, robokudo.types.scene.ObjectHypothesis):
                 continue
 
-            object_hypotheses_count += 1
             object_designator = robokudo_msgs.msg.ObjectDesignator()
 
             for oh_annotation in annotation.annotations:
@@ -318,9 +317,10 @@ class GenerateQueryResult(BaseAnnotator):
                     continue
 
                 converter.convert(oh_annotation, cas, object_designator)
-                self.rk_logger.info(f"converted {type(oh_annotation)}")
+                self.rk_logger.info(f"converted {type(oh_annotation)} on OH {object_hypotheses_count}")
 
             query_result.append(object_designator)
+            object_hypotheses_count += 1
 
         result.res = query_result
         QueryHandler.send_answer(result)
@@ -364,6 +364,8 @@ class QueryActionServer(Node):
         self.reset_bookkeeping_vars()
         self.query_processed_event = threading.Event()
 
+        self.logger = logging.getLogger(robokudo.defs.LOGGING_IDENTIFIER_QUERY)
+
     def reset_bookkeeping_vars(self):
         """Reset internal state variables.
 
@@ -379,11 +381,11 @@ class QueryActionServer(Node):
         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_PREEMPT_ACK, False)
 
     def goal_cb(self, goal_request):
-        self.get_logger().info(f"Received new goal: {goal_request}")
+        self.logger.info(f"Received new goal: {goal_request}")
         return GoalResponse.ACCEPT
 
     def cancel_cb(self, goal_handle):
-        self.get_logger().info(f"Received cancel request:{goal_handle}")
+        self.logger.info(f"Received cancel request:{goal_handle}")
         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_PREEMPT_REQUESTED, True)
         return CancelResponse.ACCEPT
 
@@ -394,7 +396,7 @@ class QueryActionServer(Node):
 
         :return: None
         """
-        self.get_logger().info("start_processing called, setting new_query to None.")
+        self.logger.info("start_processing called, setting new_query to None.")
         self.new_query = None
 
     def is_active(self):
@@ -419,15 +421,15 @@ class QueryActionServer(Node):
         :type goal_handle:
         :return: None
         """
-        self.get_logger().info(f"Received query: {goal_handle.request}")
+        self.logger.info(f"Received query: {goal_handle.request}")
         self.new_query = goal_handle.request
         self.query = goal_handle.request
 
-        self.get_logger().info("Begin waiting for new_query")
-        self.get_logger().info("Processing query...")
+        self.logger.info("Begin waiting for new_query")
+        self.logger.info("Processing query...")
 
         feedback_queue = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
-        self.get_logger().info("Start watching")
+        self.logger.info("Start watching")
 
         while rclpy.ok():
             time.sleep(1.0 / 50.0)
@@ -436,7 +438,7 @@ class QueryActionServer(Node):
             # to properly shutdown.
             preempt_acknowledge = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_PREEMPT_ACK)
             if goal_handle.is_cancel_requested and preempt_acknowledge:
-                self.get_logger().info("Goal cancel acknowledged by PPT.")
+                self.logger.info("Goal cancel acknowledged by PPT.")
                 goal_handle.canceled()
                 cancel_result = Query.Result()
                 cancel_result.text_result = "Canceled"
@@ -445,7 +447,7 @@ class QueryActionServer(Node):
 
             if has_blackboard_exception():
                 exception_text = str(get_blackboard_exception())
-                self.get_logger().error(f"Aborting due to error: {exception_text}")
+                self.logger.error(f"Aborting due to error: {exception_text}")
                 clear_blackboard_exception()
                 goal_handle.abort()
                 abort_result = Query.Result()
@@ -458,14 +460,14 @@ class QueryActionServer(Node):
                 if isinstance(feedback_msg, Query.Feedback):
                     self.feedback_instance.feedback = feedback_msg.feedback  # Adjust based on actual field
                     goal_handle.publish_feedback(self.feedback_instance)
-                    self.get_logger().info(f"Published feedback: {self.feedback_instance.feedback}")
+                    self.logger.info(f"Published feedback: {self.feedback_instance.feedback}")
             except queue.Empty:
                 pass
 
             answer = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_ANSWER)
             if answer is not None:
                 goal_handle.succeed()
-                self.get_logger().info(f"Send: {answer}")
+                self.logger.info(f"Send: {answer}")
                 self.reset_bookkeeping_vars()
                 return answer
 
