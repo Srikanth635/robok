@@ -11,6 +11,7 @@ import robokudo.types.tf
 import robokudo.utils
 import robokudo.utils.annotator_helper
 import robokudo.utils.file_loader
+from robokudo.annotators.core import BaseAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.pipeline import Pipeline
 from robokudo.types.scene import ObjectHypothesis
@@ -61,6 +62,28 @@ def cam_to_world_cas() -> robokudo.cas.CAS:
 
     cas.views[robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
     return cas
+
+
+@pytest.fixture()
+def annotator_in_pipeline() -> BaseAnnotator:
+    root = Pipeline("Sequence")
+    annotator = ImagePreprocessorAnnotator("1")
+    root.add_child(annotator)
+    return annotator
+
+
+@pytest.fixture()
+def kinect_intrinsics():
+    cam_intrinsics = o3d.camera.PinholeCameraIntrinsic()
+    cam_intrinsics.set_intrinsics(
+        width=1024,
+        height=1280,
+        fx=1050.0,
+        fy=1050.0,
+        cx=639.5,
+        cy=479.5
+    )
+    return cam_intrinsics
 
 
 class DummyBehaviour(py_trees.behaviour.Behaviour):
@@ -370,24 +393,10 @@ class TestUtils(object):
         robokudo.utils.annotator_helper.draw_bounding_boxes_from_object_hypotheses(img, [invalid_oh], lambda oh: "Test")
         assert np.array_equal(img, img_copy)
 
-    def test_scale_cam_intrinsics(self):
-        root = Pipeline("Sequence")
-        annotator = ImagePreprocessorAnnotator("1")
-        root.add_child(annotator)
-
-        # Kinect intrinsics
-        cam_intrinsics = o3d.camera.PinholeCameraIntrinsic()
-        cam_intrinsics.set_intrinsics(
-            width=1024,
-            height=1280,
-            fx=1050.0,
-            fy=1050.0,
-            cx=639.5,
-            cy=479.5
-        )
-
-        cas = annotator.get_cas()
-        assert cas is not None
+    def test_scale_cam_intrinsics(self, annotator_in_pipeline, kinect_intrinsics):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = True
+        cas = annotator_in_pipeline.get_cas()
+        width, height = kinect_intrinsics.width, kinect_intrinsics.height
 
         scales = [
             (1, 1),  # No scaling
@@ -399,13 +408,79 @@ class TestUtils(object):
         for (scalex, scaley) in scales:
             cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
 
-            annotator.cam_intrinsics = copy.deepcopy(cam_intrinsics)
+            annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
 
-            robokudo.utils.annotator_helper.scale_cam_intrinsics(annotator)
-            assert annotator.cam_intrinsics.width == int(cam_intrinsics.width * scalex)
-            assert annotator.cam_intrinsics.height == int(cam_intrinsics.height * scaley)
+            robokudo.utils.annotator_helper.scale_cam_intrinsics(annotator_in_pipeline)
+            assert annotator_in_pipeline.cam_intrinsics.width == int(
+                width * scalex), f"Width should be scaled to {scalex}"
+            assert annotator_in_pipeline.cam_intrinsics.height == int(
+                height * scaley), f"Height should be scaled to {scaley}"
 
-            scaled_matrix = copy.deepcopy(cam_intrinsics.intrinsic_matrix)
+            scaled_matrix = copy.deepcopy(kinect_intrinsics.intrinsic_matrix)
             scaled_matrix[0, [0, 2]] *= scalex
             scaled_matrix[1, [1, 2]] *= scaley
-            assert np.array_equal(annotator.cam_intrinsics.intrinsic_matrix, scaled_matrix)
+            assert np.array_equal(annotator_in_pipeline.cam_intrinsics.intrinsic_matrix,
+                                  scaled_matrix), f"Intrinsics should be scaled to {scalex}, {scaley}"
+
+    def test_get_color_image(self, annotator_in_pipeline, kinect_intrinsics):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = True
+        cas = annotator_in_pipeline.get_cas()
+        width, height = kinect_intrinsics.width, kinect_intrinsics.height
+
+        cas.views[robokudo.cas.CASViews.COLOR_IMAGE] = np.zeros((height, width, 3), dtype=np.uint8)
+
+        scales = [
+            (1, 1),  # No scaling
+            (2, 2),  # Upscaling
+            (0.5, 0.5),  # Downscaling
+            (3, 2),  # Non-uniform scaling
+            (2, 3)  # Non-uniform scaling
+        ]
+
+        for (scalex, scaley) in scales:
+            cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+
+            annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
+
+            image = robokudo.utils.annotator_helper.get_color_image(annotator_in_pipeline)
+            assert image.shape[:2] == (height * scaley, width * scalex), f"Image should be scaled to {scalex}, {scaley}"
+
+    def test_get_color_image_no_depth(self, annotator_in_pipeline, kinect_intrinsics):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = False
+        cas = annotator_in_pipeline.get_cas()
+        width, height = kinect_intrinsics.width, kinect_intrinsics.height
+        image = np.zeros((height, width, 3), dtype=np.uint8)
+
+        cas.views[robokudo.cas.CASViews.COLOR_IMAGE] = image
+
+        resized_image = robokudo.utils.annotator_helper.get_color_image(annotator_in_pipeline)
+
+        assert np.array_equal(image, resized_image)
+
+    def test_resize_mask(self, annotator_in_pipeline, kinect_intrinsics):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = True
+        cas = annotator_in_pipeline.get_cas()
+        width, height = kinect_intrinsics.width, kinect_intrinsics.height
+
+        scales = [
+            (1, 1),  # No scaling
+            (2, 2),  # Upscaling
+            (0.5, 0.5),  # Downscaling
+            (3, 2),  # Non-uniform scaling
+            (2, 3)  # Non-uniform scaling
+        ]
+
+        for (scalex, scaley) in scales:
+            cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+            mask = np.zeros((int(height * scaley), int(width * scalex), 3), dtype=np.uint8)
+            mask = robokudo.utils.annotator_helper.resize_mask(annotator_in_pipeline, mask)
+            assert mask.shape[:2] == (1280, 1024), f"Mask should be rescaled by scalex={scalex}, scaley={scaley}"
+
+    def test_resize_mask_no_depth(self, annotator_in_pipeline, kinect_intrinsics):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = False
+        width, height = kinect_intrinsics.width, kinect_intrinsics.height
+        mask = np.zeros((height, width, 3), dtype=np.uint8)
+
+        resized_mask = robokudo.utils.annotator_helper.resize_mask(annotator_in_pipeline, mask)
+
+        assert np.array_equal(mask, resized_mask)
