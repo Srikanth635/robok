@@ -304,3 +304,29 @@ class TestUtils(object):
         dists_in_cam = cloud.compute_point_cloud_distance(cloud_in_cam)
         assert np.all(
             np.asarray(dists_in_cam) < 1.0e-6), "transform_cloud_from_world_to_cam changed points in identify transform"
+
+    def test_get_cam_to_world_transform_matrix(self, function_setup, cam_to_world_cas):
+        tf_matrix = robokudo.utils.annotator_helper.get_cam_to_world_transform_matrix(cam_to_world_cas)
+        assert np.array_equal(tf_matrix, np.array([
+            [0.999732946100316, -0.0020125282664391515, 0.023021429398708673, 2.6818742474793744],
+            [-0.022553109179936744, 0.132263288290829, 0.9909580111371092, 1.9778799779168073],
+            [-0.005039220961696124, -0.9912125767465192, 0.1321825780941852, 0.9607137539544703],
+            [0.0, 0.0, 0.0, 1.0]
+        ]))
+
+    def test_get_cam_to_world_transform_matrix_identity_tf(self, function_setup, identity_cas):
+        tf_matrix = robokudo.utils.annotator_helper.get_cam_to_world_transform_matrix(identity_cas)
+        assert np.array_equal(tf_matrix, np.eye(4))
+
+    def test_get_world_to_cam_transform_matrix(self, function_setup, cam_to_world_cas):
+        tf_matrix = robokudo.utils.annotator_helper.get_world_to_cam_transform_matrix(cam_to_world_cas)
+        assert np.array_equal(tf_matrix, np.linalg.inv(np.array([
+            [0.999732946100316, -0.0020125282664391515, 0.023021429398708673, 2.6818742474793744],
+            [-0.022553109179936744, 0.132263288290829, 0.9909580111371092, 1.9778799779168073],
+            [-0.005039220961696124, -0.9912125767465192, 0.1321825780941852, 0.9607137539544703],
+            [0.0, 0.0, 0.0, 1.0]
+        ])))
+
+    def test_get_world_to_cam_transform_matrix_identity_tf(self, function_setup, identity_cas):
+        tf_matrix = robokudo.utils.annotator_helper.get_world_to_cam_transform_matrix(identity_cas)
+        assert np.array_equal(tf_matrix, np.eye(4))
