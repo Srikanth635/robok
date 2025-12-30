@@ -1,14 +1,16 @@
+import argparse
+import array  # To handle array.array types
+import json
+from typing import Optional
+
 import rclpy
+from action_msgs.msg import GoalStatus
 from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
-
-from action_msgs.msg import GoalStatus
+from rclpy.node import Node
 
 from robokudo_msgs.action import Query
 from robokudo_msgs.msg import ObjectDesignator
-from rclpy.node import Node
-import json
-import array  # To handle array.array types
 
 
 class PrettyResultPrinter:
@@ -81,11 +83,17 @@ class RoboKudoActionClient(Node):
     Allows sending dynamic goals and handles feedback, result, and cancellation.
     """
 
-    def __init__(self):
+    def __init__(self, preempt_timer: Optional[float] = None):
         super().__init__('robokudo_query_test_client')
         self._action_client = ActionClient(self, Query, '/robokudo/query')  # Connect to the action server
+
+        self._preempt_timer = preempt_timer
+        if self._preempt_timer is not None:
+            self._cancel_timer = self.create_timer(self._preempt_timer, self.cancel_goal)
+        else:
+            self._cancel_timer = None
+
         self._goal_handle = None
-        self._cancel_timer = None  # Re-enabled cancellation timer
         self.done = False  # Flag to indicate completion
 
     def send_goal(self, goal_type: str):
@@ -188,10 +196,18 @@ class RoboKudoActionClient(Node):
     #         self.get_logger().info("Shutting down after receiving the result.")
     #         self.done = True
 
+    def destroy_node(self):
+        self.cancel_goal()
+        super().destroy_node()
+
 
 def main(args=None):
+    parser = argparse.ArgumentParser(description='RoboKudo Action Client')
+    parser.add_argument('--preempt_timer', type=float, default=None, help='Time in seconds before preempting the goal')
+    cli_args = parser.parse_args()
+
     rclpy.init(args=args)
-    action_client = RoboKudoActionClient()
+    action_client = RoboKudoActionClient(preempt_timer=cli_args.preempt_timer)
 
     try:
         # Accept user input for the goal dynamically
