@@ -47,24 +47,15 @@ def transform_pose_from_cam_to_world(cas: robokudo.cas.CAS,
     :rtype: robokudo.types.annotation.PoseAnnotation
     :raises AssertionError: If camera-to-world transform not in CAS
     """
-    cam_to_world = cas.get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
-    assert (isinstance(cam_to_world, robokudo.types.tf.StampedTransform))
+    pose_mat = robokudo.utils.transform.get_transform_matrix_from_q(pose.rotation, pose.translation)
 
-    pose_quat = robokudo.utils.transform.get_rotation_matrix_from_q(numpy.asarray(pose.rotation))
-    pose_in_cam = robokudo.utils.transform.get_transform_matrix(pose_quat,
-                                                                numpy.asarray(pose.translation))
+    cam_to_world_transform = get_cam_to_world_transform_matrix(cas)
 
-    cam_to_world_transform = robokudo.utils.transform.get_transform_matrix_from_q(
-        cam_to_world.rotation,
-        cam_to_world.translation)
-
-    pose_in_world = numpy.matmul(cam_to_world_transform, pose_in_cam)
-    pose_quat_in_world = robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_world)
-    pose_translation_in_world = robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_world)
+    pose_in_world_mat = numpy.matmul(cam_to_world_transform, pose_mat)
 
     new_pose = robokudo.types.annotation.PoseAnnotation()
-    new_pose.rotation = list(pose_quat_in_world)
-    new_pose.translation = list(pose_translation_in_world)
+    new_pose.rotation = list(robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_world_mat))
+    new_pose.translation = list(robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_world_mat))
 
     return new_pose
 
@@ -84,26 +75,15 @@ def transform_pose_from_world_to_cam(cas: robokudo.cas.CAS,
     :rtype: robokudo.types.annotation.PoseAnnotation
     :raises AssertionError: If camera-to-world transform not in CAS
     """
-    cam_to_world = cas.get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
-    assert (isinstance(cam_to_world, robokudo.types.tf.StampedTransform))
+    pose_mat = robokudo.utils.transform.get_transform_matrix_from_q(pose.rotation, pose.translation)
+    world_to_cam_transform = get_world_to_cam_transform_matrix(cas)
 
-    pose_quat = robokudo.utils.transform.get_rotation_matrix_from_q(numpy.asarray(pose.rotation))
-    pose_in_world = robokudo.utils.transform.get_transform_matrix(pose_quat,
-                                                                  numpy.asarray(pose.translation))
-
-    cam_to_world_transform = robokudo.utils.transform.get_transform_matrix_from_q(
-        cam_to_world.rotation,
-        cam_to_world.translation)
-
-    world_to_cam_transform = numpy.linalg.inv(cam_to_world_transform)
     # TODO Adapt following names (switch cam and world)
-    pose_in_cam = numpy.matmul(world_to_cam_transform, pose_in_world)
-    pose_quat_in_cam = robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_cam)
-    pose_translation_in_cam = robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_cam)
+    pose_in_cam_mat = numpy.matmul(world_to_cam_transform, pose_mat)
 
     new_pose = robokudo.types.annotation.PoseAnnotation()
-    new_pose.rotation = list(pose_quat_in_cam)
-    new_pose.translation = list(pose_translation_in_cam)
+    new_pose.rotation = list(robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_cam_mat))
+    new_pose.translation = list(robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_cam_mat))
 
     return new_pose
 
@@ -124,14 +104,10 @@ def transform_cloud_from_cam_to_world(cas: robokudo.cas.CAS, cloud: o3d.geometry
     :rtype: o3d.geometry.PointCloud
     :raises KeyError: If camera-to-world transform not in CAS
     """
-    cam_to_world_transform = cas.get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
-
-    t = robokudo.utils.transform.get_transform_matrix_from_q(cam_to_world_transform.rotation,
-                                                             cam_to_world_transform.translation)
+    t = get_cam_to_world_transform_matrix(cas)
 
     if transform_inplace:
         return cloud.transform(t)
-
     return deepcopy(cloud).transform(t)
 
 
@@ -153,15 +129,10 @@ def transform_cloud_from_world_to_cam(cas: robokudo.cas.CAS, cloud: o3d.geometry
     :rtype: o3d.geometry.PointCloud
     :raises KeyError: If camera-to-world transform not in CAS
     """
-    cam_to_world_transform = cas.get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
-
-    t = robokudo.utils.transform.get_transform_matrix_from_q(cam_to_world_transform.rotation,
-                                                             cam_to_world_transform.translation)
-    t = numpy.linalg.inv(t)
+    t = get_world_to_cam_transform_matrix(cas)
 
     if transform_inplace:
         return cloud.transform(t)
-
     return deepcopy(cloud).transform(t)
 
 
@@ -175,6 +146,7 @@ def get_cam_to_world_transform_matrix(cas: robokudo.cas.CAS) -> npt.NDArray:
     :raises KeyError: If camera-to-world transform not in CAS
     """
     cam_to_world = cas.get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
+    assert (isinstance(cam_to_world, robokudo.types.tf.StampedTransform))
 
     cam_to_world_transform = robokudo.utils.transform.get_transform_matrix_from_q(
         cam_to_world.rotation,
