@@ -9,6 +9,7 @@ import robokudo.types.tf
 import robokudo.utils
 import robokudo.utils.annotator_helper
 import robokudo.utils.file_loader
+from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi
 
 
@@ -330,3 +331,37 @@ class TestUtils(object):
     def test_get_world_to_cam_transform_matrix_identity_tf(self, function_setup, identity_cas):
         tf_matrix = robokudo.utils.annotator_helper.get_world_to_cam_transform_matrix(identity_cas)
         assert np.array_equal(tf_matrix, np.eye(4))
+
+    def test_draw_bounding_boxes(self):
+        img = np.zeros((100, 100, 3), dtype=np.uint8)
+
+        oh = ObjectHypothesis()
+        oh.roi.roi.pos.x = 10
+        oh.roi.roi.pos.y = 10
+        oh.roi.roi.width = 20
+        oh.roi.roi.height = 20
+
+        def text_function(oh): return "Test Label"
+
+        robokudo.utils.annotator_helper.draw_bounding_boxes_from_object_hypotheses(img, [oh], text_function)
+
+        assert np.any(img[10, 10] != 0)  # Top-left corner of the box
+        assert np.any(img[30, 10] != 0)  # Bottom-right corner of the box
+        assert np.any(img[10, 30] != 0)  # Top-right corner of the box
+        assert np.any(img[30, 30] != 0)  # Bottom-right corner of the box
+
+        text_roi = img[0:9, 10:30]  # Text area
+        assert np.any(text_roi != 0)
+
+    def test_draw_bounding_boxes_empty_list(self):
+        img = np.zeros((100, 100, 3), dtype=np.uint8)
+        img_copy = img.copy()
+        robokudo.utils.annotator_helper.draw_bounding_boxes_from_object_hypotheses(img, [], lambda oh: "Test")
+        assert np.array_equal(img, img_copy)
+
+    def test_draw_bounding_boxes_invalid_objects(self):
+        img = np.zeros((100, 100, 3), dtype=np.uint8)
+        img_copy = img.copy()
+        invalid_oh = "Not an ObjectHypothesis"
+        robokudo.utils.annotator_helper.draw_bounding_boxes_from_object_hypotheses(img, [invalid_oh], lambda oh: "Test")
+        assert np.array_equal(img, img_copy)

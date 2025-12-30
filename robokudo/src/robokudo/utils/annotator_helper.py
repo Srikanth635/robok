@@ -193,12 +193,9 @@ def draw_bounding_boxes_from_object_hypotheses(img: npt.NDArray, object_hypothes
         upper_left_text = (oh_roi.pos.x, oh_roi.pos.y - 5)
 
         font = cv2.FONT_HERSHEY_COMPLEX
-        img = cv2.putText(img, text_function(oh),
-                          upper_left_text, font, 0.5, (0, 0, 255), 1, 2)
-        img = cv2.rectangle(img,
-                            upper_left,
-                            (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height),
-                            (0, 0, 255), 2)
+        img = cv2.putText(img, text_function(oh), upper_left_text, font, 0.5, (0, 0, 255), 1, 2)
+        img = cv2.rectangle(img, upper_left, (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height), (0, 0, 255),
+                            2)
 
 
 def scale_cam_intrinsics(annotator: robokudo.annotators.core.BaseAnnotator):
