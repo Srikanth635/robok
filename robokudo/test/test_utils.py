@@ -1,4 +1,5 @@
 import numpy as np
+import open3d as o3d
 import py_trees
 import pytest
 
@@ -22,6 +23,39 @@ def function_setup(request, module_setup):
     :rtype: WorldObject
     """
     pass
+
+
+@pytest.fixture()
+def identity_cas() -> robokudo.cas.CAS:
+    """Creates a CAS containing an identify cam to world transform."""
+    cas = robokudo.cas.CAS()
+
+    cam_to_world = robokudo.types.tf.StampedTransform()
+    cam_to_world.child_frame = 'map'
+    cam_to_world.frame = 'head_rgbd_sensor_rgb_frame'
+    cam_to_world.rotation = [0.0, 0.0, 0.0, 1.0]
+    cam_to_world.translation = [0.0, 0.0, 0.0]
+    cam_to_world.timestamp = None  # rospy.Time[1741809308248347990] would be an example value if needed
+
+    cas.views[robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
+    return cas
+
+
+@pytest.fixture()
+def cam_to_world_cas() -> robokudo.cas.CAS:
+    """Creates a CAS containing a valid non-identity cam to world transform."""
+    cas = robokudo.cas.CAS()
+
+    # Create a fake cam to world transform
+    cam_to_world = robokudo.types.tf.StampedTransform()
+    cam_to_world.child_frame = 'map'
+    cam_to_world.frame = 'head_rgbd_sensor_rgb_frame'
+    cam_to_world.rotation = [0.6586514783471038, -0.009324217076086938, 0.006825388323024484, -0.7523594241593126]
+    cam_to_world.translation = [2.6818742474793744, 1.9778799779168073, 0.9607137539544703]
+    cam_to_world.timestamp = None  # rospy.Time[1741809308248347990] would be an example value if needed
+
+    cas.views[robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
+    return cas
 
 
 class DummyBehaviour(py_trees.behaviour.Behaviour):
@@ -190,19 +224,8 @@ class TestUtils(object):
         with pytest.raises(OSError):
             file_loader.get_path_to_file_in_ros_package("robokudo", "skdaopsi2098392183robokud0.xml")
 
-    def test_transform_helper(self, function_setup):
-        cas = robokudo.cas.CAS()
-
-        # Create a fake cam to world transform
-        cam_to_world = robokudo.types.tf.StampedTransform()
-        cam_to_world.child_frame = 'map'
-        cam_to_world.frame = 'head_rgbd_sensor_rgb_frame'
-        cam_to_world.rotation = [0.6586514783471038, -0.009324217076086938, 0.006825388323024484, -0.7523594241593126]
-        cam_to_world.translation = [2.6818742474793744, 1.9778799779168073, 0.9607137539544703]
-        cam_to_world.timestamp = None  # rospy.Time[1741809308248347990] would be an example value if needed
-
-        cas.views[robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
-
+    def test_pose_transform_helper(self, function_setup, cam_to_world_cas):
+        """Test pose transform round trip."""
         pos = robokudo.types.annotation.PoseAnnotation()
         pos.source = "test"
         pos.translation.insert(0, 1)
@@ -214,8 +237,70 @@ class TestUtils(object):
         pos.rotation.insert(2, 0)
         pos.rotation.insert(3, 1)
 
-        pose_in_world = robokudo.utils.annotator_helper.transform_pose_from_cam_to_world(cas, pos)
-        pose_back = robokudo.utils.annotator_helper.transform_pose_from_world_to_cam(cas, pose_in_world)
+        pose_in_world = robokudo.utils.annotator_helper.transform_pose_from_cam_to_world(cam_to_world_cas, pos)
+        pose_back = robokudo.utils.annotator_helper.transform_pose_from_world_to_cam(cam_to_world_cas, pose_in_world)
 
         np.testing.assert_array_almost_equal(pos.translation, pose_back.translation)
         np.testing.assert_array_almost_equal(pos.rotation, pose_back.rotation)
+
+    def test_pose_transform_helper_identy_tf(self, function_setup, identity_cas):
+        """Test pose transform with identity transform."""
+        pos = robokudo.types.annotation.PoseAnnotation()
+        pos.source = "test"
+        pos.translation.insert(0, 1)
+        pos.translation.insert(1, 2)
+        pos.translation.insert(2, 3)
+
+        pos.rotation.insert(0, 0)
+        pos.rotation.insert(1, 0)
+        pos.rotation.insert(2, 0)
+        pos.rotation.insert(3, 1)
+
+        pose_in_world = robokudo.utils.annotator_helper.transform_pose_from_cam_to_world(identity_cas, pos)
+
+        np.testing.assert_array_almost_equal(pos.translation, pose_in_world.translation,
+                                             err_msg="pose translation was modified during identity transform")
+        np.testing.assert_array_almost_equal(pos.rotation, pose_in_world.rotation,
+                                             err_msg="pose rotation was modified during identity transform")
+
+        pose_in_cam = robokudo.utils.annotator_helper.transform_pose_from_world_to_cam(identity_cas, pos)
+
+        np.testing.assert_array_almost_equal(pos.translation, pose_in_cam.translation,
+                                             err_msg="pose translation was modified during identity transform")
+        np.testing.assert_array_almost_equal(pos.rotation, pose_in_cam.rotation,
+                                             err_msg="pose rotation was modified during identity transform")
+
+    def test_cloud_transform_helper(self, function_setup, cam_to_world_cas):
+        """Test cloud transform round trip."""
+        x = np.linspace(-10, 10, 20)
+        y = np.linspace(-10, 10, 20)
+        z = np.linspace(-10, 10, 20)
+        xx, yy, zz = np.meshgrid(x, y, z)
+        points = np.vstack((xx.ravel(), yy.ravel(), zz.ravel())).T
+
+        cloud = o3d.geometry.PointCloud()
+        cloud.points = o3d.utility.Vector3dVector(points)
+
+        cloud_in_world = robokudo.utils.annotator_helper.transform_cloud_from_cam_to_world(cam_to_world_cas, cloud)
+        cloud_back = robokudo.utils.annotator_helper.transform_cloud_from_world_to_cam(cam_to_world_cas, cloud_in_world)
+
+        dists = cloud.compute_point_cloud_distance(cloud_back)
+        assert np.all(np.asarray(dists) < 1.0e-6)
+
+    def test_cloud_transform_helper_identy_tf(self, function_setup, identity_cas):
+        """Test cloud transform with identity transform."""
+        points = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+        cloud = o3d.geometry.PointCloud()
+        cloud.points = o3d.utility.Vector3dVector(points)
+
+        cloud_in_world = robokudo.utils.annotator_helper.transform_cloud_from_cam_to_world(identity_cas, cloud)
+
+        dists_in_world = cloud.compute_point_cloud_distance(cloud_in_world)
+        assert np.all(np.asarray(
+            dists_in_world) < 1.0e-6), "transform_cloud_from_cam_to_world changed points in identify transform"
+
+        cloud_in_cam = robokudo.utils.annotator_helper.transform_cloud_from_world_to_cam(identity_cas, cloud)
+
+        dists_in_cam = cloud.compute_point_cloud_distance(cloud_in_cam)
+        assert np.all(
+            np.asarray(dists_in_cam) < 1.0e-6), "transform_cloud_from_world_to_cam changed points in identify transform"
