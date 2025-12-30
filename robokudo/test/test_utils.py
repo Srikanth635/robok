@@ -1,3 +1,5 @@
+import copy
+
 import numpy as np
 import open3d as o3d
 import py_trees
@@ -9,6 +11,8 @@ import robokudo.types.tf
 import robokudo.utils
 import robokudo.utils.annotator_helper
 import robokudo.utils.file_loader
+from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
+from robokudo.pipeline import Pipeline
 from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi
 
@@ -365,3 +369,43 @@ class TestUtils(object):
         invalid_oh = "Not an ObjectHypothesis"
         robokudo.utils.annotator_helper.draw_bounding_boxes_from_object_hypotheses(img, [invalid_oh], lambda oh: "Test")
         assert np.array_equal(img, img_copy)
+
+    def test_scale_cam_intrinsics(self):
+        root = Pipeline("Sequence")
+        annotator = ImagePreprocessorAnnotator("1")
+        root.add_child(annotator)
+
+        # Kinect intrinsics
+        cam_intrinsics = o3d.camera.PinholeCameraIntrinsic()
+        cam_intrinsics.set_intrinsics(
+            width=1024,
+            height=1280,
+            fx=1050.0,
+            fy=1050.0,
+            cx=639.5,
+            cy=479.5
+        )
+
+        cas = annotator.get_cas()
+        assert cas is not None
+
+        scales = [
+            (1, 1),  # No scaling
+            (2, 2),  # Upscaling
+            (0.5, 0.5),  # Downscaling
+            (3, 2)  # Non-uniform scaling
+        ]
+
+        for (scalex, scaley) in scales:
+            cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+
+            annotator.cam_intrinsics = copy.deepcopy(cam_intrinsics)
+
+            robokudo.utils.annotator_helper.scale_cam_intrinsics(annotator)
+            assert annotator.cam_intrinsics.width == int(cam_intrinsics.width * scalex)
+            assert annotator.cam_intrinsics.height == int(cam_intrinsics.height * scaley)
+
+            scaled_matrix = copy.deepcopy(cam_intrinsics.intrinsic_matrix)
+            scaled_matrix[0, [0, 2]] *= scalex
+            scaled_matrix[1, [1, 2]] *= scaley
+            assert np.array_equal(annotator.cam_intrinsics.intrinsic_matrix, scaled_matrix)
