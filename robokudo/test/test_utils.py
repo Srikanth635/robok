@@ -4,6 +4,7 @@ import numpy as np
 import open3d as o3d
 import py_trees
 import pytest
+from cv2 import boundingRect
 
 import robokudo.cas
 import robokudo.types.annotation
@@ -16,7 +17,8 @@ from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.pipeline import Pipeline
 from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
-    get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center
+    get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
+    sanity_checks_bounding_rects
 
 
 @pytest.fixture(scope=u'module')
@@ -712,4 +714,58 @@ class TestUtils(object):
             assert image.shape == modified_image.shape, "Image shape changed"
 
     def test_clamp_bounding_rect(self):
-        pass
+        image_width = 512
+        image_height = 512
+
+        cases = [
+            # Valid boundingRect
+            {"points": np.array([(128, 128), (192, 192)])},
+            # Invalid x
+            {"points": np.array([(-4096, 128), (128, 128)])},
+            # Invalid y
+            {"points": np.array([(128, -4096), (128, 128)])},
+            # Invalid w
+            {"points": np.array([(0, 0), (4096, 128)])},
+            # Invalid h
+            {"points": np.array([(0, 0), (128, 4096)])},
+            # All Invalid
+            {"points": np.array([(-4096, -4096), (4096, 4096)])}
+        ]
+
+        for case in cases:
+            points = case["points"]
+            rect = boundingRect(points)
+
+            x, y, w, h = clamp_bounding_rect(rect, image_width, image_height)
+
+            assert 0 <= w <= image_width
+            assert 0 <= h <= image_height
+
+            assert 0 <= x < image_width
+            assert 0 <= y < image_height
+
+    def test_sanity_checks_bounding_rects(self):
+        image_width = 512
+        image_height = 512
+
+        cases = [
+            # Valid boundingRect
+            {"points": np.array([(128, 128), (192, 192)]), "valid": True},
+            # Invalid x
+            {"points": np.array([(-4096, 128), (128, 128)]), "valid": False},
+            # Invalid y
+            {"points": np.array([(128, -4096), (128, 128)]), "valid": False},
+            # Invalid w
+            {"points": np.array([(0, 0), (4096, 128)]), "valid": False},
+            # Invalid h
+            {"points": np.array([(0, 0), (128, 4096)]), "valid": False},
+            # All invalid
+            {"points": np.array([(-4096, -4096), (4096, 4096)]), "valid": False},
+        ]
+
+        for case in cases:
+            points = case["points"]
+            rect = boundingRect(points)
+
+            valid = sanity_checks_bounding_rects(rect, image_width, image_height)
+            assert valid == case["valid"]
