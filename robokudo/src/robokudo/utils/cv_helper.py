@@ -47,7 +47,11 @@ def crop_image(image: npt.NDArray, xy: tuple, wh: tuple) -> npt.NDArray:
     """
     (x, y) = xy
     (w, h) = wh
-    crop = image[y:y + h, x:x + w]
+
+    x0, y0 = max(xy[0], 0), max(xy[1], 0)
+    x1, y1 = min(x + w, image.shape[1]), min(y + h, image.shape[0])
+
+    crop = image[y0:y1, x0:x1]
     return crop
 
 
