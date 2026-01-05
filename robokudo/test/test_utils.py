@@ -20,6 +20,7 @@ from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
+from robokudo.utils.math_helper import does_line_intersect_sphere
 
 
 @pytest.fixture(scope=u'module')
@@ -914,3 +915,29 @@ class TestUtils(object):
         )
         assert np.array_equal(new_mask, mask[expected_slice])
         assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) - 20)
+
+    @pytest.mark.parametrize(
+        ["point1", "point2", "sphere_center", "sphere_radius", "intersects"],
+        [
+            # point1 == point2 == sphere_center, no radius
+            ((1, 1, 1), (1, 1, 1), (1, 1, 1), 0.0, True),
+            # point1 == point2 != sphere_center
+            ((1, 1, 1), (1, 1, 1), (0.95, 0.95, 0.95), 0.1, True),
+            # point1 != point2 == sphere_center, no radius
+            ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.0, True),
+            # Line intersects sphere exactly at the center
+            ((0, 0, 0), (2, 2, 2), (1, 1, 1), 0.0, True),
+            # Line ends exactly at sphere surface
+            ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), 1.0, True),
+            # Line tangent to sphere
+            ((1.0, 2.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, True),
+            # Line entirely inside sphere
+            ((0.5, 0.5, 0.5), (1.5, 1.5, 1.5), (1.0, 1.0, 1.0), 1.0, True),
+            # Line segment outside sphere
+            ((3.0, 3.0, 3.0), (4.0, 4.0, 4.0), (1.0, 1.0, 1.0), 1.0, False),
+            # Line segment parallel to sphere surface
+            ((0.0, 2.0, 0.0), (0.0, 3.0, 0.0), (0.0, 0.0, 0.0), 1.0, False)
+        ]
+    )
+    def test_does_line_intersect_sphere(self, point1, point2, sphere_center, sphere_radius, intersects):
+        assert does_line_intersect_sphere(point1, point2, sphere_center, sphere_radius) == intersects
