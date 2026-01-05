@@ -15,10 +15,11 @@ import robokudo.utils.file_loader
 from robokudo.annotators.core import BaseAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
 from robokudo.pipeline import Pipeline
+from robokudo.types.cv import ImageROI
 from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
-    sanity_checks_bounding_rects
+    sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
 
 
 @pytest.fixture(scope=u'module')
@@ -100,48 +101,6 @@ class DummyBehaviour(py_trees.behaviour.Behaviour):
 @pytest.fixture
 def image():
     return np.zeros((100, 100), dtype=np.uint8)  # Create a 100x100 black image
-
-
-def test_adjust_roi_grow(image):
-    roi = (40, 40, 20, 20)
-    adjusted_roi = adjust_roi(image, roi, 10)
-
-    assert adjusted_roi == (30, 30, 40, 40)
-
-
-def test_adjust_roi_shrink(image):
-    roi = (40, 40, 20, 20)
-    adjusted_roi = adjust_roi(image, roi, -5)
-
-    assert adjusted_roi == (45, 45, 10, 10)
-
-
-def test_adjust_roi_shrink_to_minimum(image):
-    roi = (40, 40, 20, 20)
-    adjusted_roi = adjust_roi(image, roi, -15)
-
-    assert adjusted_roi == (50, 50, 1, 1)
-
-
-def test_adjust_roi_boundary_conditions_grow(image):
-    roi = (40, 40, 20, 20)
-    adjusted_roi = adjust_roi(image, roi, 60)
-
-    assert adjusted_roi == (0, 0, 100, 100)
-
-
-def test_adjust_roi_boundary_conditions_shrink(image):
-    roi = (40, 40, 20, 20)
-    adjusted_roi = adjust_roi(image, roi, -35)
-
-    assert adjusted_roi == (50, 50, 1, 1)
-
-
-def test_adjust_roi_no_change(image):
-    roi = (40, 40, 20, 20)
-    adjusted_roi = adjust_roi(image, roi, 0)
-
-    assert adjusted_roi == roi
 
 
 class TestUtils(object):
@@ -255,6 +214,10 @@ class TestUtils(object):
         with pytest.raises(OSError):
             file_loader.get_path_to_file_in_ros_package("robokudo", "skdaopsi2098392183robokud0.xml")
 
+    ######################
+    # Pose Transforms #
+    ######################
+
     def test_pose_transform_helper(self, function_setup, cam_to_world_cas):
         """Test pose transform round trip."""
         pos = robokudo.types.annotation.PoseAnnotation()
@@ -301,6 +264,10 @@ class TestUtils(object):
         np.testing.assert_array_almost_equal(pos.rotation, pose_in_cam.rotation,
                                              err_msg="pose rotation was modified during identity transform")
 
+    ######################
+    # Cloud Transforms #
+    ######################
+
     def test_cloud_transform_helper(self, function_setup, cam_to_world_cas):
         """Test cloud transform round trip."""
         x = np.linspace(-10, 10, 20)
@@ -335,6 +302,10 @@ class TestUtils(object):
         dists_in_cam = cloud.compute_point_cloud_distance(cloud_in_cam)
         assert np.all(
             np.asarray(dists_in_cam) < 1.0e-6), "transform_cloud_from_world_to_cam changed points in identify transform"
+
+    ######################
+    # Transform Matrices #
+    ######################
 
     def test_get_cam_to_world_transform_matrix(self, function_setup, cam_to_world_cas):
         tf_matrix = robokudo.utils.annotator_helper.get_cam_to_world_transform_matrix(cam_to_world_cas)
@@ -396,57 +367,53 @@ class TestUtils(object):
         robokudo.utils.annotator_helper.draw_bounding_boxes_from_object_hypotheses(img, [invalid_oh], lambda oh: "Test")
         assert np.array_equal(img, img_copy)
 
-    def test_scale_cam_intrinsics(self, annotator_in_pipeline, kinect_intrinsics):
+    @pytest.mark.parametrize("scale_factor", [
+        (1, 1),  # No scaling
+        (2, 2),  # Upscaling
+        (0.5, 0.5),  # Downscaling
+        (3, 2)  # Non-uniform scaling
+    ])
+    def test_scale_cam_intrinsics(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = True
+        width, height = kinect_intrinsics.width, kinect_intrinsics.height
+        scalex, scaley = scale_factor
+
+        cas = annotator_in_pipeline.get_cas()
+        cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+        annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
+
+        robokudo.utils.annotator_helper.scale_cam_intrinsics(annotator_in_pipeline)
+        assert annotator_in_pipeline.cam_intrinsics.width == int(
+            width * scalex), f"Width should be scaled to {scalex}"
+        assert annotator_in_pipeline.cam_intrinsics.height == int(
+            height * scaley), f"Height should be scaled to {scaley}"
+
+        scaled_matrix = copy.deepcopy(kinect_intrinsics.intrinsic_matrix)
+        scaled_matrix[0, [0, 2]] *= scalex
+        scaled_matrix[1, [1, 2]] *= scaley
+        assert np.array_equal(annotator_in_pipeline.cam_intrinsics.intrinsic_matrix,
+                              scaled_matrix), f"Intrinsics should be scaled to {scalex}, {scaley}"
+
+    @pytest.mark.parametrize("scale_factor", [
+        (1, 1),  # No scaling
+        (2, 2),  # Upscaling
+        (0.5, 0.5),  # Downscaling
+        (3, 2),  # Non-uniform scaling
+        (2, 3)  # Non-uniform scaling
+    ])
+    def test_get_color_image(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
-
-        scales = [
-            (1, 1),  # No scaling
-            (2, 2),  # Upscaling
-            (0.5, 0.5),  # Downscaling
-            (3, 2)  # Non-uniform scaling
-        ]
-
-        for (scalex, scaley) in scales:
-            cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
-
-            annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
-
-            robokudo.utils.annotator_helper.scale_cam_intrinsics(annotator_in_pipeline)
-            assert annotator_in_pipeline.cam_intrinsics.width == int(
-                width * scalex), f"Width should be scaled to {scalex}"
-            assert annotator_in_pipeline.cam_intrinsics.height == int(
-                height * scaley), f"Height should be scaled to {scaley}"
-
-            scaled_matrix = copy.deepcopy(kinect_intrinsics.intrinsic_matrix)
-            scaled_matrix[0, [0, 2]] *= scalex
-            scaled_matrix[1, [1, 2]] *= scaley
-            assert np.array_equal(annotator_in_pipeline.cam_intrinsics.intrinsic_matrix,
-                                  scaled_matrix), f"Intrinsics should be scaled to {scalex}, {scaley}"
-
-    def test_get_color_image(self, annotator_in_pipeline, kinect_intrinsics):
-        annotator_in_pipeline.descriptor.parameters.global_with_depth = True
-        cas = annotator_in_pipeline.get_cas()
-        width, height = kinect_intrinsics.width, kinect_intrinsics.height
+        scalex, scaley = scale_factor
 
         cas.views[robokudo.cas.CASViews.COLOR_IMAGE] = np.zeros((height, width, 3), dtype=np.uint8)
+        cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
 
-        scales = [
-            (1, 1),  # No scaling
-            (2, 2),  # Upscaling
-            (0.5, 0.5),  # Downscaling
-            (3, 2),  # Non-uniform scaling
-            (2, 3)  # Non-uniform scaling
-        ]
+        annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
 
-        for (scalex, scaley) in scales:
-            cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
-
-            annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
-
-            image = robokudo.utils.annotator_helper.get_color_image(annotator_in_pipeline)
-            assert image.shape[:2] == (height * scaley, width * scalex), f"Image should be scaled to {scalex}, {scaley}"
+        image = robokudo.utils.annotator_helper.get_color_image(annotator_in_pipeline)
+        assert image.shape[:2] == (height * scaley, width * scalex), f"Image should be scaled to {scalex}, {scaley}"
 
     def test_get_color_image_no_depth(self, annotator_in_pipeline, kinect_intrinsics):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = False
@@ -460,24 +427,23 @@ class TestUtils(object):
 
         assert np.array_equal(image, resized_image)
 
-    def test_resize_mask(self, annotator_in_pipeline, kinect_intrinsics):
+    @pytest.mark.parametrize("scale_factor", [
+        (1, 1),  # No scaling
+        (2, 2),  # Upscaling
+        (0.5, 0.5),  # Downscaling
+        (3, 2),  # Non-uniform scaling
+        (2, 3)  # Non-uniform scaling
+    ])
+    def test_resize_mask(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
+        scalex, scaley = scale_factor
 
-        scales = [
-            (1, 1),  # No scaling
-            (2, 2),  # Upscaling
-            (0.5, 0.5),  # Downscaling
-            (3, 2),  # Non-uniform scaling
-            (2, 3)  # Non-uniform scaling
-        ]
-
-        for (scalex, scaley) in scales:
-            cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
-            mask = np.zeros((int(height * scaley), int(width * scalex), 3), dtype=np.uint8)
-            mask = robokudo.utils.annotator_helper.resize_mask(annotator_in_pipeline, mask)
-            assert mask.shape[:2] == (1280, 1024), f"Mask should be rescaled by scalex={scalex}, scaley={scaley}"
+        cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+        mask = np.zeros((int(height * scaley), int(width * scalex), 3), dtype=np.uint8)
+        mask = robokudo.utils.annotator_helper.resize_mask(annotator_in_pipeline, mask)
+        assert mask.shape[:2] == (1280, 1024), f"Mask should be rescaled by scalex={scalex}, scaley={scaley}"
 
     def test_resize_mask_no_depth(self, annotator_in_pipeline, kinect_intrinsics):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = False
@@ -534,19 +500,19 @@ class TestUtils(object):
                 "expected_result": (128, 64)  # yx
             },
             # Crop exceeds image boundaries left
-            # {
-            #     "image": (256, 256),
-            #     "xy": (-1, 128),
-            #     "wh": (64, 256),
-            #     "expected_result": (128, 63)  # yx
-            # },
-            # # Crop exceeds image boundaries top
-            # {
-            #     "image": (256, 256),
-            #     "xy": (128, -1),
-            #     "wh": (256, 64),
-            #     "expected_result": (63, 128)  # yx
-            # },
+            {
+                "image": (256, 256),
+                "xy": (-1, 128),
+                "wh": (64, 256),
+                "expected_result": (128, 63)  # yx
+            },
+            # Crop exceeds image boundaries top
+            {
+                "image": (256, 256),
+                "xy": (128, -1),
+                "wh": (256, 64),
+                "expected_result": (63, 128)  # yx
+            },
         ]
 
         for case in cases:
@@ -561,44 +527,42 @@ class TestUtils(object):
             assert result_shape == case[
                 "expected_result"], f"Image should be cropped to {case['expected_result']}, but got {result_shape}"
 
-    def test_get_scaled_color_image_for_depth_image(self, annotator_in_pipeline, kinect_intrinsics):
+    @pytest.mark.parametrize("scale_factor", [
+        (1, 1),  # No scaling
+        (2, 2),  # Upscaling
+        (0.5, 0.5),  # Downscaling
+        (3, 2),  # Non-uniform scaling
+        (2, 3)  # Non-uniform scaling
+    ])
+    def test_get_scaled_color_image_for_depth_image(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
+        scalex, scaley = scale_factor
 
-        scales = [
-            (1, 1),  # No scaling
-            (2, 2),  # Upscaling
-            (0.5, 0.5),  # Downscaling
-            (3, 2),  # Non-uniform scaling
-            (2, 3)  # Non-uniform scaling
-        ]
+        image = np.zeros((height, width, 3), dtype=np.uint8)
 
-        for (scalex, scaley) in scales:
-            image = np.zeros((height, width, 3), dtype=np.uint8)
+        cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
 
-            cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+        annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
 
-            annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
+        scaled_image = get_scaled_color_image_for_depth_image(cas, image)
+        assert scaled_image.shape[:2] == (height * scaley,
+                                          width * scalex), f"Image should be scaled to {scalex}, {scaley}"
 
-            scaled_image = get_scaled_color_image_for_depth_image(cas, image)
-            assert scaled_image.shape[:2] == (height * scaley,
-                                              width * scalex), f"Image should be scaled to {scalex}, {scaley}"
-
-    def test_get_scale_coordinates(self):
-        scales = [
-            (1, 1),  # No scaling
-            (2, 2),  # Upscaling
-            (0.5, 0.5),  # Downscaling
-            (3, 2),  # Non-uniform scaling
-            (2, 3)  # Non-uniform scaling
-        ]
-
+    @pytest.mark.parametrize("scale_factor", [
+        (1, 1),  # No scaling
+        (2, 2),  # Upscaling
+        (0.5, 0.5),  # Downscaling
+        (3, 2),  # Non-uniform scaling
+        (2, 3)  # Non-uniform scaling
+    ])
+    def test_get_scale_coordinates(self, scale_factor):
+        scalex, scaley = scale_factor
         coordinates = (512, 512)
-        for (scalex, scaley) in scales:
-            scaled_coordinates = get_scale_coordinates((scalex, scaley), coordinates)
-            assert np.all(scaled_coordinates == (coordinates[0] * scalex, coordinates[
-                1] * scaley)), f"Coordinates should be scaled to {scalex}, {scaley}"
+        scaled_coordinates = get_scale_coordinates((scalex, scaley), coordinates)
+        assert np.all(scaled_coordinates == (coordinates[0] * scalex, coordinates[
+            1] * scaley)), f"Coordinates should be scaled to {scalex}, {scaley}"
 
     def test_get_hsv_for_rgb_color(self):
         cases = [
@@ -769,3 +733,189 @@ class TestUtils(object):
 
             valid = sanity_checks_bounding_rects(rect, image_width, image_height)
             assert valid == case["valid"]
+
+    @pytest.mark.parametrize(["image_dim", "roi", "offset"], [
+        # Roi no change
+        ((512, 512), (64, 64, 128, 128), 0),
+        # Roi expanded within image boundaries
+        ((512, 512), (64, 64, 128, 128), 10),
+        # Roi shrunk within image boundaries
+        ((512, 512), (64, 64, 128, 128), -10),
+    ])
+    def test_adjust_roi_within_boundaries(self, image_dim, roi, offset):
+        w, h = image_dim
+        image = np.zeros((h, w, 3), dtype=np.uint8)
+
+        new_x, new_y, new_width, new_height = adjust_roi(image, roi, offset)
+
+        assert new_x == roi[0] - offset
+        assert new_y == roi[1] - offset
+        assert new_width == roi[2] + 2 * offset
+        assert new_height == roi[3] + 2 * offset
+
+    @pytest.mark.parametrize(["image_dim", "roi", "offset"], [
+        # Roi shrink to minimum
+        ((512, 512), (40, 40, 20, 20), -10),
+        # Roi shrink below minimum
+        ((512, 512), (40, 40, 20, 20), -35),
+        # Roi expanded beyond left
+        ((512, 1024), (0, 64, 256, 128), 10),
+        # Roi expanded beyond right
+        ((512, 1024), (256, 64, 256, 128), 10),
+        # Roi expanded beyond top
+        ((1024, 512), (64, 0, 128, 256), 10),
+        # Roi expanded beyond bottom
+        ((1024, 512), (64, 256, 128, 256), 10),
+        # Roi expanded beyond left and right
+        ((512, 1024), (0, 64, 512, 128), 10),
+        # Roi expanded beyond top and bottom
+        ((1024, 512), (64, 0, 128, 512), 10),
+        # Roi expanded beyond top, left, bottom and right
+        ((512, 512), (0, 0, 512, 512), 10),
+    ])
+    def test_adjust_roi_boundary_conditions(self, image_dim, roi, offset):
+        w, h = image_dim
+        image = np.zeros((h, w, 3), dtype=np.uint8)
+
+        new_x, new_y, new_width, new_height = adjust_roi(image, roi, offset)
+
+        assert 0 <= new_x < w, f"{roi} x should be expanded by {offset} within image width"
+        assert 0 <= new_y < h, f"{roi} y should be expanded by {offset} within image width"
+        assert 1 <= new_width <= w, f"{roi} width should be at least 1 and within image width"
+        assert 1 <= new_height <= h, f"{roi} width should be at least 1 and within image width"
+        assert 1 <= new_x + new_width <= w, f"{roi} width should be expanded by {offset} within image width"
+        assert 1 <= new_y + new_height <= h, f"{roi} height should be expanded by {offset} within image width"
+
+    @pytest.mark.parametrize(["image_dim", "roi", "offset"], [
+        # Roi no change
+        ((512, 512), (64, 64, 128, 128), 0),
+        # Roi expanded within image boundaries
+        ((512, 512), (64, 64, 128, 128), 10),
+        # Roi shrunk within image boundaries
+        ((512, 512), (64, 64, 128, 128), -10),
+    ])
+    def test_adjust_image_roi_within_boundaries(self, image_dim, roi, offset):
+        w, h = image_dim
+
+        image_roi = ImageROI()
+        image_roi.roi.pos.x, image_roi.roi.pos.y = roi[0], roi[1]
+        image_roi.roi.width, image_roi.roi.height = roi[2], roi[3]
+
+        image = np.zeros((h, w, 3), dtype=np.uint8)
+
+        adjust_image_roi(image, image_roi, offset)
+
+        assert image_roi.roi.pos.x == roi[0] - offset
+        assert image_roi.roi.pos.y == roi[1] - offset
+        assert image_roi.roi.width == roi[2] + 2 * offset
+        assert image_roi.roi.height == roi[3] + 2 * offset
+
+    @pytest.mark.parametrize(["image_dim", "roi", "offset"], [
+        # Roi shrink to minimum
+        ((512, 512), (40, 40, 20, 20), -10),
+        # Roi shrink below minimum
+        ((512, 512), (40, 40, 20, 20), -35),
+        # Roi expanded beyond left
+        ((512, 1024), (0, 64, 256, 128), 10),
+        # Roi expanded beyond right
+        ((512, 1024), (256, 64, 256, 128), 10),
+        # Roi expanded beyond top
+        ((1024, 512), (64, 0, 128, 256), 10),
+        # Roi expanded beyond bottom
+        ((1024, 512), (64, 256, 128, 256), 10),
+        # Roi expanded beyond left and right
+        ((512, 1024), (0, 64, 512, 128), 10),
+        # Roi expanded beyond top and bottom
+        ((1024, 512), (64, 0, 128, 512), 10),
+        # Roi expanded beyond top, left, bottom and right
+        ((512, 512), (0, 0, 512, 512), 10),
+    ])
+    def test_adjust_image_roi_boundary_conditions(self, image_dim, roi, offset):
+        w, h = image_dim
+        offset = offset
+
+        image_roi = ImageROI()
+        image_roi.roi.pos.x, image_roi.roi.pos.y = roi[0], roi[1]
+        image_roi.roi.width, image_roi.roi.height = roi[2], roi[3]
+
+        image = np.zeros((h, w, 3), dtype=np.uint8)
+
+        adjust_image_roi(image, image_roi, offset)
+
+        assert 0 <= image_roi.roi.pos.x <= w, f"{roi} x should be expanded by {offset} within image width"
+        assert 0 <= image_roi.roi.pos.y <= h, f"{roi} y should be expanded by {offset} within image width"
+        assert 1 <= image_roi.roi.width <= w, f"{roi} width should be at least 1 and within image width"
+        assert 1 <= image_roi.roi.height <= h, f"{roi} width should be at least 1 and within image width"
+        assert 1 <= image_roi.roi.pos.x + image_roi.roi.width <= w, f"{roi} width should be expanded by {offset} within image width"
+        assert 1 <= image_roi.roi.pos.y + image_roi.roi.height <= h, f"{roi} height should be expanded by {offset} within image width"
+
+    def test_adjust_mask_expand_empty_mask(self):
+        mask = np.empty((0, 0), dtype=np.uint8)
+        new_mask = adjust_mask(mask, 1, fill_value=0)
+        assert np.all(new_mask == 0)
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + 2)
+
+    def test_adjust_mask_expand_empty_mask_with_fill(self):
+        mask = np.empty((0, 0), dtype=np.uint8)
+        new_mask = adjust_mask(mask, 1, fill_value=1)
+        assert np.all(new_mask == 1)
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + 2)
+
+    def test_adjust_mask_shrink_empty_mask(self):
+        mask = np.empty((0, 0), dtype=np.uint8)
+        new_mask = adjust_mask(mask, -1, fill_value=0)
+        assert np.all(new_mask == 0)
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]))
+
+    def test_adjust_mask_unchanged_zero_mask(self):
+        mask = np.zeros((512, 512), dtype=np.uint8)
+        new_mask = adjust_mask(mask, 0, fill_value=0)
+        assert np.all(new_mask == 0)
+        assert np.all(new_mask.shape[:2] == mask.shape[:2])
+
+    def test_adjust_mask_expand_zero_mask(self):
+        mask = np.zeros((512, 512), dtype=np.uint8)
+        new_mask = adjust_mask(mask, 10, fill_value=0)
+        assert np.all(new_mask == 0)
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + 20)
+
+    def test_adjust_mask_shrink_zero_mask(self):
+        mask = np.zeros((512, 512), dtype=np.uint8)
+        new_mask = adjust_mask(mask, -10, fill_value=0)
+        assert np.all(new_mask == 0)
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) - 20)
+
+    def test_adjust_mask_unchanged_random_mask(self):
+        mask = np.random.randint(0, 2, size=(512, 512), dtype=np.uint8)
+        new_mask = adjust_mask(mask, 0, fill_value=0)
+        assert np.array_equal(mask, new_mask)
+        assert np.all(new_mask.shape[:2] == mask.shape[:2])
+
+    def test_adjust_mask_expand_random_mask(self):
+        offset = 10
+        fill = 0
+        mask = np.random.randint(0, 2, size=(512, 512), dtype=np.uint8)
+        new_mask = adjust_mask(mask, 10, fill_value=fill)
+        assert np.array_equal(
+            new_mask[offset:offset + mask.shape[0], offset:offset + mask.shape[1]],
+            mask
+        )
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + 20)
+        # Newly added areas should be filled with fill
+        assert np.all(new_mask[0:offset, :] == fill)  # Top
+        assert np.all(new_mask[:, 0:offset] == fill)  # Left
+        assert np.all(new_mask[-offset:, :] == fill)  # Bottom
+        assert np.all(new_mask[:, -offset:] == fill)  # Right
+
+    def test_adjust_mask_shrink_random_mask(self):
+        offset = -10
+        mask = np.random.randint(0, 2, size=(512, 512), dtype=np.uint8)
+        new_mask = adjust_mask(mask, offset, fill_value=0)
+
+        abs_offset = abs(offset)
+        expected_slice = (
+            slice(abs_offset, mask.shape[0] - abs_offset),
+            slice(abs_offset, mask.shape[1] - abs_offset)
+        )
+        assert np.array_equal(new_mask, mask[expected_slice])
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) - 20)
