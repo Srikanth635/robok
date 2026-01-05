@@ -14,13 +14,17 @@ import numpy as np
 from robokudo.utils.transform import get_rotation_matrix_from_q
 
 
-def intersection_point(P1, P2, t):
+def intersection_point(
+        point1: tuple[float, float, float],
+        point2: tuple[float, float, float],
+        t: float
+) -> tuple[float, float, float]:
     """Calculate point along line segment using parameter t.
 
-    :param P1: Start point (x,y,z)
-    :type P1: tuple
-    :param P2: End point (x,y,z)
-    :type P2: tuple
+    :param point1: Start point (x,y,z)
+    :type point1: tuple
+    :param point2: End point (x,y,z)
+    :type point2: tuple
     :param t: Interpolation parameter [0,1]
     :type t: float
     :return: Interpolated point (x,y,z)
@@ -37,15 +41,18 @@ def intersection_point(P1, P2, t):
     .. note::
         Uses linear interpolation: P = P1 + t*(P2 - P1)
     """
-    x1, y1, z1 = P1
-    x2, y2, z2 = P2
+    x1, y1, z1 = point1
+    x2, y2, z2 = point2
     x = x1 + t * (x2 - x1)
     y = y1 + t * (y2 - y1)
     z = z1 + t * (z2 - z1)
     return (x, y, z)
 
 
-def distance(point1, point2):
+def distance(
+        point1: tuple[float, float, float],
+        point2: tuple[float, float, float]
+) -> float:
     """Calculate Euclidean distance between two 3D points.
 
     :param point1: First point (x,y,z)
@@ -68,17 +75,21 @@ def distance(point1, point2):
     return ((x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2) ** 0.5
 
 
-def intersecting_spheres(P1, P2, spheres):
+def intersecting_spheres(
+        point1: tuple[float, float, float],
+        point2: tuple[float, float, float],
+        spheres: tuple[str, tuple[float, float, float], float]
+) -> list[tuple[float, str, tuple[float, float, float], float, tuple[float, float, float]]]:
     """
     Check where the first intersection between the line segment described by P1 and P2
     and the spheres in our parameters happens.
 
     Spheres must be a list of triples (name, center, radius)
 
-    :param P1: Start point of the line segment (x, y, z).
-    :type P1: tuple
-    :param P2: End point of the line segment (x, y, z).
-    :type P2: tuple
+    :param point1: Start point of the line segment (x, y, z).
+    :type point1: tuple
+    :param point2: End point of the line segment (x, y, z).
+    :type point2: tuple
     :param spheres: List of tuples (name, center, radius) where center is a tuple (x, y, z).
     :type spheres: list
     :return: List of tuples (dist to P1, name, center, radius, first_intersection_from_P1).
@@ -103,8 +114,8 @@ def intersecting_spheres(P1, P2, spheres):
 
     for name, C, r in spheres:
         # Extract coordinates
-        x1, y1, z1 = P1
-        x2, y2, z2 = P2
+        x1, y1, z1 = point1
+        x2, y2, z2 = point2
         cx, cy, cz = C
 
         # Coefficients for the quadratic equation
@@ -124,8 +135,8 @@ def intersecting_spheres(P1, P2, spheres):
             t = min(t1, t2) if (0 <= t1 <= 1) or (0 <= t2 <= 1) else None
 
             if t is not None:
-                intersection = intersection_point(P1, P2, t)
-                dist = distance(P1, intersection)
+                intersection = intersection_point(point1, point2, t)
+                dist = distance(point1, intersection)
                 intersections.append((dist, name, C, r, intersection))
 
     # Sort by distance
@@ -134,17 +145,22 @@ def intersecting_spheres(P1, P2, spheres):
     return intersections
 
 
-def does_line_intersect_sphere(P1, P2, C, r):
+def does_line_intersect_sphere(
+        point1: tuple[float, float, float],
+        point2: tuple[float, float, float],
+        sphere_center: tuple[float, float, float],
+        sphere_radius: float
+) -> bool:
     """Test if line segment intersects sphere.
 
-    :param P1: Line segment start point (x,y,z)
-    :type P1: tuple
-    :param P2: Line segment end point (x,y,z)
-    :type P2: tuple
-    :param C: Sphere center point (x,y,z)
-    :type C: tuple
-    :param r: Sphere radius
-    :type r: float
+    :param point1: Line segment start point (x,y,z)
+    :type point1: tuple
+    :param point2: Line segment end point (x,y,z)
+    :type point2: tuple
+    :param sphere_center: Sphere center point (x,y,z)
+    :type sphere_center: tuple
+    :param sphere_radius: Sphere radius
+    :type sphere_radius: float
     :return: True if line segment intersects sphere
     :rtype: bool
 
@@ -152,24 +168,36 @@ def does_line_intersect_sphere(P1, P2, C, r):
 
     .. code-block:: python
 
-        P1 = (0, 0, 0)
-        P2 = (1, 1, 1)
-        C = (0.5, 0.5, 0.5)
-        r = 0.1
-        intersects = does_line_intersect_sphere(P1, P2, C, r)
+        point1 = (0, 0, 0)
+        point2 = (1, 1, 1)
+        sphere_center = (0.5, 0.5, 0.5)
+        sphere_radius = 0.1
+        intersects = does_line_intersect_sphere(point1, point2, sphere_center, sphere_radius)
 
     .. note::
         Uses quadratic equation to find intersection points
     """
-    # Extract coordinates
-    x1, y1, z1 = P1
-    x2, y2, z2 = P2
-    cx, cy, cz = C
+    if sphere_radius < 0:
+        raise ValueError("Sphere radius must be positive")
+    if point1 == point2:
+        if sphere_center == point1:
+            return True
+        return distance(point1, point2) < sphere_radius
+    if distance(point1, sphere_center) < sphere_radius and distance(point2, sphere_center) < sphere_radius:
+        # Line segment is entirely inside the sphere
+        return True
+
+    p1 = np.array(point1, dtype=np.float32)
+    p2 = np.array(point2, dtype=np.float32)
+    center = np.array(sphere_center, dtype=np.float32)
+
+    dp = p2 - p1
+    d1 = p1 - center
 
     # Coefficients for the quadratic equation
-    a = (x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2
-    b = 2 * ((x2 - x1) * (x1 - cx) + (y2 - y1) * (y1 - cy) + (z2 - z1) * (z1 - cz))
-    c = cx ** 2 + cy ** 2 + cz ** 2 + x1 ** 2 + y1 ** 2 + z1 ** 2 - 2 * (cx * x1 + cy * y1 + cz * z1) - r ** 2
+    a = float(np.sum((p2 - p1) ** 2))
+    b = float(2 * np.sum(dp * d1))
+    c = float(np.sum(center ** 2) + np.sum(p1 ** 2) - 2 * np.sum(center * p1) - sphere_radius ** 2)
 
     # Discriminant
     delta = b ** 2 - 4 * a * c
@@ -207,7 +235,12 @@ def compute_direction_vector_angle(direction_vector: np.ndarray,
     return ang
 
 
-def intersecting_cuboids(P1, P2, cuboids):
+def intersecting_cuboids(
+        point1: tuple[float, float, float],
+        point2: tuple[float, float, float],
+        cuboids: list[
+            tuple[str, tuple[float, float, float], tuple[float, float, float, float], tuple[float, float, float]]]
+) -> list[tuple[float, str, np.ndarray, np.ndarray, np.ndarray]]:
     """
     Check where the first intersection between the line segment described by P1 and P2
     and the cuboids in our parameters happens. The intersection problem is solved using the slab method (see
@@ -215,16 +248,16 @@ def intersecting_cuboids(P1, P2, cuboids):
 
     Cuboids must be a list of tuples (name, position, orientation, size)
 
-    :param P1: Start point of the line segment (x, y, z).
-    :param P2: End point of the line segment (x, y, z).
+    :param point1: Start point of the line segment (x, y, z).
+    :param point2: End point of the line segment (x, y, z).
     :param cuboids: List of tuples (name, position, orientation, size) where position is a tuple (x, y, z),
                      orientation is a tuple (x, y, z, w) representing a quaternion, and size is a tuple (width, height, depth).
 
     :return: List of tuples (dist to P1, name, cuboid_min, cuboid_max, first_intersection_from_P1).
     """
     intersections = []
-    P1 = np.array(P1, dtype=float)
-    P2 = np.array(P2, dtype=float)
+    point1 = np.array(point1, dtype=float)
+    point2 = np.array(point2, dtype=float)
 
     for name, cuboid_position, cuboid_orientation, cuboid_size in cuboids:
         cuboid_position = np.array(cuboid_position, dtype=float)
@@ -239,8 +272,8 @@ def intersecting_cuboids(P1, P2, cuboids):
 
         # Transform P1 and P2 into cuboid local space
         # This helps, because we dont need to transform the cuboid based on its orientation, but only the line segment
-        P1_local = rot_inv @ (P1 - cuboid_position)
-        P2_local = rot_inv @ (P2 - cuboid_position)
+        P1_local = rot_inv @ (point1 - cuboid_position)
+        P2_local = rot_inv @ (point2 - cuboid_position)
         direction_local = P2_local - P1_local
 
         # avoid division by zero
@@ -261,7 +294,7 @@ def intersecting_cuboids(P1, P2, cuboids):
         if t_enter <= t_exit and 0 <= t_enter <= 1:
             intersection_local = intersection_point(P1_local, P2_local, t_enter)
             intersection_world = rot @ intersection_local + cuboid_position
-            dist = distance(P1, intersection_world)
+            dist = distance(point1, intersection_world)
 
             # Compute world-space AABB bounds for output
             # Useful for output annotator struct visualization
