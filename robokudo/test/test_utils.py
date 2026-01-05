@@ -98,11 +98,6 @@ class DummyBehaviour(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS
 
 
-@pytest.fixture
-def image():
-    return np.zeros((100, 100), dtype=np.uint8)  # Create a 100x100 black image
-
-
 class TestUtils(object):
     def test_find_going_upwards_type(self, function_setup):
         leaf_behaviour = DummyBehaviour("Behaviour")
