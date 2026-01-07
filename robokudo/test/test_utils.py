@@ -453,19 +453,19 @@ class TestUtils(object):
 
     @pytest.mark.parametrize(["image_dim_xy", "crop_xy", "crop_wh", "expected_yx_shape"], [
         # Crop exceeds image boundaries right and bottom
-        ((256, 256), ((0, 0), (257, 257), (256, 256))),
+        ((256, 256), (0, 0), (257, 257), (256, 256)),
         # Image is same size as crop (valid)
-        ((256, 256), ((0, 0), (256, 256), (256, 256))),
+        ((256, 256), (0, 0), (256, 256), (256, 256)),
         # Image is larger than crop (valid)
-        ((256, 256), ((128, 128), (64, 64), (64, 64))),
+        ((256, 256), (128, 128), (64, 64), (64, 64)),
         # Crop exceeds image boundaries right
-        ((256, 256), ((128, 128), (256, 64), (64, 128))),
+        ((256, 256), (128, 128), (256, 64), (64, 128)),
         # Crop exceeds image boundaries bottom
-        ((256, 256), ((128, 128), (64, 256), (128, 64))),
+        ((256, 256), (128, 128), (64, 256), (128, 64)),
         # Crop exceeds image boundaries left
-        ((256, 256), ((-1, 128), (64, 256), (128, 63))),
+        ((256, 256), (-1, 128), (64, 256), (128, 63)),
         # Crop exceeds image boundaries top
-        ((256, 256), ((128, -1), (256, 64), (63, 128)))
+        ((256, 256), (128, -1), (256, 64), (63, 128))
     ])
     def test_crop_image(self, image_dim_xy, crop_xy, crop_wh, expected_yx_shape):
         image = np.zeros((image_dim_xy[0], image_dim_xy[1], 3), np.uint8)
@@ -577,19 +577,19 @@ class TestUtils(object):
         assert np.sum(modified_image != 0) == expected_points, f"Expected {expected_points} pixels to be set"
         assert image.shape == modified_image.shape, "Image shape changed"
 
-    @pytest.mark.parametrize(["points"], [
+    @pytest.mark.parametrize("points", [
         # Valid boundingRect
-        (np.array([(128, 128), (192, 192)])),
+        np.array([(128, 128), (192, 192)]),
         # Invalid x
-        (np.array([(-4096, 128), (128, 128)])),
+        np.array([(-4096, 128), (128, 128)]),
         # Invalid y
-        (np.array([(128, -4096), (128, 128)])),
+        np.array([(128, -4096), (128, 128)]),
         # Invalid w
-        (np.array([(0, 0), (4096, 128)])),
+        np.array([(0, 0), (4096, 128)]),
         # Invalid h
-        (np.array([(0, 0), (128, 4096)])),
+        np.array([(0, 0), (128, 4096)]),
         # All Invalid
-        (np.array([(-4096, -4096), (4096, 4096)]))
+        np.array([(-4096, -4096), (4096, 4096)])
     ])
     def test_clamp_bounding_rect(self, points):
         image_width = 512
