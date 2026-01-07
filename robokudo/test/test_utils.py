@@ -917,6 +917,10 @@ class TestUtils(object):
         assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) - 20)
 
     @pytest.mark.parametrize(["point1", "point2", "t", "expected_result"], [
+        # Validate interpolation
+        ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 0.25, (1.25, 1.25, 1.25)),
+        ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 0.5, (1.5, 1.5, 1.5)),
+        ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 0.75, (1.75, 1.75, 1.75)),
         # point1 == point2
         ((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.5, (1.0, 1.0, 1.0)),
         # t==0 => return point1
