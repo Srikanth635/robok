@@ -86,26 +86,26 @@ class BaseSemanticMap:
             marker.type = Marker.CUBE
             marker.action = Marker.ADD
 
-            marker.pose.position.x = entry.position_x
-            marker.pose.position.y = entry.position_y
-            marker.pose.position.z = entry.position_z
-            marker.pose.orientation.x = entry.orientation_x
-            marker.pose.orientation.y = entry.orientation_y
-            marker.pose.orientation.z = entry.orientation_z
-            marker.pose.orientation.w = entry.orientation_w
+            marker.pose.position.x = float(entry.position_x)
+            marker.pose.position.y = float(entry.position_y)
+            marker.pose.position.z = float(entry.position_z)
+            marker.pose.orientation.x = float(entry.orientation_x)
+            marker.pose.orientation.y = float(entry.orientation_y)
+            marker.pose.orientation.z = float(entry.orientation_z)
+            marker.pose.orientation.w = float(entry.orientation_w)
 
             # Set color: default dark blue, switch to highlight color if intersected/highlighted
             if name in highlighted:
                 r, g, b = highlight_color
             else:
                 r, g, b = default_color
-            marker.color.r = r
-            marker.color.g = g
-            marker.color.b = b
+            marker.color.r = float(r)
+            marker.color.g = float(g)
+            marker.color.b = float(b)
             marker.color.a = 0.5
-            marker.scale.x = entry.x_size
-            marker.scale.y = entry.y_size
-            marker.scale.z = entry.z_size
+            marker.scale.x = float(entry.x_size)
+            marker.scale.y = float(entry.y_size)
+            marker.scale.z = float(entry.z_size)
             marker.ns = f"SemanticMap-{name}"
             vis_marker.markers.append(marker)
 
@@ -114,7 +114,7 @@ class BaseSemanticMap:
             text_marker.id = 1
             text_marker.text = name
             text_marker.type = Marker.TEXT_VIEW_FACING
-            text_marker.color.a = 1
+            text_marker.color.a = float(1)
             text_marker.pose = marker.pose
             text_marker.scale.z = 0.08
             text_marker.ns = f"SemanticMap-{name}"
