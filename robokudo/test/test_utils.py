@@ -742,41 +742,30 @@ class TestUtils(object):
         assert 1 <= image_roi.roi.pos.x + image_roi.roi.width <= w, f"{roi} width should be expanded by {offset} within image width"
         assert 1 <= image_roi.roi.pos.y + image_roi.roi.height <= h, f"{roi} height should be expanded by {offset} within image width"
 
-    def test_adjust_mask_expand_empty_mask(self):
-        mask = np.empty((0, 0), dtype=np.uint8)
-        new_mask = adjust_mask(mask, 1, fill_value=0)
-        assert np.all(new_mask == 0)
-        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + 2)
-
-    def test_adjust_mask_expand_empty_mask_with_fill(self):
-        mask = np.empty((0, 0), dtype=np.uint8)
-        new_mask = adjust_mask(mask, 1, fill_value=1)
-        assert np.all(new_mask == 1)
-        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + 2)
+    @pytest.mark.parametrize(["mask", "offset", "fill_value"], [
+        # Unchanged empty mask
+        (np.empty((0, 0), dtype=np.uint8), 0, 0),
+        # Expand empty mask without fill
+        (np.empty((0, 0), dtype=np.uint8), 1, 0),
+        # Expand empty mask with fill
+        (np.empty((0, 0), dtype=np.uint8), 1, 1),
+        # Unchanged zero mask
+        (np.zeros((512, 512), dtype=np.uint8), 0, 0),
+        # Expand zero mask without
+        (np.zeros((512, 512), dtype=np.uint8), 10, 0),
+        # Shrink zero mask without
+        (np.zeros((512, 512), dtype=np.uint8), -10, 0),
+    ])
+    def test_adjust_mask(self, mask, offset, fill_value):
+        new_mask = adjust_mask(mask, offset, fill_value=fill_value)
+        assert np.all(new_mask == fill_value)
+        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + (offset * 2))
 
     def test_adjust_mask_shrink_empty_mask(self):
         mask = np.empty((0, 0), dtype=np.uint8)
         new_mask = adjust_mask(mask, -1, fill_value=0)
         assert np.all(new_mask == 0)
         assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]))
-
-    def test_adjust_mask_unchanged_zero_mask(self):
-        mask = np.zeros((512, 512), dtype=np.uint8)
-        new_mask = adjust_mask(mask, 0, fill_value=0)
-        assert np.all(new_mask == 0)
-        assert np.all(new_mask.shape[:2] == mask.shape[:2])
-
-    def test_adjust_mask_expand_zero_mask(self):
-        mask = np.zeros((512, 512), dtype=np.uint8)
-        new_mask = adjust_mask(mask, 10, fill_value=0)
-        assert np.all(new_mask == 0)
-        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + 20)
-
-    def test_adjust_mask_shrink_zero_mask(self):
-        mask = np.zeros((512, 512), dtype=np.uint8)
-        new_mask = adjust_mask(mask, -10, fill_value=0)
-        assert np.all(new_mask == 0)
-        assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) - 20)
 
     def test_adjust_mask_unchanged_random_mask(self):
         mask = np.random.randint(0, 2, size=(512, 512), dtype=np.uint8)
