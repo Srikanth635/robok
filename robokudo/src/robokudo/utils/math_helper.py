@@ -41,6 +41,9 @@ def intersection_point(
     .. note::
         Uses linear interpolation: P = P1 + t*(P2 - P1)
     """
+    if t < 0 or t > 1:
+        raise ValueError('t must be between 0 and 1')
+
     x1, y1, z1 = point1
     x2, y2, z2 = point2
     x = x1 + t * (x2 - x1)
