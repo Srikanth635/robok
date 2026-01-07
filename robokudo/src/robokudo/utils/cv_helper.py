@@ -204,6 +204,8 @@ def draw_rectangle_around_center(binary_image: npt.NDArray, x: int, y: int, widt
     :return: Image with drawn rectangle
     :rtype: npt.NDArray
     """
+    if width <= 0 or height <= 0:
+        return binary_image
     # Consider x and y as the center point of the interest and draw rectangle around it
     center = (int(x), int(y))  # Cast to int for safety
     pt1 = (center[0] - width // 2, center[1] - height // 2)
