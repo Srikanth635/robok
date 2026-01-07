@@ -1,4 +1,5 @@
 import copy
+import math
 
 import numpy as np
 import open3d as o3d
@@ -20,7 +21,7 @@ from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
-from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point
+from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance
 
 
 @pytest.fixture(scope=u'module')
@@ -939,6 +940,19 @@ class TestUtils(object):
     ])
     def test_intersection_point_invalid_t(self, point1, point2, t, expected_result):
         assert pytest.raises(ValueError, intersection_point, point1, point2, t)
+
+    @pytest.mark.parametrize(["point1", "point2", "expected_distance"], [
+        # point1 == point2
+        ((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.0),
+        # point1 < point2
+        ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), math.sqrt(3)),
+        # point1 > point2
+        ((1.0, 1.0, 1.0), (0.0, 0.0, 0.0), math.sqrt(3)),
+        # point1 == point2 == (0.0, 0.0, 0.0)
+        ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0)
+    ])
+    def test_distance(self, point1, point2, expected_distance):
+        assert distance(point1, point2) == expected_distance
 
     @pytest.mark.parametrize(
         ["point1", "point2", "sphere_center", "sphere_radius", "intersects"],
