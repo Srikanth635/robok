@@ -451,78 +451,26 @@ class TestUtils(object):
 
         assert np.array_equal(mask, resized_mask)
 
-    def test_crop_image(self):
-        """
-
-        Cases:
-        1. Image is smaller than crop
-        2. Image is larger than crop
-        3. Image has same size as crop
-        """
-
-        cases = [
-            # Crop exceeds image boundaries right and bottom
-            {
-                "image": (256, 256),
-                "xy": (0, 0),
-                "wh": (257, 257),
-                "expected_result": (256, 256)
-            },
-            # Image is same size as crop (valid)
-            {
-                "image": (256, 256),
-                "xy": (0, 0),
-                "wh": (256, 256),
-                "expected_result": (256, 256)
-            },
-            # Image is larger than crop (valid)
-            {
-                "image": (256, 256),
-                "xy": (128, 128),
-                "wh": (64, 64),
-                "expected_result": (64, 64)
-            },
-            # Crop exceeds image boundaries right
-            {
-                "image": (256, 256),
-                "xy": (128, 128),
-                "wh": (256, 64),
-                "expected_result": (64, 128)  # yx
-            },
-            # Crop exceeds image boundaries bottom
-            {
-                "image": (256, 256),
-                "xy": (128, 128),
-                "wh": (64, 256),
-                "expected_result": (128, 64)  # yx
-            },
-            # Crop exceeds image boundaries left
-            {
-                "image": (256, 256),
-                "xy": (-1, 128),
-                "wh": (64, 256),
-                "expected_result": (128, 63)  # yx
-            },
-            # Crop exceeds image boundaries top
-            {
-                "image": (256, 256),
-                "xy": (128, -1),
-                "wh": (256, 64),
-                "expected_result": (63, 128)  # yx
-            },
-        ]
-
-        for case in cases:
-            dim_xy = case["image"]
-            crop_xy = case["xy"]
-            crop_wh = case["wh"]
-
-            image = np.zeros((dim_xy[0], dim_xy[1], 3), np.uint8)
-            cropped_image = crop_image(image.copy(), crop_xy, crop_wh)
-
-            result_shape = cropped_image.shape[:2]
-            assert result_shape == case[
-                "expected_result"], f"Image should be cropped to {case['expected_result']}, but got {result_shape}"
+    @pytest.mark.parametrize(["image_dim_xy", "crop_xy", "crop_wh", "expected_yx_shape"], [
+        # Crop exceeds image boundaries right and bottom
+        ((256, 256), ((0, 0), (257, 257), (256, 256))),
+        # Image is same size as crop (valid)
+        ((256, 256), ((0, 0), (256, 256), (256, 256))),
+        # Image is larger than crop (valid)
+        ((256, 256), ((128, 128), (64, 64), (64, 64))),
+        # Crop exceeds image boundaries right
+        ((256, 256), ((128, 128), (256, 64), (64, 128))),
+        # Crop exceeds image boundaries bottom
+        ((256, 256), ((128, 128), (64, 256), (128, 64))),
+        # Crop exceeds image boundaries left
+        ((256, 256), ((-1, 128), (64, 256), (128, 63))),
+        # Crop exceeds image boundaries top
+        ((256, 256), ((128, -1), (256, 64), (63, 128)))
+    ])
+    def test_crop_image(self, image_dim_xy, crop_xy, crop_wh, expected_yx_shape):
+        image = np.zeros((image_dim_xy[0], image_dim_xy[1], 3), np.uint8)
+        cropped_image = crop_image(image.copy(), crop_xy, crop_wh)
+        assert cropped_image.shape[:2] == expected_yx_shape
 
     @pytest.mark.parametrize("scale_factor", [
         (1, 1),  # No scaling
@@ -561,179 +509,123 @@ class TestUtils(object):
         assert np.all(scaled_coordinates == (coordinates[0] * scalex, coordinates[
             1] * scaley)), f"Coordinates should be scaled to {scalex}, {scaley}"
 
-    def test_get_hsv_for_rgb_color(self):
-        cases = [
-            # All cannels the same
-            {
-                "rgb": (0, 0, 0),
-                "hsv": (0, 0, 0)
-            },
-            {
-                "rgb": (255, 255, 255),
-                "hsv": (0, 0, 255)
-            },
-            {
-                "rgb": (int(255 / 2), int(255 / 2), int(255 / 2)),
-                "hsv": (0, 0, int(255 / 2))
-            },
-            # Only red
-            {
-                "rgb": (255, 0, 0),
-                "hsv": (0, 255, 255)
-            },
-            # Only green
-            {
-                "rgb": (0, 255, 0),
-                "hsv": (85, 255, 255)
-            },
-            # Only blue
-            {
-                "rgb": (0, 0, 255),
-                "hsv": (171, 255, 255)
-            }
-        ]
+    @pytest.mark.parametrize(["rgb", "hsv"], [
+        # All cannels the same
+        ((0, 0, 0), (0, 0, 0)),
+        ((255, 255, 255), (0, 0, 255)),
+        ((int(255 / 2), int(255 / 2), int(255 / 2)), (0, 0, int(255 / 2))),
+        # Only red
+        ((255, 0, 0), (0, 255, 255)),
+        # Only green
+        ((0, 255, 0), (85, 255, 255)),
+        # Only blue
+        ((0, 0, 255), (171, 255, 255))
+    ])
+    def test_get_hsv_for_rgb_color(self, rgb, hsv):
+        hsv_from_rgb = get_hsv_for_rgb_color(rgb)
+        assert np.all(hsv == hsv_from_rgb)
 
-        for case in cases:
-            hsv = get_hsv_for_rgb_color(case["rgb"])
-            assert np.all(hsv == case["hsv"]), f"Expected HSV {case['hsv']} but got {hsv}"
+    @pytest.mark.parametrize(["bgr", "hsv"], [
+        # All cannels the same
+        ((0, 0, 0), (0, 0, 0)),
+        ((255, 255, 255), (0, 0, 255)),
+        ((int(255 / 2), int(255 / 2), int(255 / 2)), (0, 0, int(255 / 2))),
+        # Only red
+        ((0, 0, 255), (0, 255, 255)),
+        # Only green
+        ((0, 255, 0), (85, 255, 255)),
+        # Only blue
+        ((255, 0, 0), (171, 255, 255))
+    ])
+    def test_get_hsv_for_bgr_color(self, bgr, hsv):
+        hsv_from_bgr = get_hsv_for_bgr_color(bgr)
+        assert np.all(hsv == hsv_from_bgr)
 
-    def test_get_hsv_for_bgr_color(self):
-        cases = [
-            # All cannels the same
-            {
-                "bgr": (0, 0, 0),
-                "hsv": (0, 0, 0)
-            },
-            {
-                "bgr": (255, 255, 255),
-                "hsv": (0, 0, 255)
-            },
-            {
-                "bgr": (int(255 / 2), int(255 / 2), int(255 / 2)),
-                "hsv": (0, 0, int(255 / 2))
-            },
-            # Only red
-            {
-                "bgr": (0, 0, 255),
-                "hsv": (0, 255, 255)
-            },
-            # Only green
-            {
-                "bgr": (0, 255, 0),
-                "hsv": (85, 255, 255)
-            },
-            # Only green
-            {
-                "bgr": (255, 0, 0),
-                "hsv": (171, 255, 255)
-            }
-        ]
+    @pytest.mark.parametrize(["center", "size", "expected_points"], [
+        # Entire image rectangle
+        ((256, 256), (512, 512), (512 * 512)),
+        # Rectangle larger than image
+        ((256, 256), (513, 513), (512 * 512)),
+        # Zero width rectangle
+        ((256, 256), (0, 128), 0),
+        # Zero height rectangle
+        ((256, 256), (128, 0), 0),
+        # Zero width and height rectangle
+        ((256, 256), (0, 0), 0),
+        # One width and height rectangle
+        ((256, 256), (1, 1), 1),
+        # Even width and height rectangle (center pixel has to be added)
+        ((256, 256), (128, 128), (129 * 129)),
+        # Even width and height rectangle (center pixel possible)
+        ((256, 256), (127, 127), (127 * 127)),
+        # Even width and height with center outside image boundaries
+        ((513, 513), (128, 128), ((128 / 2) - 1) * ((128 / 2) - 1)),  # Added center row/col outside of image
+        # Uneven width and height with center outside image boundaries
+        ((513, 513), (127, 127), ((127 // 2) - 1) * ((127 // 2) - 1)),  # Center row/col outside of image
+        # Even width and height with center outside image boundaries
+        ((-1, -1), (128, 128), ((128 / 2) * (128 / 2))),  # Added center row/col outside of image
+        # Uneven width and height with center outside image boundaries
+        ((-1, -1), (127, 127), (127 // 2) * (127 // 2)),  # Center row/col outside of image
+    ])
+    def test_draw_rectangle_around_center(self, center, size, expected_points):
+        x, y = center
+        w, h = size
 
-        for case in cases:
-            hsv = get_hsv_for_bgr_color(case["bgr"])
-            assert np.all(hsv == case["hsv"]), f"Expected HSV {case['hsv']} but got {hsv}"
+        image = np.zeros((512, 512, 3), dtype=np.uint8)
+        modified_image = draw_rectangle_around_center(image, x, y, w, h, value=(255, 0, 0))
 
-    def test_draw_rectangle_around_center(self):
-        color = (255, 0, 0)
+        assert np.sum(modified_image != 0) == expected_points, f"Expected {expected_points} pixels to be set"
+        assert image.shape == modified_image.shape, "Image shape changed"
 
-        cases = [
-            # Entire image rectangle
-            {"center": (256, 256), "size": (512, 512), "expected_points": (512 * 512)},
-            # Rectangle larger than image
-            {"center": (256, 256), "size": (513, 513), "expected_points": (512 * 512)},
-            # Zero width rectangle
-            {"center": (256, 256), "size": (0, 128), "expected_points": 0},
-            # Zero height rectangle
-            {"center": (256, 256), "size": (128, 0), "expected_points": 0},
-            # Zero width and height rectangle
-            {"center": (256, 256), "size": (0, 0), "expected_points": 0},
-            # One width and height rectangle
-            {"center": (256, 256), "size": (1, 1), "expected_points": 1},
-            # Even width and height rectangle (center pixel has to be added)
-            {"center": (256, 256), "size": (128, 128), "expected_points": (129 * 129)},
-            # Even width and height rectangle (center pixel possible)
-            {"center": (256, 256), "size": (127, 127), "expected_points": (127 * 127)},
-            # Even width and height with center outside image boundaries
-            {"center": (513, 513), "size": (128, 128),
-             "expected_points": ((128 / 2) - 1) * ((128 / 2) - 1)},  # Added center row/col outside of image
-            # Uneven width and height with center outside image boundaries
-            {"center": (513, 513), "size": (127, 127),
-             "expected_points": ((127 // 2) - 1) * ((127 // 2) - 1)},  # Center row/col outside of image
-            # Even width and height with center outside image boundaries
-            {"center": (-1, -1), "size": (128, 128),
-             "expected_points": ((128 / 2) * (128 / 2))},  # Added center row/col outside of image
-            # Uneven width and height with center outside image boundaries
-            {"center": (-1, -1), "size": (127, 127),
-             "expected_points": (127 // 2) * (127 // 2)},  # Center row/col outside of image
-        ]
-
-        for case in cases:
-            x, y = case["center"]
-            w, h = case["size"]
-            expected_points = case["expected_points"]
-
-            image = np.zeros((512, 512, 3), dtype=np.uint8)
-            modified_image = draw_rectangle_around_center(image, x, y, w, h, value=color)
-
-            assert np.sum(modified_image != 0) == expected_points, f"Expected {expected_points} pixels to be set"
-            assert image.shape == modified_image.shape, "Image shape changed"
-
-    def test_clamp_bounding_rect(self):
+    @pytest.mark.parametrize(["points"], [
+        # Valid boundingRect
+        (np.array([(128, 128), (192, 192)])),
+        # Invalid x
+        (np.array([(-4096, 128), (128, 128)])),
+        # Invalid y
+        (np.array([(128, -4096), (128, 128)])),
+        # Invalid w
+        (np.array([(0, 0), (4096, 128)])),
+        # Invalid h
+        (np.array([(0, 0), (128, 4096)])),
+        # All Invalid
+        (np.array([(-4096, -4096), (4096, 4096)]))
+    ])
+    def test_clamp_bounding_rect(self, points):
         image_width = 512
         image_height = 512
 
-        cases = [
-            # Valid boundingRect
-            {"points": np.array([(128, 128), (192, 192)])},
-            # Invalid x
-            {"points": np.array([(-4096, 128), (128, 128)])},
-            # Invalid y
-            {"points": np.array([(128, -4096), (128, 128)])},
-            # Invalid w
-            {"points": np.array([(0, 0), (4096, 128)])},
-            # Invalid h
-            {"points": np.array([(0, 0), (128, 4096)])},
-            # All Invalid
-            {"points": np.array([(-4096, -4096), (4096, 4096)])}
-        ]
+        rect = boundingRect(points)
 
-        for case in cases:
-            points = case["points"]
-            rect = boundingRect(points)
+        x, y, w, h = clamp_bounding_rect(rect, image_width, image_height)
 
-            x, y, w, h = clamp_bounding_rect(rect, image_width, image_height)
+        assert 0 <= w <= image_width
+        assert 0 <= h <= image_height
 
-            assert 0 <= w <= image_width
-            assert 0 <= h <= image_height
+        assert 0 <= x < image_width
+        assert 0 <= y < image_height
 
-            assert 0 <= x < image_width
-            assert 0 <= y < image_height
-
-    def test_sanity_checks_bounding_rects(self):
+    @pytest.mark.parametrize(["points", "valid"], [
+        # Valid boundingRect
+        (np.array([(128, 128), (192, 192)]), True),
+        # Invalid x
+        (np.array([(-4096, 128), (128, 128)]), False),
+        # Invalid y
+        (np.array([(128, -4096), (128, 128)]), False),
+        # Invalid w
+        (np.array([(0, 0), (4096, 128)]), False),
+        # Invalid h
+        (np.array([(0, 0), (128, 4096)]), False),
+        # All Invalid
+        (np.array([(-4096, -4096), (4096, 4096)]), False)
+    ])
+    def test_sanity_checks_bounding_rects(self, points, valid):
         image_width = 512
         image_height = 512
 
-        cases = [
-            # Valid boundingRect
-            {"points": np.array([(128, 128), (192, 192)]), "valid": True},
-            # Invalid x
-            {"points": np.array([(-4096, 128), (128, 128)]), "valid": False},
-            # Invalid y
-            {"points": np.array([(128, -4096), (128, 128)]), "valid": False},
-            # Invalid w
-            {"points": np.array([(0, 0), (4096, 128)]), "valid": False},
-            # Invalid h
-            {"points": np.array([(0, 0), (128, 4096)]), "valid": False},
-            # All invalid
-            {"points": np.array([(-4096, -4096), (4096, 4096)]), "valid": False},
-        ]
+        rect = boundingRect(points)
 
-        for case in cases:
-            points = case["points"]
-            rect = boundingRect(points)
-
-            valid = sanity_checks_bounding_rects(rect, image_width, image_height)
-            assert valid == case["valid"]
+        assert sanity_checks_bounding_rects(rect, image_width, image_height) == valid
 
     @pytest.mark.parametrize(["image_dim", "roi", "offset"], [
         # Roi no change

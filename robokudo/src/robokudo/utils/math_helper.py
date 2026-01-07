@@ -9,6 +9,8 @@ This module provides utilities for 3D geometric calculations.
 :Dependencies:
     None
 """
+from typing import Iterable
+
 import numpy as np
 
 from robokudo.utils.transform import get_rotation_matrix_from_q
@@ -81,7 +83,7 @@ def distance(
 def intersecting_spheres(
         point1: tuple[float, float, float],
         point2: tuple[float, float, float],
-        spheres: tuple[str, tuple[float, float, float], float]
+        spheres: Iterable[tuple[str, tuple[float, float, float], float]]
 ) -> list[tuple[float, str, tuple[float, float, float], float, tuple[float, float, float]]]:
     """
     Check where the first intersection between the line segment described by P1 and P2
@@ -93,9 +95,9 @@ def intersecting_spheres(
     :type point1: tuple
     :param point2: End point of the line segment (x, y, z).
     :type point2: tuple
-    :param spheres: List of tuples (name, center, radius) where center is a tuple (x, y, z).
-    :type spheres: list
-    :return: List of tuples (dist to P1, name, center, radius, first_intersection_from_P1).
+    :param spheres: Iterable of tuples (name, center, radius) where center is a tuple (x, y, z).
+    :type spheres: Iterable
+    :return: List of tuples (dist to point1, name, center, radius, first_intersection_from_point1).
     :rtype: list
 
     :Example:
@@ -111,7 +113,7 @@ def intersecting_spheres(
         intersections = intersecting_spheres(P1, P2, spheres)
 
     .. note::
-        Returns intersections sorted by distance from P1
+        Returns intersections sorted by distance from point1
     """
     intersections = []
 
