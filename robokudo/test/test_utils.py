@@ -641,8 +641,12 @@ class TestUtils(object):
             {"center": (256, 256), "size": (512, 512), "expected_points": (512 * 512)},
             # Rectangle larger than image
             {"center": (256, 256), "size": (513, 513), "expected_points": (512 * 512)},
+            # Zero width rectangle
+            {"center": (256, 256), "size": (0, 128), "expected_points": 0},
+            # Zero height rectangle
+            {"center": (256, 256), "size": (128, 0), "expected_points": 0},
             # Zero width and height rectangle
-            {"center": (256, 256), "size": (0, 0), "expected_points": 1},
+            {"center": (256, 256), "size": (0, 0), "expected_points": 0},
             # One width and height rectangle
             {"center": (256, 256), "size": (1, 1), "expected_points": 1},
             # Even width and height rectangle (center pixel has to be added)
