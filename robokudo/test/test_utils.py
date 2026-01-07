@@ -20,7 +20,7 @@ from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
-from robokudo.utils.math_helper import does_line_intersect_sphere
+from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point
 
 
 @pytest.fixture(scope=u'module')
@@ -915,6 +915,26 @@ class TestUtils(object):
         )
         assert np.array_equal(new_mask, mask[expected_slice])
         assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) - 20)
+
+    @pytest.mark.parametrize(["point1", "point2", "t", "expected_result"], [
+        # point1 == point2
+        ((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.5, (1.0, 1.0, 1.0)),
+        # t==0 => return point1
+        ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 0.0, (1.0, 1.0, 1.0)),
+        # t==1 => return point2
+        ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 1.0, (2.0, 2.0, 2.0)),
+    ])
+    def test_intersection_point_valid_input(self, point1, point2, t, expected_result):
+        assert intersection_point(point1, point2, t) == expected_result
+
+    @pytest.mark.parametrize(["point1", "point2", "t", "expected_result"], [
+        # t < 0
+        ((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), -1.0, (1.0, 1.0, 1.0)),
+        # t > 1
+        ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 2.0, (1.0, 1.0, 1.0)),
+    ])
+    def test_intersection_point_invalid_t(self, point1, point2, t, expected_result):
+        assert pytest.raises(ValueError, intersection_point, point1, point2, t)
 
     @pytest.mark.parametrize(
         ["point1", "point2", "sphere_center", "sphere_radius", "intersects"],
