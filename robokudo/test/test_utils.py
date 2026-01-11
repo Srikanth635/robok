@@ -22,7 +22,7 @@ from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_ima
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
 from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance, intersecting_spheres, \
-    compute_line_intersection_point, compute_direction_vector_angle
+    compute_line_intersection_point, compute_direction_vector_angle, intersecting_cuboids
 
 
 @pytest.fixture(scope=u'module')
@@ -1004,3 +1004,133 @@ class TestUtils(object):
         angle = compute_direction_vector_angle(np.array([1, 1, 1]))
         expected_angle = np.degrees(np.arctan2(1, np.sqrt(2)))
         assert angle == expected_angle
+
+    @pytest.mark.parametrize("dimensions", [
+        (-1.0, 1.0, 1.0),  # Invalid width
+        (1.0, -1.0, 1.0),  # Invalid height
+        (1.0, 1.0, -1.0),  # Invalid depth
+        (-1.0, -1.0, -1.0),  # Invalid everything
+    ])
+    def test_intersecting_cuboids_invalid_cuboid_dimensions(self, dimensions):
+        assert pytest.raises(ValueError, intersecting_cuboids, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0), [
+            ("cuboid1", (1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 1.0), dimensions),
+        ])
+
+    def test_intersecting_cuboids_invalid_rotation(self):
+        point1, point2 = (0.0, 0.0, 0.0), (1.0, 0.0, 0.0)
+        cuboids = [("cuboid1", (1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 0.0), (1.0, 1.0, 1.0))]
+        assert pytest.raises(ValueError, intersecting_cuboids, point1, point2, cuboids)
+
+    def test_intersecting_cuboids_all_zero(self):
+        point1, point2 = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+        cuboids = [("cuboid1", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0))]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 1
+        assert intersections[0][1] == cuboids[0][0]
+
+    def test_intersecting_cuboids_zero_length_line_segment_contained_inside_cuboid(self):
+        point1, point2 = (0.5, 0.5, 0.5), (0.5, 0.5, 0.5)
+        cuboids = [("cuboid1", (1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0))]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 1
+        assert intersections[0][0] == 0.0
+
+    def test_intersecting_cuboids_line_segment_contained_inside_cuboid(self):
+        point1, point2 = (-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)
+        cuboids = [("cuboid1", (0, 0, 0), (0.0, 0.0, 0.0, 1.0), (2, 2, 2))]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 1
+        assert intersections[0][0] == 0.0
+
+    def test_intersecting_cuboids_line_outside_cuboids(self):
+        point1, point2 = (2.0, 2.0, 2.0), (-2.0, -2.0, 2.0)
+        cuboids = [
+            ("cuboid1", (0, 0, 0), (0.0, 0.0, 0.0, 1.0), (2, 2, 2)),
+            ("cuboid2", (2.0, 0, 0), (0.0, 0.0, 0.0, 1.0), (2, 2, 2))
+        ]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 0
+
+    def test_intersecting_cuboids_line_intersects_with_end_inside_cuboid(self):
+        point1, point2 = (2.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+        cuboids = [("cuboid1", (0, 0, 0), (0.0, 0.0, 0.0, 1.0), (1, 1, 1))]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 1
+        assert intersections[0][0] == 1.5
+
+    def test_intersecting_cuboids_line_intersects_with_start_inside_cuboid(self):
+        point1, point2 = (0.0, 0.0, 0.0), (2.0, 0.0, 0.0)
+        cuboids = [("cuboid1", (0, 0, 0), (0.0, 0.0, 0.0, 1.0), (1, 1, 1))]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 1
+        assert intersections[0][0] == 0.5
+
+    def test_intersecting_cuboids_no_intersection_beyond_point2(self):
+        point1, point2 = (0.0, 0.0, 0.0), (2.0, 0.0, 0.0)
+        cuboids = [("cuboid1", (3.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0))]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 0
+
+    def test_intersecting_cuboids_line_intersects_multiple_cuboids_incorrect_input_order(self):
+        point1, point2 = (2.0, 0.0, 0.0), (-2.0, 0.0, 0.0)
+        cuboids = [
+            ("cuboid1", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1, 1, 1)),
+            ("cuboid2", (1.0, 0, 0), (0.0, 0.0, 0.0, 1.0), (1, 1, 1))
+        ]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 2
+
+        # Order must be reversed
+        assert intersections[0][1] == cuboids[1][0]
+        assert intersections[1][1] == cuboids[0][0]
+
+        assert intersections[0][0] == 0.5
+        assert intersections[1][0] == 1.5
+
+    def test_intersecting_cuboids_line_intersects_multiple_cuboids_correct_input_order(self):
+        point1, point2 = (2.0, 0.0, 0.0), (-2.0, 0.0, 0.0)
+        cuboids = [
+            ("cuboid1", (1.0, 0, 0), (0.0, 0.0, 0.0, 1.0), (1, 1, 1)),
+            ("cuboid2", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1, 1, 1))
+        ]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 2
+
+        # Order must be kept
+        assert intersections[0][1] == cuboids[0][0]
+        assert intersections[1][1] == cuboids[1][0]
+
+        assert intersections[0][0] == 0.5
+        assert intersections[1][0] == 1.5
+
+    @pytest.mark.parametrize(["point1", "point2"], [
+        # Top edges
+        ((1.0, 1.0, 1.0), (-1.0, 1.0, 1.0)),
+        ((1.0, 1.0, 1.0), (1.0, -1.0, 1.0)),
+        ((-1.0, -1.0, 1.0), (1.0, -1.0, 1.0)),
+        ((-1.0, -1.0, 1.0), (-1.0, 1.0, 1.0)),
+        # Vertical edges
+        ((1.0, 1.0, 1.0), (1.0, 1.0, -1.0)),
+        ((-1.0, 1.0, 1.0), (-1.0, 1.0, -1.0)),
+        ((-1.0, -1.0, 1.0), (-1.0, -1.0, -1.0)),
+        ((1.0, -1.0, 1.0), (1.0, -1.0, -1.0)),
+        # Bottom edges
+        ((1.0, 1.0, -1.0), (-1.0, 1.0, -1.0)),
+        ((1.0, 1.0, -1.0), (1.0, -1.0, -1.0)),
+        ((-1.0, 1.0, -1.0), (-1.0, -1.0, -1.0)),
+        ((-1.0, -1.0, -1.0), (1.0, -1.0, -1.0)),
+        # Top face
+        ((1.0, 1.0, 1.0), (-1.0, -1.0, 1.0)),
+        # Bottom face
+        ((1.0, 1.0, -1.0), (-1.0, -1.0, -1.0)),
+        # Vertical faces
+        ((1.0, 1.0, 1.0), (-1.0, 1.0, -1.0)),
+        ((1.0, 1.0, 1.0), (1.0, -1.0, -1.0)),
+        ((-1.0, -1.0, 1.0), (-1.0, 1.0, -1.0)),
+        ((-1.0, -1.0, 1.0), (1.0, -1.0, -1.0)),
+    ])
+    def test_intersecting_cuboids_segment_on_edge(self, point1, point2):
+        cuboids = [("cuboid1", (0, 0, 0), (0.0, 0.0, 0.0, 1.0), (2, 2, 2))]
+        intersections = intersecting_cuboids(point1, point2, cuboids)
+        assert len(intersections) == 1
+        assert intersections[0][0] == 0.0
