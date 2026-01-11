@@ -924,6 +924,9 @@ class TestUtils(object):
     def test_does_line_intersect_sphere(self, point1, point2, sphere_center, sphere_radius, intersects):
         assert does_line_intersect_sphere(point1, point2, sphere_center, sphere_radius) == intersects
 
+    def test_does_line_intersect_sphere_invalid_radius(self):
+        assert pytest.raises(ValueError, does_line_intersect_sphere, (1, 1, 1), (1, 1, 1), (1.0, 1.0, 1.0), -1.0)
+
     @pytest.mark.parametrize(
         ["point1", "point2", "sphere_center", "sphere_radius", "intersects_at"],
         [
