@@ -934,12 +934,16 @@ class TestUtils(object):
             ((1, 1, 1), (1, 1, 1), (1, 1, 1), 0.0, [0.0]),
             # point1 == point2 != sphere_center
             ((1, 1, 1), (1, 1, 1), (0.95, 0.95, 0.95), 0.1, [0.0]),
+            # point1 == point2, outside sphere
+            ((2.0, 0.0, 0.0), (2.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, None),
             # point1 != point2 == sphere_center, no radius
             ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.0, [1.0, 1.0]),
             # Line intersects sphere exactly at the center
             ((0, 0, 0), (2, 2, 2), (1, 1, 1), 0.0, [0.5, 0.5]),
             # Line ends exactly at sphere surface
             ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), 1.0, [1.0]),
+            # Line starts inside sphere and exits once
+            ((0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, [0.5]),
             # Line tangent to sphere
             ((1.0, 2.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, [1.0, 1.0]),
             # Line entirely inside sphere
