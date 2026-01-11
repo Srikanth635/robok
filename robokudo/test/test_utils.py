@@ -22,7 +22,7 @@ from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_ima
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
 from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance, intersecting_spheres, \
-    compute_line_intersection_point
+    compute_line_intersection_point, compute_direction_vector_angle
 
 
 @pytest.fixture(scope=u'module')
@@ -949,3 +949,55 @@ class TestUtils(object):
     )
     def test_compute_line_intersection_point(self, point1, point2, sphere_center, sphere_radius, intersects_at):
         assert (compute_line_intersection_point(point1, point2, sphere_center, sphere_radius) == intersects_at)
+
+    @pytest.mark.parametrize(["direction_vector"], [
+        np.array([0, 0, 0]),
+        np.array([1e-10, 0, 0])
+    ])
+    def test_compute_direction_vector_angle_small_vector(self, direction_vector):
+        assert pytest.raises(ValueError, compute_direction_vector_angle, direction_vector)
+
+    def test_zero_floor_vector(self):
+        angle = compute_direction_vector_angle(np.array([1, 0, 0]), np.array([0, 0, 0]))
+        assert np.isnan(angle)
+
+    def test_vertical_direction_vector(self):
+        angle = compute_direction_vector_angle(np.array([0, 1, 0]))
+        assert angle == 90.0
+
+    def test_negative_vertical_direction_vector(self):
+        angle = compute_direction_vector_angle(np.array([0, -1, 0]))
+        assert angle == -90.0
+
+    def test_horizontal_direction_vector_x(self):
+        angle = compute_direction_vector_angle(np.array([1, 0, 0]))
+        assert angle == 0.0
+
+    def test_horizontal_direction_vector_z(self):
+        angle = compute_direction_vector_angle(np.array([0, 0, 1]))
+        assert angle == 0.0
+
+    def test_angle_45_degrees(self):
+        angle = compute_direction_vector_angle(np.array([1, 1, 0]))
+        assert angle == 45.0
+
+    def test_non_unity_floor_vector(self):
+        angle = compute_direction_vector_angle(np.array([1, 1, 0]), np.array([0, 2, 0]))
+        assert angle == 45.0
+
+    def test_non_standard_floor_vector(self):
+        angle = compute_direction_vector_angle(np.array([1, 0, 0]), np.array([1, 0, 0]))
+        assert angle == 90.0
+
+    def test_direction_perpendicular_to_floor(self):
+        angle = compute_direction_vector_angle(np.array([0, 1, 0]), np.array([1, 0, 0]))
+        assert angle == 0.0
+
+    def test_negative_components(self):
+        angle = compute_direction_vector_angle(np.array([-1, 0, 0]))
+        assert angle == 0.0
+
+    def test_3d_direction_vector(self):
+        angle = compute_direction_vector_angle(np.array([1, 1, 1]))
+        expected_angle = np.degrees(np.arctan2(1, np.sqrt(2)))
+        assert angle == expected_angle
