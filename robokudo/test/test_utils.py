@@ -21,7 +21,7 @@ from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
-from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance
+from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance, intersecting_spheres
 
 
 @pytest.fixture(scope=u'module')
@@ -838,6 +838,64 @@ class TestUtils(object):
     ])
     def test_distance(self, point1, point2, expected_distance):
         assert distance(point1, point2) == expected_distance
+
+    def test_intersecting_spheres_empty_list(self):
+        # Empty spheres list
+        point1, point2 = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+        intersections = intersecting_spheres(point1, point2, [])
+        assert len(intersections) == 0
+
+    def test_intersecting_spheres_input_order_kept(self):
+        # Line intersects both spheres, sphere2 closer than sphere 1
+        point1, point2 = (0.0, 1.0, 1.0), (1.5, 1.0, 1.0)
+        spheres = [
+            ("sphere1", (1.0, 1.0, 1.0), 1.0),
+            ("sphere2", (1.5, 1.0, 1.0), 1.0)
+        ]
+        intersections = intersecting_spheres(point1, point2, spheres)
+
+        # Order should be kept
+        assert intersections[0][1] == spheres[0][0]
+        assert intersections[1][1] == spheres[1][0]
+
+        assert intersections[0][0] == 0.0
+        assert intersections[1][0] == 0.5
+
+    def test_intersecting_spheres_input_order_reversed(self):
+        # Line intersects both spheres, sphere2 closer than sphere 1
+        point1, point2 = (0.0, 1.0, 1.0), (1.5, 1.0, 1.0)
+        spheres = [
+            ("sphere1", (1.5, 1.0, 1.0), 1.0),
+            ("sphere2", (1.0, 1.0, 1.0), 1.0)
+        ]
+        intersections = intersecting_spheres(point1, point2, spheres)
+
+        # Order should be reversed
+        assert intersections[0][1] == spheres[1][0]
+        assert intersections[1][1] == spheres[0][0]
+
+        assert intersections[0][0] == 0.0
+        assert intersections[1][0] == 0.5
+
+    def test_intersecting_spheres_one_intersection(self):
+        # Line one sphere only
+        point1, point2 = (0.0, 1.0, 1.0), (1.5, 1.0, 1.0)
+        spheres = [
+            ("sphere1", (1.5, 1.0, 1.0), 1.0),
+            ("sphere2", (5.0, 5.0, 5.0), 1.0)
+        ]
+        intersections = intersecting_spheres(point1, point2, spheres)
+
+        # Only sphere one remains
+        assert intersections[0][1] == spheres[0][0]
+        assert intersections[0][0] == 0.5
+
+    def test_intersecting_spheres_invalid_sphere_radius(self):
+        point1, point2 = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+        spheres = [
+            ("sphere1", (1.0, 1.0, 1.0), -1.0),
+        ]
+        assert pytest.raises(ValueError, intersecting_spheres, point1, point2, spheres)
 
     @pytest.mark.parametrize(
         ["point1", "point2", "sphere_center", "sphere_radius", "intersects"],
