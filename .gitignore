@@ -1,3 +1,4 @@
 __pycache__/
 robokudo_msgs/*
 robokudo.egg-info/
+.coverage
