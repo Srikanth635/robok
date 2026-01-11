@@ -9,7 +9,7 @@ This module provides utilities for 3D geometric calculations.
 :Dependencies:
     None
 """
-from typing import Iterable
+from typing import Iterable, Optional
 
 import numpy as np
 
@@ -118,36 +118,82 @@ def intersecting_spheres(
     intersections = []
 
     for name, C, r in spheres:
-        # Extract coordinates
-        x1, y1, z1 = point1
-        x2, y2, z2 = point2
-        cx, cy, cz = C
+        t = compute_line_intersection_point(point1, point2, C, r)
+        t = min(t) if t is not None else t
 
-        # Coefficients for the quadratic equation
-        a = (x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2
-        b = 2 * ((x2 - x1) * (x1 - cx) + (y2 - y1) * (y1 - cy) + (z2 - z1) * (z1 - cz))
-        c = cx ** 2 + cy ** 2 + cz ** 2 + x1 ** 2 + y1 ** 2 + z1 ** 2 - 2 * (cx * x1 + cy * y1 + cz * z1) - r ** 2
-
-        # Discriminant
-        delta = b ** 2 - 4 * a * c
-
-        if delta >= 0:
-            # Check for valid t values
-            t1 = (-b - delta ** 0.5) / (2 * a)
-            t2 = (-b + delta ** 0.5) / (2 * a)
-
-            # We are only interested in the first intersection, so we take the smaller t value (if it's valid)
-            t = min(t1, t2) if (0 <= t1 <= 1) or (0 <= t2 <= 1) else None
-
-            if t is not None:
-                intersection = intersection_point(point1, point2, t)
-                dist = distance(point1, intersection)
-                intersections.append((dist, name, C, r, intersection))
+        if t is not None:
+            intersection = intersection_point(point1, point2, t)
+            dist = distance(point1, intersection)
+            intersections.append((dist, name, C, r, intersection))
 
     # Sort by distance
     intersections.sort(key=lambda x: x[0])
 
     return intersections
+
+
+def compute_line_intersection_point(
+        point1: tuple[float, float, float],
+        point2: tuple[float, float, float],
+        sphere_center: tuple[float, float, float],
+        sphere_radius: float
+) -> Optional[list[float]]:
+    """Compute the intersection points between a sphere and a line segment.
+
+    :param point1: First point of the line (x, y, z)
+    :param point2: Second point of the line (x, y, z)
+    :param sphere_center: Center of the sphere
+    :param sphere_radius: Radius of the sphere
+    :return: List of intersection points on the line or None if line does not intersect
+    """
+    if sphere_radius < 0:
+        raise ValueError("Sphere radius must be positive")
+
+    d1 = distance(point1, sphere_center)
+    if point1 == point2:
+        if sphere_center == point1 or d1 < sphere_radius:
+            return [0.0]  # The point is inside the sphere
+        return None
+
+    d2 = distance(point2, sphere_center)
+
+    # Check if both points are inside the sphere
+    if d1 < sphere_radius and d2 < sphere_radius:
+        return [0.0, 1.0]  # The entire segment is inside the sphere
+
+    # Extract coordinates
+    x1, y1, z1 = point1
+    x2, y2, z2 = point2
+    cx, cy, cz = sphere_center
+    r = sphere_radius
+
+    # Coefficients for the quadratic equation
+    a = (x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2
+    b = 2 * ((x2 - x1) * (x1 - cx) + (y2 - y1) * (y1 - cy) + (z2 - z1) * (z1 - cz))
+    c = cx ** 2 + cy ** 2 + cz ** 2 + x1 ** 2 + y1 ** 2 + z1 ** 2 - 2 * (cx * x1 + cy * y1 + cz * z1) - r ** 2
+
+    # Discriminant
+    discriminant = b ** 2 - 4 * a * c
+
+    if discriminant < 0:
+        return None  # No intersection
+
+    sqrt_discriminant = discriminant ** 0.5
+    t1 = (-b - sqrt_discriminant) / (2 * a)
+    t2 = (-b + sqrt_discriminant) / (2 * a)
+
+    # Check if t1 and t2 are within [0, 1]
+    t1_valid = 0 <= t1 <= 1
+    t2_valid = 0 <= t2 <= 1
+
+    if t1_valid and t2_valid:
+        return [t1, t2]
+    elif t1_valid:
+        return [t1]
+    elif t2_valid:
+        return [t2]
+    else:
+        return None
 
 
 def does_line_intersect_sphere(
@@ -188,35 +234,10 @@ def does_line_intersect_sphere(
         if sphere_center == point1:
             return True
         return distance(point1, point2) < sphere_radius
-    if distance(point1, sphere_center) < sphere_radius and distance(point2, sphere_center) < sphere_radius:
-        # Line segment is entirely inside the sphere
-        return True
 
-    p1 = np.array(point1, dtype=np.float32)
-    p2 = np.array(point2, dtype=np.float32)
-    center = np.array(sphere_center, dtype=np.float32)
-
-    dp = p2 - p1
-    d1 = p1 - center
-
-    # Coefficients for the quadratic equation
-    a = float(np.sum((p2 - p1) ** 2))
-    b = float(2 * np.sum(dp * d1))
-    c = float(np.sum(center ** 2) + np.sum(p1 ** 2) - 2 * np.sum(center * p1) - sphere_radius ** 2)
-
-    # Discriminant
-    delta = b ** 2 - 4 * a * c
-
-    if delta < 0:
-        # No intersection
-        return False
-
-    # Check for valid t values
-    t1 = (-b - delta ** 0.5) / (2 * a)
-    t2 = (-b + delta ** 0.5) / (2 * a)
-
-    # If either of the t values are between 0 and 1, the segment intersects the sphere
-    return (0 <= t1 <= 1) or (0 <= t2 <= 1)
+    t = compute_line_intersection_point(point1, point2, sphere_center, sphere_radius)
+    # If there is a valid t value, the segment intersects the sphere
+    return t is not None
 
 
 def compute_direction_vector_angle(direction_vector: np.ndarray,
