@@ -26,7 +26,9 @@ from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_ima
 from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance, intersecting_spheres, \
     compute_line_intersection_point, compute_direction_vector_angle, intersecting_cuboids
 from robokudo.utils.transform import get_pose_from_transform_matrix, get_transform_matrix_from_pose, \
-    get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q
+    get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q, \
+    get_quaternion_from_rotation_matrix, get_quaternion_from_transform_matrix, get_translation_from_transform_matrix, \
+    get_rotation_from_transform_matrix
 
 
 @pytest.fixture(scope=u'module')
@@ -1273,3 +1275,32 @@ class TestUtils(object):
 
     def test_get_transform_matrix_from_q_invalid_quaternion(self):
         assert pytest.raises(ValueError, get_transform_matrix_from_q, np.array([0.0, 0.0, 0.0, 0.0]), np.array([0.0, 0.0, 0.0]))
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_quaternion_from_rotation_matrix(self, transform_matrix, quaternion):
+        q = get_quaternion_from_rotation_matrix(transform_matrix[:3, :3])
+        assert np.allclose(q, quaternion), "rotation should not change during conversion"
+
+    def test_get_quaternion_from_rotation_matrix_invalid_rotation_matrix(self):
+        assert pytest.raises(ValueError, get_quaternion_from_rotation_matrix, np.zeros((3, 3)))
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_quaternion_from_transform_matrix(self, transform_matrix, quaternion):
+        q = get_quaternion_from_transform_matrix(transform_matrix)
+        assert np.allclose(q, quaternion), "rotation should not change during conversion"
+
+    def test_get_quaternion_from_transform_matrix_invalid_rotation_matrix(self):
+        assert pytest.raises(ValueError, get_quaternion_from_rotation_matrix, np.zeros((4, 4)))
+
+    @pytest.mark.parametrize("translation", TRANSLATION_CASES)
+    def test_get_translation_from_transform_matrix(self, translation):
+        transform_matrix = np.eye(4)
+        transform_matrix[:3, 3] = translation
+        tran = get_translation_from_transform_matrix(transform_matrix)
+        assert np.all(tran == translation)
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_rotation_from_transform_matrix(self, transform_matrix, quaternion):
+        rot = get_rotation_from_transform_matrix(transform_matrix)
+        assert np.all(rot == transform_matrix[:3, :3])
+        assert np.allclose(Rotation.from_matrix(rot).as_quat(True), quaternion)
