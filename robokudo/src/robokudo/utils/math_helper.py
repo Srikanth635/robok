@@ -286,6 +286,8 @@ def intersecting_cuboids(
     point2 = np.array(point2, dtype=float)
 
     for name, cuboid_position, cuboid_orientation, cuboid_size in cuboids:
+        if cuboid_size[0] < 0 or cuboid_size[1] < 0 or cuboid_size[2] < 0:
+            raise ValueError("Cuboid size cannot be negative")
         cuboid_position = np.array(cuboid_position, dtype=float)
         cuboid_size = np.array(cuboid_size, dtype=float)
         half_size = cuboid_size / 2
@@ -315,13 +317,7 @@ def intersecting_cuboids(
         t_enter = np.max(t1)
         t_exit = np.min(t2)
 
-        # Check if the line segment intersects the cuboid
-        # We check if the entry point is before the exit point. If so, we have an intersection.
-        if t_enter <= t_exit and 0 <= t_enter <= 1:
-            intersection_local = intersection_point(P1_local, P2_local, t_enter)
-            intersection_world = rot @ intersection_local + cuboid_position
-            dist = distance(point1, intersection_world)
-
+        if t_enter <= t_exit:
             # Compute world-space AABB bounds for output
             # Useful for output annotator struct visualization
             corners_local = np.array([
@@ -331,6 +327,24 @@ def intersecting_cuboids(
             corners_world = (rot @ corners_local.T).T + cuboid_position
             cuboid_min = np.min(corners_world, axis=0)
             cuboid_max = np.max(corners_world, axis=0)
+
+            if t_enter < 0 and t_exit > 1:
+                # Segment is entirely inside the cube
+                intersection_world = point1  # P1 is inside the cube
+                dist = 0.0
+            elif t_enter < 0 and 0 <= t_exit <= 1:
+                # Segment starts inside and exits outside
+                intersection_local = intersection_point(P1_local, P2_local, t_exit)
+                intersection_world = rot @ intersection_local + cuboid_position
+                dist = distance(point1, intersection_world)
+            elif 0 <= t_enter <= 1:
+                # Segment starts outside and intersects the cube (use t_enter)
+                intersection_local = intersection_point(P1_local, P2_local, t_enter)
+                intersection_world = rot @ intersection_local + cuboid_position
+                dist = distance(point1, intersection_world)
+            else:
+                # t_enter > 1: Intersection is beyond P2, ignore
+                continue
 
             intersections.append((dist, name, cuboid_min, cuboid_max, intersection_world))
 
