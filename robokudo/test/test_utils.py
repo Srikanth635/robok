@@ -21,7 +21,8 @@ from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
-from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance, intersecting_spheres
+from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance, intersecting_spheres, \
+    compute_line_intersection_point
 
 
 @pytest.fixture(scope=u'module')
@@ -922,3 +923,29 @@ class TestUtils(object):
     )
     def test_does_line_intersect_sphere(self, point1, point2, sphere_center, sphere_radius, intersects):
         assert does_line_intersect_sphere(point1, point2, sphere_center, sphere_radius) == intersects
+
+    @pytest.mark.parametrize(
+        ["point1", "point2", "sphere_center", "sphere_radius", "intersects_at"],
+        [
+            # point1 == point2 == sphere_center, no radius
+            ((1, 1, 1), (1, 1, 1), (1, 1, 1), 0.0, [0.0]),
+            # point1 == point2 != sphere_center
+            ((1, 1, 1), (1, 1, 1), (0.95, 0.95, 0.95), 0.1, [0.0]),
+            # point1 != point2 == sphere_center, no radius
+            ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 0.0, [1.0, 1.0]),
+            # Line intersects sphere exactly at the center
+            ((0, 0, 0), (2, 2, 2), (1, 1, 1), 0.0, [0.5, 0.5]),
+            # Line ends exactly at sphere surface
+            ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0), 1.0, [1.0]),
+            # Line tangent to sphere
+            ((1.0, 2.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, [1.0, 1.0]),
+            # Line entirely inside sphere
+            ((0.5, 0.5, 0.5), (1.5, 1.5, 1.5), (1.0, 1.0, 1.0), 1.0, [0.0, 1.0]),
+            # Line segment outside sphere
+            ((3.0, 3.0, 3.0), (4.0, 4.0, 4.0), (1.0, 1.0, 1.0), 1.0, None),
+            # Line segment parallel to sphere surface
+            ((0.0, 2.0, 0.0), (0.0, 3.0, 0.0), (0.0, 0.0, 0.0), 1.0, None),
+        ]
+    )
+    def test_compute_line_intersection_point(self, point1, point2, sphere_center, sphere_radius, intersects_at):
+        assert (compute_line_intersection_point(point1, point2, sphere_center, sphere_radius) == intersects_at)
