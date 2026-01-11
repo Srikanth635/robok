@@ -950,7 +950,7 @@ class TestUtils(object):
     def test_compute_line_intersection_point(self, point1, point2, sphere_center, sphere_radius, intersects_at):
         assert (compute_line_intersection_point(point1, point2, sphere_center, sphere_radius) == intersects_at)
 
-    @pytest.mark.parametrize(["direction_vector"], [
+    @pytest.mark.parametrize("direction_vector", [
         np.array([0, 0, 0]),
         np.array([1e-10, 0, 0])
     ])
