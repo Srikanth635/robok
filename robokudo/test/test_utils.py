@@ -6,6 +6,7 @@ import open3d as o3d
 import py_trees
 import pytest
 from cv2 import boundingRect
+from scipy.spatial.transform import Rotation
 
 import robokudo.cas
 import robokudo.types.annotation
@@ -23,6 +24,7 @@ from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_ima
     sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
 from robokudo.utils.math_helper import does_line_intersect_sphere, intersection_point, distance, intersecting_spheres, \
     compute_line_intersection_point, compute_direction_vector_angle, intersecting_cuboids
+from robokudo.utils.transform import get_pose_from_transform_matrix
 
 
 @pytest.fixture(scope=u'module')
@@ -1138,3 +1140,65 @@ class TestUtils(object):
         intersections = intersecting_cuboids(point1, point2, cuboids)
         assert len(intersections) == 1
         assert intersections[0][0] == 0.0
+
+    @pytest.fixture(scope="function")
+    def transform_matrix(self, request):
+        seq, angles = request.param
+        transform_matrix = np.eye(4)
+        transform_matrix[:3, :3] = Rotation.from_euler(seq, angles, degrees=True).as_matrix()
+        return transform_matrix
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], [
+        (('xyz', [0, 0, 0]), [0, 0, 0, 1]),
+        (('x', 90), [0.70710678, 0.0, 0.0, 0.70710678]),
+        (('x', 180), [1.0, 0.0, 0.0, 0.0]),
+        (('x', 270), [-0.70710678, 0.0, 0.0, 0.70710678]),
+        (('y', 90), [0.0, 0.70710678, 0.0, 0.70710678]),
+        (('y', 180), [0.0, 1.0, 0.0, 0.0]),
+        (('y', 270), [0.0, -0.70710678, 0.0, 0.70710678]),
+        (('z', 90), [0.0, 0.0, 0.70710678, 0.70710678]),
+        (('z', 180), [0.0, 0.0, 1.0, 0.0]),
+        (('z', 270), [0.0, 0.0, -0.70710678, 0.70710678]),
+    ], indirect=["transform_matrix"])
+    def test_get_pose_from_transform_matrix_valid_rotations(self, transform_matrix, quaternion):
+        pose = get_pose_from_transform_matrix(transform_matrix)
+
+        pose_quat = np.array([
+            pose.orientation.x,
+            pose.orientation.y,
+            pose.orientation.z,
+            pose.orientation.w
+        ])
+
+        assert np.allclose(pose_quat, quaternion)
+        assert np.isclose(np.linalg.norm(pose_quat), 1.0, atol=1e-6)
+        assert [pose.position.x, pose.position.y, pose.position.z] == [0.0, 0.0, 0.0]
+
+    @pytest.mark.parametrize("translation", [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, -1.0],
+        [-1.0, -1.0, -1.0],
+    ])
+    def test_get_pose_from_transform_matrix_translation(self, translation):
+        matrix = np.eye(4)
+        matrix[:3, 3] = translation
+        pose = get_pose_from_transform_matrix(matrix)
+
+        pose_quat = [
+            pose.orientation.x,
+            pose.orientation.y,
+            pose.orientation.z,
+            pose.orientation.w
+        ]
+        assert pose_quat == [0.0, 0.0, 0.0, 1.0]
+        assert [pose.position.x, pose.position.y, pose.position.z] == translation
+
+    def test_get_pose_from_transform_matrix_invalid_matrix(self):
+        matrix = np.zeros((4, 4))
+        assert pytest.raises(ValueError, get_pose_from_transform_matrix, matrix)
