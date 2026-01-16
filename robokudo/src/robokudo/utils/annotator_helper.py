@@ -234,7 +234,6 @@ def get_color_image(annotator: robokudo.annotators.core.BaseAnnotator) -> npt.ND
     :type annotator: robokudo.annotators.core.BaseAnnotator
     :return: The resized color image.
     :rtype: npt.NDArray
-    :raises RuntimeError: If no color to depth ratio is provided by the camera driver.
     """
     img = annotator.get_cas().get_copy(robokudo.cas.CASViews.COLOR_IMAGE)
     resized_color = None

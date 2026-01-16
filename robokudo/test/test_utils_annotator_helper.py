@@ -14,7 +14,7 @@ from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.annotator_helper import transform_pose_from_cam_to_world, transform_pose_from_world_to_cam, \
     transform_cloud_from_world_to_cam, transform_cloud_from_cam_to_world, get_cam_to_world_transform_matrix, \
     get_world_to_cam_transform_matrix, draw_bounding_boxes_from_object_hypotheses, scale_cam_intrinsics, \
-    get_color_image, resize_mask
+    get_color_image, resize_mask, generate_source_name
 
 
 class TestUtilsAnnotatorHelper(object):
@@ -136,6 +136,27 @@ class TestUtilsAnnotatorHelper(object):
 
         cloud_in_world = transform_cloud_from_cam_to_world(cam_to_world_cas, cloud)
         cloud_back = transform_cloud_from_world_to_cam(cam_to_world_cas, cloud_in_world)
+
+        dists = cloud.compute_point_cloud_distance(cloud_back)
+        assert np.all(np.asarray(dists) < 1.0e-6)
+
+    def test_cloud_transform_helper_in_place(self, cam_to_world_cas):
+        """Test cloud transform round trip."""
+        x = np.linspace(-10, 10, 20)
+        y = np.linspace(-10, 10, 20)
+        z = np.linspace(-10, 10, 20)
+        xx, yy, zz = np.meshgrid(x, y, z)
+        points = np.vstack((xx.ravel(), yy.ravel(), zz.ravel())).T
+
+        cloud = o3d.geometry.PointCloud()
+        cloud.points = o3d.utility.Vector3dVector(points)
+
+        cloud_in_world = transform_cloud_from_cam_to_world(cam_to_world_cas, cloud, transform_inplace=True)
+        assert cloud_in_world == cloud, f"different object instance was returned on in-place transform"
+
+        cloud_back = transform_cloud_from_world_to_cam(cam_to_world_cas, cloud_in_world, transform_inplace=True)
+
+        assert cloud_back == cloud, f"different object instance was returned on in-place transform"
 
         dists = cloud.compute_point_cloud_distance(cloud_back)
         assert np.all(np.asarray(dists) < 1.0e-6)
@@ -262,8 +283,8 @@ class TestUtilsAnnotatorHelper(object):
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
         scalex, scaley = scale_factor
 
-        cas.views[robokudo.cas.CASViews.COLOR_IMAGE] = np.zeros((height, width, 3), dtype=np.uint8)
-        cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+        cas.set(robokudo.cas.CASViews.COLOR_IMAGE, np.zeros((height, width, 3), dtype=np.uint8))
+        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (scalex, scaley))
 
         annotator_in_pipeline.cam_intrinsics = copy.deepcopy(kinect_intrinsics)
 
@@ -276,11 +297,22 @@ class TestUtilsAnnotatorHelper(object):
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
         image = np.zeros((height, width, 3), dtype=np.uint8)
 
-        cas.views[robokudo.cas.CASViews.COLOR_IMAGE] = image
+        cas.set(robokudo.cas.CASViews.COLOR_IMAGE, image)
 
         resized_image = get_color_image(annotator_in_pipeline)
 
         assert np.array_equal(image, resized_image)
+
+    def test_get_color_image_invalid_depth(self, annotator_in_pipeline, kinect_intrinsics):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = True
+        cas = annotator_in_pipeline.get_cas()
+        width, height = kinect_intrinsics.width, kinect_intrinsics.height
+        image = np.zeros((height, width, 3), dtype=np.uint8)
+
+        cas.set(robokudo.cas.CASViews.COLOR_IMAGE, image)
+        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, None)
+
+        assert get_color_image(annotator_in_pipeline) == None
 
     @pytest.mark.parametrize("scale_factor", [
         (1, 1),  # No scaling
@@ -295,10 +327,19 @@ class TestUtilsAnnotatorHelper(object):
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
         scalex, scaley = scale_factor
 
-        cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = (scalex, scaley)
+        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (scalex, scaley))
         mask = np.zeros((int(height * scaley), int(width * scalex), 3), dtype=np.uint8)
         mask = resize_mask(annotator_in_pipeline, mask)
         assert mask.shape[:2] == (1280, 1024), f"Mask should be rescaled by scalex={scalex}, scaley={scaley}"
+
+    def test_resize_mask_invalid_depth(self, annotator_in_pipeline):
+        annotator_in_pipeline.descriptor.parameters.global_with_depth = True
+
+        cas = annotator_in_pipeline.get_cas()
+        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, None)
+
+        mask = np.zeros((640, 480, 3), dtype=np.uint8)
+        assert pytest.raises(RuntimeError, resize_mask, annotator_in_pipeline, mask)
 
     def test_resize_mask_no_depth(self, annotator_in_pipeline, kinect_intrinsics):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = False
@@ -308,3 +349,8 @@ class TestUtilsAnnotatorHelper(object):
         resized_mask = resize_mask(annotator_in_pipeline, mask)
 
         assert np.array_equal(mask, resized_mask)
+
+    def test_generate_source_name(self, annotator_in_pipeline):
+        name = generate_source_name(annotator_in_pipeline)
+        assert name, f"source name should be non-empty"
+        assert type(name) is str, f"source name should be a string"
