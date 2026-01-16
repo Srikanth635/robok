@@ -12,7 +12,7 @@ from robokudo.pipeline import Pipeline
 from robokudo.types.cv import ImageROI
 from robokudo.utils.cv_helper import adjust_roi, get_hsv_for_rgb_color, crop_image, get_hsv_for_bgr_color, \
     get_scaled_color_image_for_depth_image, get_scale_coordinates, draw_rectangle_around_center, clamp_bounding_rect, \
-    sanity_checks_bounding_rects, adjust_image_roi, adjust_mask
+    sanity_checks_bounding_rects, adjust_image_roi, adjust_mask, crop_image_roi
 
 
 class TestUtilsCVHelper(object):
@@ -57,6 +57,32 @@ class TestUtilsCVHelper(object):
         cropped_image = crop_image(image.copy(), crop_xy, crop_wh)
         assert cropped_image.shape[:2] == expected_yx_shape
 
+    @pytest.mark.parametrize(["image_dim_xy", "crop_xy", "crop_wh", "expected_yx_shape"], [
+        # Crop exceeds image boundaries right and bottom
+        ((256, 256), (0, 0), (257, 257), (256, 256)),
+        # Image is same size as crop (valid)
+        ((256, 256), (0, 0), (256, 256), (256, 256)),
+        # Image is larger than crop (valid)
+        ((256, 256), (128, 128), (64, 64), (64, 64)),
+        # Crop exceeds image boundaries right
+        ((256, 256), (128, 128), (256, 64), (64, 128)),
+        # Crop exceeds image boundaries bottom
+        ((256, 256), (128, 128), (64, 256), (128, 64)),
+        # Crop exceeds image boundaries left
+        ((256, 256), (-1, 128), (64, 256), (128, 63)),
+        # Crop exceeds image boundaries top
+        ((256, 256), (128, -1), (256, 64), (63, 128))
+    ])
+    def test_crop_image_roi(self, image_dim_xy, crop_xy, crop_wh, expected_yx_shape):
+        image = np.zeros((image_dim_xy[0], image_dim_xy[1], 3), np.uint8)
+        roi = robokudo.types.cv.ImageROI()
+        roi.roi.pos.x = crop_xy[0]
+        roi.roi.pos.y = crop_xy[1]
+        roi.roi.width = crop_wh[0]
+        roi.roi.height = crop_wh[1]
+        cropped_image = crop_image_roi(image.copy(), roi)
+        assert cropped_image.shape[:2] == expected_yx_shape
+
     @pytest.mark.parametrize("scale_factor", [
         (1, 1),  # No scaling
         (2, 2),  # Upscaling
@@ -80,6 +106,12 @@ class TestUtilsCVHelper(object):
         assert scaled_image.shape[:2] == (height * scaley,
                                           width * scalex), f"Image should be scaled to {scalex}, {scaley}"
 
+    def test_get_scaled_color_image_for_depth_image_no_depth_ratio(self, annotator_in_pipeline):
+        cas = annotator_in_pipeline.get_cas()
+        cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = None
+        image = np.zeros((640, 480, 3), dtype=np.uint8)
+        assert pytest.raises(RuntimeError, get_scaled_color_image_for_depth_image, cas, image)
+
     @pytest.mark.parametrize("scale_factor", [
         (1, 1),  # No scaling
         (2, 2),  # Upscaling
@@ -93,6 +125,9 @@ class TestUtilsCVHelper(object):
         scaled_coordinates = get_scale_coordinates((scalex, scaley), coordinates)
         assert np.all(scaled_coordinates == (coordinates[0] * scalex, coordinates[
             1] * scaley)), f"Coordinates should be scaled to {scalex}, {scaley}"
+
+    def test_get_scaled_coordinates_no_depth_ratio(self):
+        assert pytest.raises(RuntimeError, get_scale_coordinates, None, (480, 320))
 
     @pytest.mark.parametrize(["rgb", "hsv"], [
         # All cannels the same
@@ -202,7 +237,9 @@ class TestUtilsCVHelper(object):
         # Invalid h
         (np.array([(0, 0), (128, 4096)]), False),
         # All Invalid
-        (np.array([(-4096, -4096), (4096, 4096)]), False)
+        (np.array([(-4096, -4096), (4096, 4096)]), False),
+        # Roi starts oob
+        (np.array([(4096, 4096), (4096, 4096)]), False)
     ])
     def test_sanity_checks_bounding_rects(self, points, valid):
         image_width = 512
