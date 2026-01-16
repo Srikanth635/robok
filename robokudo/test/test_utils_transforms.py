@@ -1,0 +1,174 @@
+import geometry_msgs.msg
+import numpy as np
+import pytest
+from scipy.spatial.transform import Rotation
+
+from robokudo.utils.transform import get_pose_from_transform_matrix, get_transform_matrix_from_pose, \
+    get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q, \
+    get_quaternion_from_rotation_matrix, get_quaternion_from_transform_matrix, get_translation_from_transform_matrix, \
+    get_rotation_from_transform_matrix
+
+
+class TestUtilsTransforms(object):
+    @pytest.fixture(scope="function")
+    def transform_matrix(self, request):
+        seq, angles = request.param
+        transform_matrix = np.eye(4)
+        transform_matrix[:3, :3] = Rotation.from_euler(seq, angles, degrees=True).as_matrix()
+        return transform_matrix
+
+    ROTATION_CASES = [
+        (('xyz', [0, 0, 0]), [0, 0, 0, 1]),
+        (('x', 90), [0.70710678, 0.0, 0.0, 0.70710678]),
+        (('x', 180), [1.0, 0.0, 0.0, 0.0]),
+        (('x', 270), [-0.70710678, 0.0, 0.0, 0.70710678]),
+        (('y', 90), [0.0, 0.70710678, 0.0, 0.70710678]),
+        (('y', 180), [0.0, 1.0, 0.0, 0.0]),
+        (('y', 270), [0.0, -0.70710678, 0.0, 0.70710678]),
+        (('z', 90), [0.0, 0.0, 0.70710678, 0.70710678]),
+        (('z', 180), [0.0, 0.0, 1.0, 0.0]),
+        (('z', 270), [0.0, 0.0, -0.70710678, 0.70710678]),
+    ]
+
+    TRANSLATION_CASES = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 1.0, 1.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, -1.0],
+        [-1.0, -1.0, -1.0],
+    ]
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_pose_from_transform_matrix_valid_rotations(self, transform_matrix, quaternion):
+        pose = get_pose_from_transform_matrix(transform_matrix)
+
+        pose_quat = np.array([
+            pose.orientation.x,
+            pose.orientation.y,
+            pose.orientation.z,
+            pose.orientation.w
+        ])
+
+        assert np.allclose(pose_quat, quaternion)
+        assert np.isclose(np.linalg.norm(pose_quat), 1.0, atol=1e-6)
+        assert [pose.position.x, pose.position.y, pose.position.z] == [0.0, 0.0, 0.0]
+
+    @pytest.mark.parametrize("translation", TRANSLATION_CASES)
+    def test_get_pose_from_transform_matrix_valid_translations(self, translation):
+        matrix = np.eye(4)
+        matrix[:3, 3] = translation
+        pose = get_pose_from_transform_matrix(matrix)
+
+        pose_quat = [
+            pose.orientation.x,
+            pose.orientation.y,
+            pose.orientation.z,
+            pose.orientation.w
+        ]
+        assert pose_quat == [0.0, 0.0, 0.0, 1.0]
+        assert [pose.position.x, pose.position.y, pose.position.z] == translation
+
+    def test_get_pose_from_transform_matrix_invalid_matrix(self):
+        matrix = np.zeros((4, 4))
+        assert pytest.raises(ValueError, get_pose_from_transform_matrix, matrix)
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_transform_matrix_from_pose_valid_rotations(self, transform_matrix, quaternion):
+        pose = geometry_msgs.msg.Pose()
+        pose.orientation.x = quaternion[0]
+        pose.orientation.y = quaternion[1]
+        pose.orientation.z = quaternion[2]
+        pose.orientation.w = quaternion[3]
+
+        matrix = get_transform_matrix_from_pose(pose)
+
+        assert np.allclose(matrix, transform_matrix)
+        assert np.all(matrix[:3, 3] == [0.0, 0.0, 0.0])
+
+    @pytest.mark.parametrize("translation", TRANSLATION_CASES)
+    def test_get_transform_matrix_from_pose_valid_translations(self, translation):
+        pose = geometry_msgs.msg.Pose()
+        pose.position.x = translation[0]
+        pose.position.y = translation[1]
+        pose.position.z = translation[2]
+
+        matrix = get_transform_matrix_from_pose(pose)
+
+        assert np.all(matrix[:3, 3] == translation), "translation should not change during conversion"
+        assert np.all(
+            matrix[:3, :3] == np.eye(
+                3)), "rotation should not change from default during conversion with translation only"
+
+    def test_get_transform_matrix_from_pose_invalid_rotations(self):
+        pose = geometry_msgs.msg.Pose()
+        pose.orientation.x = 0
+        pose.orientation.y = 0
+        pose.orientation.z = 0
+        pose.orientation.w = 0
+
+        assert pytest.raises(ValueError, get_transform_matrix_from_pose, pose)
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_transform_matrix_valid_rotations(self, transform_matrix, quaternion):
+        matrix = get_transform_matrix(transform_matrix[:3, :3], transform_matrix[:3, 3])
+        assert np.all(matrix == transform_matrix)
+
+    @pytest.mark.parametrize("translation", TRANSLATION_CASES)
+    def test_get_transform_matrix_valid_translations(self, translation):
+        transform_matrix = np.eye(4)
+        transform_matrix[:3, 3] = translation
+        matrix = get_transform_matrix(transform_matrix[:3, :3], transform_matrix[:3, 3])
+        assert np.all(matrix == transform_matrix)
+
+    @pytest.mark.parametrize("translation", TRANSLATION_CASES)
+    def test_get_transform_matrix_from_translation(self, translation):
+        matrix = get_transform_matrix_from_translation(translation)
+        assert np.all(matrix[:3, 3] == translation), "translation should not change during conversion"
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_transform_matrix_from_q_valid_rotations(self, transform_matrix, quaternion):
+        matrix = get_transform_matrix_from_q(np.array(quaternion), np.array([0.0, 0.0, 0.0]))
+        assert np.allclose(matrix, transform_matrix), "matrix should not change during conversion"
+
+    @pytest.mark.parametrize("translation", TRANSLATION_CASES)
+    def test_get_transform_matrix_from_q_valid_translations(self, translation):
+        matrix = get_transform_matrix_from_q(np.array([0.0, 0.0, 0.0, 1.0]), translation)
+        assert np.all(matrix[:3, :3] == np.eye(3)), "rotation should not change during conversion with translation only"
+        assert np.all(matrix[:3, 3] == translation), "translation should not change during conversion"
+
+    def test_get_transform_matrix_from_q_invalid_quaternion(self):
+        assert pytest.raises(ValueError, get_transform_matrix_from_q, np.array([0.0, 0.0, 0.0, 0.0]),
+                             np.array([0.0, 0.0, 0.0]))
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_quaternion_from_rotation_matrix(self, transform_matrix, quaternion):
+        q = get_quaternion_from_rotation_matrix(transform_matrix[:3, :3])
+        assert np.allclose(q, quaternion), "rotation should not change during conversion"
+
+    def test_get_quaternion_from_rotation_matrix_invalid_rotation_matrix(self):
+        assert pytest.raises(ValueError, get_quaternion_from_rotation_matrix, np.zeros((3, 3)))
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_quaternion_from_transform_matrix(self, transform_matrix, quaternion):
+        q = get_quaternion_from_transform_matrix(transform_matrix)
+        assert np.allclose(q, quaternion), "rotation should not change during conversion"
+
+    def test_get_quaternion_from_transform_matrix_invalid_rotation_matrix(self):
+        assert pytest.raises(ValueError, get_quaternion_from_rotation_matrix, np.zeros((4, 4)))
+
+    @pytest.mark.parametrize("translation", TRANSLATION_CASES)
+    def test_get_translation_from_transform_matrix(self, translation):
+        transform_matrix = np.eye(4)
+        transform_matrix[:3, 3] = translation
+        tran = get_translation_from_transform_matrix(transform_matrix)
+        assert np.all(tran == translation)
+
+    @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
+    def test_get_rotation_from_transform_matrix(self, transform_matrix, quaternion):
+        rot = get_rotation_from_transform_matrix(transform_matrix)
+        assert np.all(rot == transform_matrix[:3, :3])
+        assert np.allclose(Rotation.from_matrix(rot).as_quat(True), quaternion)
