@@ -6,7 +6,7 @@ from scipy.spatial.transform import Rotation
 from robokudo.utils.transform import get_pose_from_transform_matrix, get_transform_matrix_from_pose, \
     get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q, \
     get_quaternion_from_rotation_matrix, get_quaternion_from_transform_matrix, get_translation_from_transform_matrix, \
-    get_rotation_from_transform_matrix
+    get_rotation_from_transform_matrix, quaternion_about_axis, get_transform_matrix_for_rotation_around_axis
 
 
 class TestUtilsTransforms(object):
@@ -172,3 +172,91 @@ class TestUtilsTransforms(object):
         rot = get_rotation_from_transform_matrix(transform_matrix)
         assert np.all(rot == transform_matrix[:3, :3])
         assert np.allclose(Rotation.from_matrix(rot).as_quat(True), quaternion)
+
+    @pytest.mark.parametrize(["rotation", "quaternion"], [
+        (('x', 0), [0, 0, 0, 1]),  # 0 radians: identity quaternion
+        (('x', np.pi / 2), [0.70710678, 0, 0, 0.70710678]),  # 90° in radians
+        (('x', np.pi), [1, 0, 0, 0]),  # 180° in radians
+        (('x', 3 * np.pi / 2), [-0.70710678, 0, 0, 0.70710678]),  # 270° in radians
+        (('y', np.pi / 2), [0, 0.70710678, 0, 0.70710678]),
+        (('y', np.pi), [0, 1, 0, 0]),
+        (('y', 3 * np.pi / 2), [0, -0.70710678, 0, 0.70710678]),
+        (('z', np.pi / 2), [0, 0, 0.70710678, 0.70710678]),
+        (('z', np.pi), [0, 0, 1, 0]),
+        (('z', 3 * np.pi / 2), [0, 0, -0.70710678, 0.70710678]),
+    ])
+    def test_quaternion_about_axis(self, rotation, quaternion):
+        axis = (
+            1 if rotation[0] == 'x' else 0,
+            1 if rotation[0] == 'y' else 0,
+            1 if rotation[0] == 'z' else 0
+        )
+        result = quaternion_about_axis(rotation[1], axis)
+        assert np.allclose(result, quaternion, atol=1e-6)
+
+    @pytest.mark.parametrize(["rotation", "transform_matrix"], [
+        (('x', 0), np.eye(4)),  # 0 radians: identity matrix
+        (('x', np.pi / 2), np.array([
+            [1, 0, 0, 0],
+            [0, 0, -1, 0],
+            [0, 1, 0, 0],
+            [0, 0, 0, 1]
+        ])),  # 90° in radians
+        (('x', np.pi), [
+            [1, 0, 0, 0],
+            [0, -1, 0, 0],
+            [0, 0, -1, 0],
+            [0, 0, 0, 1]
+        ]),  # 180° in radians
+        (('x', 3 * np.pi / 2), [
+            [1, 0, 0, 0],
+            [0, 0, 1, 0],
+            [0, -1, 0, 0],
+            [0, 0, 0, 1]
+        ]),  # 270° in radians
+        (('y', np.pi / 2), [
+            [0, 0, 1, 0],
+            [0, 1, 0, 0],
+            [-1, 0, 0, 0],
+            [0, 0, 0, 1]
+        ]),
+        (('y', np.pi), [
+            [-1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, -1, 0],
+            [0, 0, 0, 1]
+        ]),
+        (('y', 3 * np.pi / 2), [
+            [0, 0, -1, 0],
+            [0, 1, 0, 0],
+            [1, 0, 0, 0],
+            [0, 0, 0, 1]
+        ]),
+        (('z', np.pi / 2), [
+            [0, -1, 0, 0],
+            [1, 0, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1]
+        ]),
+        (('z', np.pi), [
+            [-1, 0, 0, 0],
+            [0, -1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1]
+        ]),
+        (('z', 3 * np.pi / 2), [
+            [0, 1, 0, 0],
+            [-1, 0, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1]
+        ]),
+    ])
+    def test_get_transform_matrix_for_rotation_around_axis(self, rotation, transform_matrix):
+        axis = (
+            1 if rotation[0] == 'x' else 0,
+            1 if rotation[0] == 'y' else 0,
+            1 if rotation[0] == 'z' else 0
+        )
+        matrix = get_transform_matrix_for_rotation_around_axis(rotation[1], axis)
+
+        assert np.allclose(matrix, transform_matrix, atol=1e-6)
