@@ -6,7 +6,8 @@ from scipy.spatial.transform import Rotation
 from robokudo.utils.transform import get_pose_from_transform_matrix, get_transform_matrix_from_pose, \
     get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q, \
     get_quaternion_from_rotation_matrix, get_quaternion_from_transform_matrix, get_translation_from_transform_matrix, \
-    get_rotation_from_transform_matrix, quaternion_about_axis, get_transform_matrix_for_rotation_around_axis
+    get_rotation_from_transform_matrix, quaternion_about_axis, get_transform_matrix_for_rotation_around_axis, \
+    get_rotation_matrix_from_euler_angles
 
 
 class TestUtilsTransforms(object):
@@ -260,3 +261,70 @@ class TestUtilsTransforms(object):
         matrix = get_transform_matrix_for_rotation_around_axis(rotation[1], axis)
 
         assert np.allclose(matrix, transform_matrix, atol=1e-6)
+
+    @pytest.mark.parametrize(["rotation", "rotation_matrix"], [
+        ({'x': 0}, np.eye(3)),  # 0 radians: identity matrix
+        ({'x': np.pi / 2}, np.array([
+            [1, 0, 0],
+            [0, 0, -1],
+            [0, 1, 0],
+        ])),  # 90° in radians
+        ({'x': np.pi}, [
+            [1, 0, 0],
+            [0, -1, 0],
+            [0, 0, -1],
+        ]),  # 180° in radians
+        ({'x': 3 * np.pi / 2}, [
+            [1, 0, 0],
+            [0, 0, 1],
+            [0, -1, 0],
+        ]),  # 270° in radians
+        ({'y': np.pi / 2}, [
+            [0, 0, 1],
+            [0, 1, 0],
+            [-1, 0, 0],
+        ]),
+        ({'y': np.pi}, [
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, 0, -1],
+        ]),
+        ({'y': 3 * np.pi / 2}, [
+            [0, 0, -1],
+            [0, 1, 0],
+            [1, 0, 0],
+        ]),
+        ({'z': np.pi / 2}, [
+            [0, -1, 0],
+            [1, 0, 0],
+            [0, 0, 1],
+        ]),
+        ({'z': np.pi}, [
+            [-1, 0, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+        ]),
+        ({'z': 3 * np.pi / 2}, [
+            [0, 1, 0],
+            [-1, 0, 0],
+            [0, 0, 1],
+        ]),
+        ({'x': 0, 'y': np.pi, 'z': np.pi}, [
+            [1, 0, 0],
+            [0, -1, 0],
+            [0, 0, -1],
+        ]),
+        ({'x': np.pi, 'y': 0, 'z': np.pi}, [
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, 0, -1],
+        ]),
+        ({'x': np.pi, 'y': np.pi, 'z': 0}, [
+            [-1, 0, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+        ]),
+    ])
+    def test_get_rotation_matrix_from_euler_angles(self, rotation, rotation_matrix):
+        rotation = {"x": 0, "y": 0, "z": 0} | rotation
+        assert np.allclose(get_rotation_matrix_from_euler_angles(**rotation), rotation_matrix)
