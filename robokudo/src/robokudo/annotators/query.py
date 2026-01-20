@@ -259,6 +259,7 @@ class GenerateQueryResult(BaseAnnotator):
         self.sphere_converter = Sphere2ODConverter()
         self.location_converter = Location2ODConverter()
         self.bb_size_converter = BoundingBox3DForShapeSizeConverter()
+        # self.bb_size_annotation_converter = BoundingBox3DAnnotationForShapeSizeConverter()
 
         self.type_converter = {
             robokudo.types.annotation.SemanticColor: self.color_converter,
@@ -272,6 +273,7 @@ class GenerateQueryResult(BaseAnnotator):
             robokudo.types.annotation.Sphere: self.sphere_converter,
             robokudo.types.annotation.LocationAnnotation: self.location_converter,
             robokudo.types.cv.BoundingBox3D: self.bb_size_converter,
+            robokudo.types.annotation.BoundingBox3DAnnotation: self.bb_size_converter,
         }
 
         super().__init__(name=name)
