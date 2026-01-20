@@ -11,6 +11,7 @@ import geometry_msgs.msg
 from geometry_msgs.msg import Vector3
 
 import robokudo.cas
+import robokudo.types.annotation
 import robokudo.types.core
 import robokudo.types.cv
 import robokudo_msgs.msg
@@ -284,13 +285,31 @@ class BoundingBox3DForShapeSizeConverter(Annotation2ODConverter):
         # TODO find a good decision criteria for size. This should be a semantic label! (small, large etc.)
         object_designator.size = f''
         vector = Vector3()
-        vector.x = annotation.x_length
-        vector.y = annotation.y_length
-        vector.z = annotation.z_length
+        vector.x = float(annotation.x_length)
+        vector.y = float(annotation.y_length)
+        vector.z = float(annotation.z_length)
         size = ShapeSize()
         size.dimensions = vector
-        size.radius = 0
+        size.radius = float(0.0)
         object_designator.shape_size.append(size)
+
+
+# class BoundingBox3DAnnotationForShapeSizeConverter(Annotation2ODConverter):
+#     def can_convert(self, annotation: robokudo.types.annotation.BoundingBox3DAnnotation) -> bool:
+#         return isinstance(annotation, robokudo.types.annotation.BoundingBox3DAnnotation)
+#
+#     def convert(self, annotation: robokudo.types.annotation.BoundingBox3DAnnotation, cas: robokudo.cas.CAS,
+#                 object_designator: robokudo_msgs.msg.ObjectDesignator) -> None:
+#         # TODO find a good decision criteria for size. This should be a semantic label! (small, large etc.)
+#         object_designator.size = f''
+#         vector = Vector3()
+#         vector.x = float(annotation.x_length)
+#         vector.y = float(annotation.y_length)
+#         vector.z = float(annotation.z_length)
+#         size = ShapeSize()
+#         size.dimensions = vector
+#         size.radius = float(0.0)
+#         object_designator.shape_size.append(size)
 
 
 class Shape2ODConverter(Annotation2ODConverter):
