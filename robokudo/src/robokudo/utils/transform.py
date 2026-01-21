@@ -314,9 +314,11 @@ def get_rotation_matrix_from_direction_vector(direction: npt.NDArray, up_hint=np
     :param up_hint: A 3D vector hinting the up direction, default is [0, 0, 1].
     :return: A 3x3 rotation matrix.
     """
-
     # Normalize the direction vector
-    x_axis = direction / np.linalg.norm(direction)
+    length = np.linalg.norm(direction)
+    if length == 0:
+        raise ValueError("Direction vector cannot have a length of 0.")
+    x_axis = direction / length
 
     # Avoid degeneracy if the direction and up vector are nearly aligned
     if abs(np.dot(x_axis, up_hint)) > 0.99:
