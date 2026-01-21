@@ -22,6 +22,7 @@ The module handles:
 """
 import importlib
 import logging
+import warnings
 from enum import Enum
 from typing import List
 
@@ -249,7 +250,7 @@ class ModuleLoader:
         return loaded_module
 
     def get_file_paths(self, ros_pkg_name: str, module_type: RobokudoModuleType,
-                       dir_name: str, file_extension: str = None) -> List[str]:
+                       dir_name: str, file_extension: str = None) -> List[str]: # pragma: no cover
         """Get paths to files in module directory.
 
         If you previously used this to read data files from the 'source' folder, you can
@@ -274,7 +275,7 @@ class ModuleLoader:
         :return: List of paths to matching files
         :rtype: List[Path]
         """
-        self.logger.warning("`get_file_paths()` no longer scans source directories. "
+        warnings.warn("`get_file_paths()` no longer scans source directories. "
                             "Please store data files in share/robokudo and retrieve them via "
                             "`ament_index_python.packages.get_package_share_directory` or "
                             "`importlib.resources`.")
