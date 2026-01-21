@@ -7,7 +7,7 @@ from robokudo.utils.transform import get_pose_from_transform_matrix, get_transfo
     get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q, \
     get_quaternion_from_rotation_matrix, get_quaternion_from_transform_matrix, get_translation_from_transform_matrix, \
     get_rotation_from_transform_matrix, quaternion_about_axis, get_transform_matrix_for_rotation_around_axis, \
-    get_rotation_matrix_from_euler_angles
+    get_rotation_matrix_from_euler_angles, get_transform_from_plane_equation
 
 
 class TestUtilsTransforms(object):
@@ -328,3 +328,26 @@ class TestUtilsTransforms(object):
     def test_get_rotation_matrix_from_euler_angles(self, rotation, rotation_matrix):
         rotation = {"x": 0, "y": 0, "z": 0} | rotation
         assert np.allclose(get_rotation_matrix_from_euler_angles(**rotation), rotation_matrix)
+
+    @pytest.mark.parametrize(["plane_equation", "expected_transform"], [
+        # Base plane
+        (np.array([0, 0, 1, 0]), np.eye(4)),
+        # Test with translation
+        (np.array([0, 0, 1, -1]), np.array([
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 1],
+            [0, 0, 0, 1]
+        ])),
+        # Test with rotation
+        (np.array([1, 0, 0, 0]), np.array([
+            [0, 0, 1, 0],
+            [-1, 0, 0, 0],
+            [0, -1, 0, 0],
+            [0, 0, 0, 1]
+        ]))
+    ])
+    def test_get_transform_from_plane_equation(self, plane_equation, expected_transform):
+        transform = get_transform_from_plane_equation(plane_equation)
+        assert np.allclose(transform, expected_transform)
+
