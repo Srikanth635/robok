@@ -205,8 +205,8 @@ def generate_pydot_graph(root, visibility_level, collapse_decorators=False):
                 timing_info_dict[proposed_dot_name] = 0
                 if isinstance(c, robokudo.annotators.core.BaseAnnotator):
                     # Check for the compute or update method timing
-                    if hasattr(c, '__times'):
-                        time_dict = c.__times
+                    if hasattr(c, '_times'):
+                        time_dict = c._times
                     else:
                         time_dict = {}
 

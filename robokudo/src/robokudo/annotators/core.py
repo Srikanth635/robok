@@ -320,8 +320,8 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
 
     def init_time_recording(self):
         """Initialize the time recording dictionary for performance measurement."""
-        if not hasattr(self, '__times'):
-            setattr(self, '__times', defaultdict(list))
+        if not hasattr(self, '_times'):
+            setattr(self, '_times', defaultdict(list))
 
     def set_time_recording(self, value, func="update"):
         """Record timing information for a function.
@@ -331,7 +331,7 @@ class BaseAnnotator(py_trees.behaviour.Behaviour):
         :param func: The function name to associate with the timing, defaults to "update"
         :type func: str, optional
         """
-        timing_dict = getattr(self, "__times")
+        timing_dict = getattr(self, "_times")
         timing_dict[func] = value
 
     #########################################################
