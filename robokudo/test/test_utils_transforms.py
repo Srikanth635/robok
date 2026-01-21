@@ -7,7 +7,8 @@ from robokudo.utils.transform import get_pose_from_transform_matrix, get_transfo
     get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q, \
     get_quaternion_from_rotation_matrix, get_quaternion_from_transform_matrix, get_translation_from_transform_matrix, \
     get_rotation_from_transform_matrix, quaternion_about_axis, get_transform_matrix_for_rotation_around_axis, \
-    get_rotation_matrix_from_euler_angles, get_transform_from_plane_equation, construct_rotation_matrix
+    get_rotation_matrix_from_euler_angles, get_transform_from_plane_equation, construct_rotation_matrix, \
+    get_rotation_matrix_from_direction_vector
 
 
 class TestUtilsTransforms(object):
@@ -385,3 +386,18 @@ class TestUtilsTransforms(object):
     def test_construct_rotation_matrix_invalid_axis_order(self, axis_order):
         assert pytest.raises(ValueError, construct_rotation_matrix, np.eye(3), axis_order)
 
+    @pytest.mark.parametrize(["direction", "up_hint"], [
+        (np.array([1, 0, 0]), np.array([0, 0, 1])),
+        (np.array([0, 0, 1]),np.array([0, 0, 1])),
+        (np.random.rand(3), np.array([0, 0, 1])),
+        (np.array([1, 0, 0]), np.array([0, 1, 0])),
+    ])
+    def test_get_rotation_matrix_from_direction_vector(self, direction, up_hint):
+        rot = get_rotation_matrix_from_direction_vector(direction, up_hint=up_hint)
+
+        assert np.allclose(rot[:, 0], direction / np.linalg.norm(direction))
+        assert np.allclose(rot @ rot.T, np.eye(3), atol=1e-6)
+        assert np.allclose(np.linalg.det(rot), 1, atol=1e-6)
+
+    def test_get_rotation_matrix_from_direction_vector_invalid_vector(self):
+        assert pytest.raises(ValueError, get_rotation_matrix_from_direction_vector, np.array([0, 0, 0]))
