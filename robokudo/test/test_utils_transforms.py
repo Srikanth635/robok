@@ -7,7 +7,7 @@ from robokudo.utils.transform import get_pose_from_transform_matrix, get_transfo
     get_transform_matrix, get_transform_matrix_from_translation, get_transform_matrix_from_q, \
     get_quaternion_from_rotation_matrix, get_quaternion_from_transform_matrix, get_translation_from_transform_matrix, \
     get_rotation_from_transform_matrix, quaternion_about_axis, get_transform_matrix_for_rotation_around_axis, \
-    get_rotation_matrix_from_euler_angles, get_transform_from_plane_equation
+    get_rotation_matrix_from_euler_angles, get_transform_from_plane_equation, construct_rotation_matrix
 
 
 class TestUtilsTransforms(object):
@@ -350,4 +350,38 @@ class TestUtilsTransforms(object):
     def test_get_transform_from_plane_equation(self, plane_equation, expected_transform):
         transform = get_transform_from_plane_equation(plane_equation)
         assert np.allclose(transform, expected_transform)
+
+    @pytest.mark.parametrize(["rotation", "axis_order", "new_rotation"], [
+        (np.eye(3), [0, 1, 2], np.eye(3)), # Axis order unchanged
+        (np.eye(3), [1, 0, 2], np.array([
+            [0, 1, 0],
+            [1, 0, 0],
+            [0, 0, -1],
+        ])),  # Swap x and y
+        (np.eye(3), [2, 1, 0], np.array([
+            [0, 0, -1],
+            [0, 1, 0],
+            [1, 0, 0],
+        ])),  # Swap x and z
+        (np.eye(3), [0, 2, 1], np.array([
+            [1, 0, 0],
+            [0, 0, -1],
+            [0, 1, 0],
+        ])),  # Swap y and z
+        (np.eye(3), [2, 1, 0], np.array([
+            [0, 0, -1],
+            [0, 1, 0],
+            [1, 0, 0],
+        ])),  # Reverse
+    ])
+    def test_construct_rotation_matrix(self, rotation, axis_order, new_rotation):
+        assert np.allclose(construct_rotation_matrix(rotation, axis_order), new_rotation)
+
+    @pytest.mark.parametrize("axis_order", [
+        [0, 1], # Not enough axis
+        [0, 1, 2, 3],  # Too many axis
+        [0, 1, 3],  # Invalid axis index
+    ])
+    def test_construct_rotation_matrix_invalid_axis_order(self, axis_order):
+        assert pytest.raises(ValueError, construct_rotation_matrix, np.eye(3), axis_order)
 
