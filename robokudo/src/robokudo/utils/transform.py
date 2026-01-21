@@ -281,10 +281,16 @@ def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -
     :type axis_order: list
     :return: Reordered 3x3 rotation matrix
     :rtype: npt.NDArray
+    :raises ValueError: If axis order contains invalid elements (not 0, 1, 2) or does not have exactly 3 elements.
 
     .. note::
        The third axis is computed as cross product of first two to ensure orthogonality.
     """
+    if len(axis_order) != 3:
+        raise ValueError("Axis order must contain exactly 3 elements.")
+    if not set(axis_order).issubset({0, 1, 2}):
+        raise ValueError("Axis order must contain only elements 0, 1, 2.")
+
     # Initialize a matrix filled with zeros
     new_rotation = np.zeros((3, 3))
 
