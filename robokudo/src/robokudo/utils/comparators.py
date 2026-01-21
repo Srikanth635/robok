@@ -2,7 +2,8 @@ import cv2
 import numpy as np
 from scipy.spatial.distance import euclidean
 
-from robokudo.types.annotation import BoundingBox3DAnnotation
+from robokudo.types.annotation import BoundingBox3DAnnotation, Classification, ColorHistogram, SemanticColor
+from robokudo.types.cv import Rect
 
 
 class FeatureComparator:
@@ -20,7 +21,7 @@ class TranslationComparator(FeatureComparator):
 
     def compute_similarity(self, query_value, obj_value) -> float:
         distance = euclidean(query_value, obj_value)
-        return 1.0 - (distance / self.max_distance)
+        return max(min(1.0 - (distance / self.max_distance), 1.0), 0.0)
 
 
 class BboxComparator(FeatureComparator):
@@ -40,17 +41,17 @@ class SizeComparator(FeatureComparator):
 
 
 class ClassnameComparator(FeatureComparator):
-    def compute_similarity(self, query_value, obj_value) -> float:
-        return 1.0 if query_value.classname == obj_value.classname else 0
+    def compute_similarity(self, query_value: Classification, obj_value: Classification) -> float:
+        return 1.0 if query_value.classname == obj_value.classname else 0.0
 
 
 class HistogramComparator(FeatureComparator):
-    def compute_similarity(self, query_value, obj_value) -> float:
+    def compute_similarity(self, query_value: ColorHistogram, obj_value: ColorHistogram) -> float:
         return abs(cv2.compareHist(query_value.hist, obj_value.hist, cv2.HISTCMP_CORREL))
 
 
 class SemanticColorComparator(FeatureComparator):
-    def compute_similarity(self, query_value, obj_value) -> float:
+    def compute_similarity(self, query_value: SemanticColor, obj_value: SemanticColor) -> float:
         same_color = query_value.color == obj_value.color
         if not same_color:
             return 0.0
@@ -61,12 +62,12 @@ class AdditionalDataComparator(FeatureComparator):
     def compute_similarity(self, query_value, obj_value) -> float:
         # Assuming simple equality check for additional data. Modify if needed.
         if isinstance(query_value, (int, float)) and isinstance(obj_value, (int, float)):
-            return 1 / (1 + abs(query_value - obj_value))  # Normalize numerical difference
+            return 1.0 / (1.0 + abs(query_value - obj_value))  # Normalize numerical difference
         return 1.0 if query_value == obj_value else 0.0
 
 
 class RoiComparator(FeatureComparator):
-    def compute_similarity(self, query_value, obj_value) -> float:
+    def compute_similarity(self, query_value: Rect, obj_value: Rect) -> float:
         """Computes the similarity of two Region of Interests by calculating their area overlap and returning it as a percentage."""
         rect1 = query_value
         rect1_xyxy = (rect1.pos.x, rect1.pos.y, rect1.pos.x + rect1.width, rect1.pos.y + rect1.height)
