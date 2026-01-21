@@ -255,9 +255,13 @@ def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArra
     un_y = unit_normal[1]
     un_z = unit_normal[2]
     un_xy_sqrt = math.sqrt(un_x ** 2 + un_y ** 2)
-    plane_rotation = numpy.array([[un_y / un_xy_sqrt, -un_x / un_xy_sqrt, 0],
-                                  [(un_x * un_z) / un_xy_sqrt, (un_y * un_z) / un_xy_sqrt, -un_xy_sqrt],
-                                  [un_x, un_y, un_z]])
+
+    if un_xy_sqrt < 1e-6:
+        plane_rotation = np.eye(3)
+    else:
+        plane_rotation = numpy.array([[un_y / un_xy_sqrt, -un_x / un_xy_sqrt, 0],
+                                      [(un_x * un_z) / un_xy_sqrt, (un_y * un_z) / un_xy_sqrt, -un_xy_sqrt],
+                                      [un_x, un_y, un_z]])
 
     transform = get_transform_matrix(numpy.linalg.inv(plane_rotation),
                                      plane_translation)
