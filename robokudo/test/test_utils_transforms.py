@@ -76,6 +76,7 @@ class TestUtilsTransforms(object):
 
     def test_get_pose_from_transform_matrix_invalid_matrix(self):
         matrix = np.zeros((4, 4))
+        # Please note that this exception has been introduced in newer versions of scipy. 1.11.X will fail on this!
         assert pytest.raises(ValueError, get_pose_from_transform_matrix, matrix)
 
     @pytest.mark.parametrize(["transform_matrix", "quaternion"], ROTATION_CASES, indirect=["transform_matrix"])
