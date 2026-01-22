@@ -22,7 +22,8 @@ import array
 import io
 import os
 import sys
-from typing import Optional, Dict
+import open3d as o3d
+from typing import Optional, Dict, Union
 
 import builtin_interfaces.msg
 import numpy as np
@@ -329,6 +330,25 @@ class Storage:
         :rtype: sensor_msgs.msg.CameraInfo
         """
         return dict_to_ros_message(CameraInfo, mongo_cam_info)
+
+    @staticmethod
+    def camera_intrinsic_to_mongo(camera_intrinsic: o3d.camera.PinholeCameraIntrinsic) -> Dict[str, Union[int, float]]:
+        intrinsic_matrix = camera_intrinsic.intrinsic_matrix       # 3 x 3
+        result = {
+            "width": camera_intrinsic.width,
+            "height": camera_intrinsic.height,
+            "fx": intrinsic_matrix[0, 0],
+            "fy": intrinsic_matrix[1, 1],
+            "cx": intrinsic_matrix[0, 2],
+            "cy": intrinsic_matrix[1, 2]
+        }
+        return result
+
+    @staticmethod
+    def camera_intrinsic_from_mongo(camera_intrinsic_dict: Dict[str, Union[int, float]]) \
+            -> o3d.camera.PinholeCameraIntrinsic:
+        return o3d.camera.PinholeCameraIntrinsic(**camera_intrinsic_dict)
+
 
     @staticmethod
     def rk_stamped_transform_to_mongo(stamped_transform: StampedTransform) -> dict:
