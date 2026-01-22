@@ -1,5 +1,4 @@
 import argparse
-import array  # To handle array.array types
 import json
 from typing import Optional
 
@@ -9,74 +8,16 @@ from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.task import Future
+from rosidl_runtime_py.convert import message_to_ordereddict
 
 from robokudo_msgs.action import Query
 from robokudo_msgs.action._query import Query_FeedbackMessage
-from robokudo_msgs.msg import ObjectDesignator
 
 
 class PrettyResultPrinter:
     def pretty_print_result(self, result):
-        """Converts the result into a pretty-printed JSON string."""
-        result_dict = self.convert_ros_message_to_dict(result)
+        result_dict = message_to_ordereddict(result)
         return json.dumps(result_dict, indent=2)
-
-    def convert_ros_message_to_dict(self, msg):
-        """Recursively converts ROS messages to dictionaries."""
-        # Debug output to understand what is being passed
-        # self.get_logger().info(f"Converting message of type: {type(msg)}")
-
-        if isinstance(msg, list):
-            # Handle arrays or lists by converting them into standard Python lists
-            return [self.convert_ros_message_to_dict(item) for item in msg]
-        elif isinstance(msg, array.array):
-            # Handle dictionaries recursively
-            return self.convert_array_to_list(msg)
-        elif isinstance(msg, dict):
-            # Handle dictionaries recursively
-            return {key: self.convert_ros_message_to_dict(value) for key, value in msg.items()}
-        elif isinstance(msg, ObjectDesignator):
-            # Convert ObjectDesignator to a dictionary
-            return {
-                'uid': msg.uid,
-                'type': msg.type,
-                'shape': self.convert_array_to_list(msg.shape),  # Convert array to list
-                'shape_size': self.convert_array_to_list(msg.shape_size),  # Convert array to list
-                'color': self.convert_array_to_list(msg.color),  # Convert array to list
-                'location': msg.location,
-                'size': msg.size,
-                'pose': self.convert_array_to_list(msg.pose),  # Convert array to list
-                'pose_source': self.convert_array_to_list(msg.pose_source),  # Convert array to list
-                'attribute': msg.attribute,
-                'description': msg.description
-            }
-        elif isinstance(msg, Query.Result):
-            # Convert Query_Result to a dictionary
-            return {
-                'text_result': msg.text_result,
-                'res': [self.convert_ros_message_to_dict(designator) for designator in msg.res],
-                # Convert list of ObjectDesignator objects
-                'numbers': self.convert_ros_message_to_dict(msg.numbers),  # Process numbers field
-            }
-        else:
-            return msg  # Return primitive values (int, str, etc.) as they are
-
-    def convert_array_to_list(self, array_field):
-        """Convert ROS array fields to Python lists for JSON serialization."""
-        if array_field is None:
-            return []  # If the array field is None, return an empty list
-        elif isinstance(array_field, array.array):  # Check if it's an array.array type
-            # self.get_logger().info(f"Converting array.array to list: {array_field}")
-            return list(array_field)  # Convert array.array to a regular Python list
-        elif isinstance(array_field, list):  # Check if it's already a list
-            # self.get_logger().info(f"Array is already a list: {array_field}")
-            return array_field  # Return as-is if it's already a list
-        elif hasattr(array_field, '__iter__'):  # Check if the array is iterable
-            # self.get_logger().info(f"Converting iterable array: {array_field}")
-            return list(array_field)  # Convert to list
-        else:
-            # self.get_logger().info(f"Non-iterable object: {array_field}")
-            return array_field  # Return as-is if it's not iterable
 
 
 class RoboKudoActionClient(Node):
