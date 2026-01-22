@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Needs pyside6 python package
+# Might need sudo apt install libxcb-cursor0 as well
+
 """
 ROS 2 Action Caller GUI (PySide6) for robokudo_msgs/Query on /robokudo/query
 
