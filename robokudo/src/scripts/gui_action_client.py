@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Minimal ROS 2 Action Caller GUI (PySide6) for robokudo_msgs/Query on /robokudo/query
+ROS 2 Action Caller GUI (PySide6) for robokudo_msgs/Query on /robokudo/query
 
 Features:
 - Connect to action server
-- Send an (empty/default) goal
+- Edit Goal as JSON (dict-style)
+- Send goal
 - Show feedback (JSON)
 - Cancel active goal
 - Show result (JSON)
@@ -12,7 +13,7 @@ Features:
 
 import sys
 import json
-from typing import Optional
+from typing import Optional, Any, Mapping
 
 from PySide6.QtCore import QThread, Signal, Slot
 from PySide6.QtWidgets import (
@@ -32,9 +33,23 @@ from PySide6.QtWidgets import (
 import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
+
 from rosidl_runtime_py.convert import message_to_ordereddict
+from rosidl_runtime_py.set_message import set_message_fields
 
 from robokudo_msgs.action import Query
+
+
+def to_builtin(obj: Any) -> Any:
+    """
+    Recursively convert OrderedDict / mappings to plain dicts and sequences to lists,
+    so json.dumps produces clean JSON.
+    """
+    if isinstance(obj, Mapping):
+        return {k: to_builtin(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [to_builtin(x) for x in obj]
+    return obj
 
 
 class RosActionThread(QThread):
@@ -68,8 +83,7 @@ class RosActionThread(QThread):
             self._client = ActionClient(self._node, Query, self._action_name)
             self.status.emit("ROS node created")
 
-            # Don't block forever here; user can hit Connect
-            # but we can do an initial short check.
+            # Short initial check
             if self._client.wait_for_server(timeout_sec=1.0):
                 self.connected.emit(True, f"Connected to {self._action_name}")
             else:
@@ -112,8 +126,8 @@ class RosActionThread(QThread):
         except Exception as e:
             self.connected.emit(False, f"Connect failed: {e}")
 
-    @Slot()
-    def send_empty_goal(self):
+    @Slot(dict)
+    def send_goal_from_dict(self, goal_dict: dict):
         if not self._client:
             self.goal_accepted.emit(False, "ActionClient not ready")
             return
@@ -125,14 +139,16 @@ class RosActionThread(QThread):
             return
 
         try:
-            goal_msg = Query.Goal()  # default/empty goal
-            self.status.emit("Sending goal...")
+            goal_msg = Query.Goal()
+            # Populate message using rosidl_runtime_py
+            set_message_fields(goal_msg, goal_dict)
 
+            self.status.emit("Sending goal...")
             future = self._client.send_goal_async(goal_msg, feedback_callback=self._on_feedback)
             future.add_done_callback(self._on_goal_response)
 
         except Exception as e:
-            self.goal_accepted.emit(False, f"Failed to send goal: {e}")
+            self.goal_accepted.emit(False, f"Failed to build/send goal: {e}")
 
     @Slot()
     def cancel_active_goal(self):
@@ -149,7 +165,7 @@ class RosActionThread(QThread):
     # ---------- Internal callbacks (run in ROS thread) ----------
     def _on_feedback(self, feedback_msg):
         try:
-            fb = dict(message_to_ordereddict(feedback_msg.feedback))
+            fb = dict(to_builtin(message_to_ordereddict(feedback_msg.feedback)))
             self.feedback.emit(fb)
         except Exception as e:
             self.status.emit(f"Feedback parse error: {e}")
@@ -175,7 +191,7 @@ class RosActionThread(QThread):
     def _on_result(self, future):
         try:
             res = future.result().result
-            res_dict = dict(message_to_ordereddict(res))
+            res_dict = dict(to_builtin(message_to_ordereddict(res)))
             self.result.emit(res_dict)
             self.status.emit("Result received")
         except Exception as e:
@@ -193,9 +209,6 @@ class RosActionThread(QThread):
         except Exception as e:
             self.cancelled.emit(False, f"Cancel response error: {e}")
         finally:
-            # Even if cancel is accepted, result may still come later depending on server.
-            # We keep goal_handle around until result arrives OR you can clear it here.
-            # Clearing here makes UI simpler; server may still publish a result though.
             self._goal_handle = None
 
 
@@ -203,15 +216,16 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("robokudo Query Action Caller (ROS 2)")
-        self.setMinimumSize(900, 650)
+        self.setMinimumSize(1000, 750)
 
-        # Fixed defaults you gave
+        # Fixed defaults
         self.action_name = "/robokudo/query"
 
         self._connected = False
         self._goal_active = False
 
         self._build_ui()
+        self._populate_goal_editor_with_empty_goal()
 
         # Start ROS thread
         self.ros = RosActionThread(action_name=self.action_name)
@@ -239,6 +253,21 @@ class MainWindow(QMainWindow):
         self.lbl_status = QLabel("Starting ROS thread...")
         layout.addWidget(self.lbl_status)
 
+        # Goal editor
+        goal_group = QGroupBox("Goal (edit as JSON)")
+        goal_layout = QVBoxLayout(goal_group)
+
+        self.txt_goal = QTextEdit()
+        self.txt_goal.setPlaceholderText(
+            "Edit the Goal as JSON here (dict style). Example:\n"
+            "{\n"
+            '  "some_field": "value"\n'
+            "}\n"
+        )
+        goal_layout.addWidget(self.txt_goal)
+
+        layout.addWidget(goal_group)
+
         # Buttons
         btn_row = QHBoxLayout()
         self.btn_send = QPushButton("Send Goal")
@@ -250,6 +279,10 @@ class MainWindow(QMainWindow):
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.clicked.connect(self._on_cancel_clicked)
         btn_row.addWidget(self.btn_cancel)
+
+        self.btn_reset_goal = QPushButton("Reset Goal to Empty")
+        self.btn_reset_goal.clicked.connect(self._populate_goal_editor_with_empty_goal)
+        btn_row.addWidget(self.btn_reset_goal)
 
         layout.addLayout(btn_row)
 
@@ -280,6 +313,15 @@ class MainWindow(QMainWindow):
         self.ros.result.connect(self._on_result)
         self.ros.cancelled.connect(self._on_cancelled)
 
+    @Slot()
+    def _populate_goal_editor_with_empty_goal(self):
+        try:
+            empty_goal = Query.Goal()
+            d = to_builtin(message_to_ordereddict(empty_goal))
+            self.txt_goal.setText(json.dumps(d, indent=2))
+        except Exception as e:
+            QMessageBox.critical(self, "Goal Init Error", f"Failed to build empty Goal dict:\n{e}")
+
     # ---------- GUI -> ROS thread ----------
     def _on_connect_clicked(self):
         self.btn_connect.setEnabled(False)
@@ -287,13 +329,34 @@ class MainWindow(QMainWindow):
         self.ros.connect_server()
 
     def _on_send_clicked(self):
+        # Parse JSON from goal editor
+        raw = self.txt_goal.toPlainText().strip()
+        if not raw:
+            QMessageBox.warning(self, "Goal Error", "Goal text is empty.")
+            return
+
+        try:
+            goal_dict = json.loads(raw)
+            if not isinstance(goal_dict, dict):
+                raise ValueError("Top-level JSON must be an object/dict.")
+        except Exception as e:
+            QMessageBox.critical(
+                self,
+                "Goal Parse Error",
+                "Failed to parse Goal JSON.\n\n"
+                "Tip: Use valid JSON (double quotes, true/false/null).\n\n"
+                f"Error: {e}",
+            )
+            return
+
         self.txt_feedback.clear()
         self.txt_result.clear()
         self.btn_send.setEnabled(False)
         self.btn_cancel.setEnabled(True)
         self._goal_active = True
         self._set_status("Sending goal...")
-        self.ros.send_empty_goal()
+
+        self.ros.send_goal_from_dict(goal_dict)
 
     def _on_cancel_clicked(self):
         self.btn_cancel.setEnabled(False)
@@ -312,10 +375,6 @@ class MainWindow(QMainWindow):
         self.btn_connect.setEnabled(True)
         self.btn_send.setEnabled(ok and not self._goal_active)
         self.btn_cancel.setEnabled(self._goal_active)
-
-        if not ok:
-            # not fatal; user can retry connect
-            pass
 
     @Slot(bool, str)
     def _on_goal_accepted(self, ok: bool, msg: str):
@@ -344,7 +403,6 @@ class MainWindow(QMainWindow):
         self._goal_active = False
         self.btn_cancel.setEnabled(False)
         self.btn_send.setEnabled(self._connected)
-
         if not ok:
             QMessageBox.warning(self, "Cancel", msg)
 
