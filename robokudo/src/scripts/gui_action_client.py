@@ -9,10 +9,12 @@ Features:
 - Show feedback (JSON)
 - Cancel active goal
 - Show result (JSON)
+- Bottom status bar shows connection state and updates if server dies
 """
 
 import sys
 import json
+import time
 from typing import Optional, Any, Mapping
 
 from PySide6.QtCore import QThread, Signal, Slot
@@ -55,13 +57,14 @@ def to_builtin(obj: Any) -> Any:
 class RosActionThread(QThread):
     # UI-facing signals (Qt thread-safe)
     status = Signal(str)
-    connected = Signal(bool, str)
+    connected = Signal(bool, str)          # manual connect result
+    conn_state_changed = Signal(bool, str) # continuous monitoring updates
     goal_accepted = Signal(bool, str)
     feedback = Signal(dict)
     result = Signal(dict)
     cancelled = Signal(bool, str)
 
-    def __init__(self, action_name: str):
+    def __init__(self, action_name: str, monitor_period_sec: float = 0.5):
         super().__init__()
         self._action_name = action_name
 
@@ -69,6 +72,10 @@ class RosActionThread(QThread):
         self._node: Optional[Node] = None
         self._client: Optional[ActionClient] = None
         self._goal_handle = None
+
+        self._monitor_period_sec = float(monitor_period_sec)
+        self._last_monitor_time = 0.0
+        self._last_ready: Optional[bool] = None  # unknown at start
 
     # ---------- QThread entry ----------
     def run(self):
@@ -83,15 +90,20 @@ class RosActionThread(QThread):
             self._client = ActionClient(self._node, Query, self._action_name)
             self.status.emit("ROS node created")
 
-            # Short initial check
-            if self._client.wait_for_server(timeout_sec=1.0):
+            # Initial short check
+            initial_ok = self._client.wait_for_server(timeout_sec=1.0)
+            self._last_ready = bool(initial_ok)
+            if initial_ok:
                 self.connected.emit(True, f"Connected to {self._action_name}")
+                self.conn_state_changed.emit(True, self._action_name)
             else:
                 self.connected.emit(False, f"Server not available yet: {self._action_name}")
+                self.conn_state_changed.emit(False, self._action_name)
 
             # Spin loop
             while self._running and rclpy.ok():
                 rclpy.spin_once(self._node, timeout_sec=0.1)
+                self._monitor_server()
 
         except Exception as e:
             self.status.emit(f"ROS thread error: {e}")
@@ -110,6 +122,31 @@ class RosActionThread(QThread):
     def stop(self):
         self._running = False
 
+    def _monitor_server(self):
+        """Poll ActionClient server readiness and emit if it changes."""
+        if not self._client:
+            return
+
+        now = time.monotonic()
+        if now - self._last_monitor_time < self._monitor_period_sec:
+            return
+        self._last_monitor_time = now
+
+        try:
+            ready = bool(self._client.server_is_ready())
+        except Exception:
+            # If the underlying client misbehaves, treat as disconnected.
+            ready = False
+
+        if self._last_ready is None or ready != self._last_ready:
+            self._last_ready = ready
+            self.conn_state_changed.emit(ready, self._action_name)
+
+            # If server vanished while we thought we had an active goal handle,
+            # cancel UI state by dropping the handle. (Result may never arrive.)
+            if not ready and self._goal_handle is not None:
+                self._goal_handle = None
+
     # ---------- Actions called from GUI ----------
     @Slot()
     def connect_server(self):
@@ -119,12 +156,16 @@ class RosActionThread(QThread):
         try:
             self.status.emit(f"Connecting to {self._action_name} ...")
             ok = self._client.wait_for_server(timeout_sec=2.0)
-            if ok:
-                self.connected.emit(True, f"Connected to {self._action_name}")
-            else:
-                self.connected.emit(False, f"Action server not available: {self._action_name}")
+            self.connected.emit(bool(ok), f"{'Connected to' if ok else 'Action server not available:'} {self._action_name}")
+
+            # Update monitored state immediately
+            self._last_ready = bool(ok)
+            self.conn_state_changed.emit(bool(ok), self._action_name)
+
         except Exception as e:
             self.connected.emit(False, f"Connect failed: {e}")
+            self._last_ready = False
+            self.conn_state_changed.emit(False, self._action_name)
 
     @Slot(dict)
     def send_goal_from_dict(self, goal_dict: dict):
@@ -132,7 +173,7 @@ class RosActionThread(QThread):
             self.goal_accepted.emit(False, "ActionClient not ready")
             return
         if not self._client.server_is_ready():
-            self.goal_accepted.emit(False, "Action server not ready (connect first)")
+            self.goal_accepted.emit(False, "Action server not ready (disconnected)")
             return
         if self._goal_handle is not None:
             self.goal_accepted.emit(False, "A goal is already active (cancel it first)")
@@ -140,7 +181,6 @@ class RosActionThread(QThread):
 
         try:
             goal_msg = Query.Goal()
-            # Populate message using rosidl_runtime_py
             set_message_fields(goal_msg, goal_dict)
 
             self.status.emit("Sending goal...")
@@ -216,7 +256,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("robokudo Query Action Caller (ROS 2)")
-        self.setMinimumSize(1000, 750)
+        self.setMinimumSize(1000, 780)
 
         # Fixed defaults
         self.action_name = "/robokudo/query"
@@ -227,8 +267,11 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._populate_goal_editor_with_empty_goal()
 
+        # Bottom status bar
+        self._set_connection_bar(False, self.action_name)
+
         # Start ROS thread
-        self.ros = RosActionThread(action_name=self.action_name)
+        self.ros = RosActionThread(action_name=self.action_name, monitor_period_sec=0.5)
         self._wire_ros_signals()
         self.ros.start()
 
@@ -259,10 +302,8 @@ class MainWindow(QMainWindow):
 
         self.txt_goal = QTextEdit()
         self.txt_goal.setPlaceholderText(
-            "Edit the Goal as JSON here (dict style). Example:\n"
-            "{\n"
-            '  "some_field": "value"\n'
-            "}\n"
+            "Edit the Goal as JSON here (dict style).\n"
+            "Tip: Valid JSON uses double quotes and true/false/null."
         )
         goal_layout.addWidget(self.txt_goal)
 
@@ -308,6 +349,7 @@ class MainWindow(QMainWindow):
     def _wire_ros_signals(self):
         self.ros.status.connect(self._set_status)
         self.ros.connected.connect(self._on_connected)
+        self.ros.conn_state_changed.connect(self._on_conn_state_changed)
         self.ros.goal_accepted.connect(self._on_goal_accepted)
         self.ros.feedback.connect(self._on_feedback)
         self.ros.result.connect(self._on_result)
@@ -322,6 +364,15 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.critical(self, "Goal Init Error", f"Failed to build empty Goal dict:\n{e}")
 
+    # ---------- Status bar helpers ----------
+    def _set_connection_bar(self, connected: bool, action_name: str):
+        # QMainWindow has a built-in status bar; create if needed
+        sb = self.statusBar()
+        if connected:
+            sb.showMessage(f"CONNECTED  |  {action_name}")
+        else:
+            sb.showMessage(f"DISCONNECTED  |  {action_name}")
+
     # ---------- GUI -> ROS thread ----------
     def _on_connect_clicked(self):
         self.btn_connect.setEnabled(False)
@@ -329,7 +380,6 @@ class MainWindow(QMainWindow):
         self.ros.connect_server()
 
     def _on_send_clicked(self):
-        # Parse JSON from goal editor
         raw = self.txt_goal.toPlainText().strip()
         if not raw:
             QMessageBox.warning(self, "Goal Error", "Goal text is empty.")
@@ -370,11 +420,33 @@ class MainWindow(QMainWindow):
 
     @Slot(bool, str)
     def _on_connected(self, ok: bool, msg: str):
+        # This is the response to pressing "Connect"
         self._connected = ok
         self._set_status(msg)
         self.btn_connect.setEnabled(True)
+
+        # Send enabled only if connected and no active goal
         self.btn_send.setEnabled(ok and not self._goal_active)
         self.btn_cancel.setEnabled(self._goal_active)
+
+        self._set_connection_bar(ok, self.action_name)
+
+    @Slot(bool, str)
+    def _on_conn_state_changed(self, ok: bool, action_name: str):
+        # This is the continuous monitoring signal (e.g., server dies)
+        self._connected = ok
+        self._set_connection_bar(ok, action_name)
+
+        # If we lose connection while a goal is "active", disable cancel and re-enable send only when reconnected
+        if not ok:
+            self.btn_send.setEnabled(False)
+            self.btn_cancel.setEnabled(False)
+            if self._goal_active:
+                self._goal_active = False
+                self._set_status("Disconnected from action server (goal may have been lost)")
+        else:
+            self.btn_send.setEnabled(not self._goal_active)
+            self.btn_cancel.setEnabled(self._goal_active)
 
     @Slot(bool, str)
     def _on_goal_accepted(self, ok: bool, msg: str):
