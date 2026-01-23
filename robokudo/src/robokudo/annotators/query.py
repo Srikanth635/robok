@@ -86,7 +86,6 @@ class QueryAnnotator(BaseAnnotator):
         self.action_server = blackboard.get(BBIdentifier.QUERY_SERVER)
         if self.action_server is None:
             query_action_server = QueryActionServer(name="query")
-            blackboard = py_trees.blackboard.Blackboard()
             blackboard.set(BBIdentifier.QUERY_SERVER, query_action_server)
 
         blackboard.set(BBIdentifier.QUERY_SERVER_IN_PIPELINE, True)
@@ -116,26 +115,6 @@ class QueryAnnotator(BaseAnnotator):
 
         self.feedback_message = "Waiting for query"
         return py_trees.common.Status.RUNNING
-
-    # # This should already be handled by the ActionServer node.
-    # def publish_feedback(self):
-    #     """
-    #     Publish feedback messages from the blackboard queue to the action server.
-    #     """
-    #     feedback_queue = py_trees.blackboard.Blackboard().get(BBIdentifier.QUERY_FEEDBACK)
-    #     if feedback_queue is None:
-    #         feedback_queue = queue.Queue()
-    #         py_trees.blackboard.Blackboard().set(BBIdentifier.QUERY_FEEDBACK, feedback_queue)
-    #
-    #     try:
-    #         while not feedback_queue.empty():
-    #             feedback_msg = feedback_queue.get_nowait()
-    #             if isinstance(feedback_msg, Query.Feedback):
-    #                 self.feedback_instance.feedback = feedback_msg.feedback
-    #                 self.action_server.publish_feedback(self.feedback_instance)
-    #                 self.rk_logger.info(f"Published feedback: {self.feedback_instance.feedback}")
-    #     except queue.Empty:
-    #         pass
 
 
 class QueryFeedback(BaseAnnotator):
@@ -259,7 +238,6 @@ class GenerateQueryResult(BaseAnnotator):
         self.sphere_converter = Sphere2ODConverter()
         self.location_converter = Location2ODConverter()
         self.bb_size_converter = BoundingBox3DForShapeSizeConverter()
-        # self.bb_size_annotation_converter = BoundingBox3DAnnotationForShapeSizeConverter()
 
         self.type_converter = {
             robokudo.types.annotation.SemanticColor: self.color_converter,
