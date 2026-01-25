@@ -34,6 +34,7 @@ import robokudo.types.scene
 import robokudo.utils.file_loader
 import robokudo.utils.transform
 from robokudo.cas import CASViews
+from robokudo.utils.file_loader import FileLoader
 
 
 class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
@@ -68,6 +69,7 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             :ivar data_path: Path to model directory (absolute or relative to ros_pkg_path), defaults to None
             :type data_path: str, optional
             """
+
             def __init__(self):
                 self.ros_pkg_path = None  # If set, use use data_path as a relative path to self.ros_pkg_path
                 self.data_path = None  # Relative Path to the folder containing the models
@@ -84,7 +86,6 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
         """
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
-        self.file_loader = robokudo.utils.file_loader.FileLoader()
 
         # Data structure for available classes -> PLY files
         self.class_name_to_ply_model = dict()
@@ -117,7 +118,7 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             # if using ros_pkg_path, data_path has to be set as well!
             assert (self.descriptor.parameters.data_path is not None)
 
-            data_folder_path = self.file_loader.get_path_to_file_in_ros_package(
+            data_folder_path = FileLoader.get_path_to_file_in_ros_package(
                 ros_pkg_name=self.descriptor.parameters.ros_pkg_path,
                 relative_path=self.descriptor.parameters.data_path)
         elif self.descriptor.parameters.data_path is not None:
@@ -162,7 +163,7 @@ class ICPPoseRefinementAnnotator(robokudo.annotators.core.ThreadedAnnotator):
             error_message = f"{type(self).__name__} couldn't find model files and is deactivated."
             self.rk_logger.warn(error_message)
             self.feedback_message = error_message
-            return py_trees.Status.SUCCESS  # Don't fail the whole pipeline
+            return py_trees.common.Status.SUCCESS  # Don't fail the whole pipeline
 
         cloud = self.get_cas().get(CASViews.CLOUD)
         annotations = self.get_cas().annotations
