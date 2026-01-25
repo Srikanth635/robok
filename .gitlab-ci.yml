@@ -115,7 +115,7 @@ calculate-loc:
     paths:
       - loc_badge.svg
   only:
-    - main
+    - ros2_jazzy
 
 deploy-docs:
   stage: docs
@@ -125,4 +125,4 @@ deploy-docs:
   script:
     - "curl -X POST --fail -F token=$RK_WEBSITE_KEY -F ref=main https://gitlab.informatik.uni-bremen.de/api/v4/projects/30426/trigger/pipeline"
   only:
-    - main
+    - ros2_jazzy
