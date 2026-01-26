@@ -106,6 +106,8 @@ def get_2d_corner_points_from_3d_bb(cas: robokudo.cas.CAS,
     k = pc_cam_intrinsics.intrinsic_matrix
     corner_points = numpy.asarray(object_bb.get_box_points())
     uvd = corner_points @ k.T
+    if np.any(uvd[:, 2] == 0):
+        raise ValueError("Division by zero: Bounding box has zero depth.")
     corner_points_in_2d_x = (uvd[:, 0] / uvd[:, 2]).astype(int)
     corner_points_in_2d_y = (uvd[:, 1] / uvd[:, 2]).astype(int)
     # We have to respect the ratio of the depth and rgb image to properly project back.
