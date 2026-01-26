@@ -5,8 +5,6 @@ import robokudo.cas
 import robokudo.types.annotation
 import robokudo.types.tf
 import robokudo.utils
-import robokudo.utils.annotator_helper
-import robokudo.utils.file_loader
 
 
 @pytest.fixture(scope="module")
