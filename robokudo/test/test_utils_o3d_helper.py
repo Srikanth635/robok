@@ -2,10 +2,27 @@ import numpy as np
 import open3d as o3d
 import pytest
 
-from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center
+import robokudo.cas
+from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
+    get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb
 
 
 class TestUtilsO3DHelper(object):
+    @pytest.fixture
+    def cas(self):
+        cas = robokudo.cas.CAS()
+        cam_intrinsics = o3d.camera.PinholeCameraIntrinsic()
+        cam_intrinsics.set_intrinsics(
+            width=1024,
+            height=1280,
+            fx=1050.0,
+            fy=1050.0,
+            cx=639.5,
+            cy=479.5
+        )
+        cas.set(robokudo.cas.CASViews.PC_CAM_INTRINSIC, cam_intrinsics)
+        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (1.0, 1.0))
+        return cas
 
     @pytest.mark.parametrize(["obb1", "obb2", "expected_z"], [
         # Zero center obb1, off center obb2, same extents
@@ -94,4 +111,94 @@ class TestUtilsO3DHelper(object):
 
         with pytest.raises(ValueError):
             transform_obb_relative_to_obb_center(input_obb, target_obb, transform)
+
+    def test_get_obb_from_size_and_transform_basic(self):
+        bb_size = np.array([1.0, 1.0, 1.0])
+        transform = np.eye(4)
+        obb = get_obb_from_size_and_transform(bb_size, transform)
+
+        assert isinstance(obb, o3d.geometry.OrientedBoundingBox)
+        assert np.allclose(obb.center, [0.0, 0.0, 0.0])
+        assert np.allclose(obb.R, np.eye(3))
+        assert np.allclose(obb.extent, bb_size)
+
+    def test_get_obb_from_size_and_transform_translated(self):
+        bb_size = np.array([2.0, 3.0, 4.0])
+        transform = np.eye(4)
+        transform[:3, 3] = [1.0, 2.0, 3.0]
+        obb = get_obb_from_size_and_transform(bb_size, transform)
+
+        assert isinstance(obb, o3d.geometry.OrientedBoundingBox)
+        assert np.allclose(obb.center, [1.0, 2.0, 3.0])
+        assert np.allclose(obb.R, np.eye(3))
+        assert np.allclose(obb.extent, bb_size)
+
+    def test_get_obb_from_size_and_transform_rotated(self):
+        bb_size = np.array([1.0, 1.0, 1.0])
+        # Rotated 90 degrees around Z-axis
+        rotation = np.array([
+            [0.0, -1.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0]
+        ])
+        obb = get_obb_from_size_and_transform(bb_size, rotation)
+
+        assert isinstance(obb, o3d.geometry.OrientedBoundingBox)
+        assert np.allclose(obb.center, [0.0, 0.0, 0.0])
+        assert np.allclose(obb.R, rotation[:3, :3])
+        assert np.allclose(obb.extent, bb_size)
+
+    def test_get_obb_from_size_and_transform_invalid_size(self):
+        bb_size = np.array([1.0, 1.0])
+        transform = np.eye(4)
+        with pytest.raises(TypeError):
+            get_obb_from_size_and_transform(bb_size, transform)
+
+    def test_get_obb_from_size_and_transform_invalid_transform(self):
+        bb_size = np.array([1.0, 1.0, 1.0])
+        transform = np.eye(3)
+        with pytest.raises(IndexError):
+            get_obb_from_size_and_transform(bb_size, transform)
+
+
+    def test_get_2d_corner_points_from_3d_bb_basic_case(self, cas):
+        obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 1], R=np.eye(3), extent=[1, 1, 1])
+
+        result = get_2d_corner_points_from_3d_bb(cas, obb)
+
+        assert isinstance(result, np.ndarray)
+        assert result.shape == (8, 2)
+
+    def test_get_2d_corner_points_from_3d_bb_with_scaling(self, cas):
+        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (2.0, 2.0))
+
+        obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 1], R=np.eye(3), extent=[1, 1, 1])
+
+        result = get_2d_corner_points_from_3d_bb(cas, obb)
+
+        assert isinstance(result, np.ndarray)
+        assert result.shape == (8, 2)
+
+    def test_get_2d_corner_points_from_3d_bb_far_from_cam(self, cas):
+        obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 10], R=np.eye(3), extent=[1, 1, 1])
+
+        result = get_2d_corner_points_from_3d_bb(cas, obb)
+
+        assert isinstance(result, np.ndarray)
+        assert result.shape == (8, 2)
+
+    def test_get_2d_corner_points_from_3d_bb_invalid_intrinsics(self, cas):
+        cas.set(robokudo.cas.CASViews.PC_CAM_INTRINSIC, "anything but CameraIntrinsics")
+
+        obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 1], R=np.eye(3), extent=[1, 1, 1])
+
+        with pytest.raises(AssertionError):
+            get_2d_corner_points_from_3d_bb(cas, obb)
+
+    def test_get_2d_corner_points_from_3d_bb_zero_depth(self, cas):
+        obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 0], R=np.eye(3), extent=[0, 0, 0])
+
+        with pytest.raises(ValueError):
+            get_2d_corner_points_from_3d_bb(cas, obb)
 
