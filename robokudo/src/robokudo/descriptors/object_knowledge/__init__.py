@@ -1,4 +1,3 @@
-from .semantic_digital_twin_demo_objects import *
 """Object knowledge base initialization module.
 
 This module serves as the initialization point for object knowledge bases in
