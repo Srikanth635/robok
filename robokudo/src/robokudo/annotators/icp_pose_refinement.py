@@ -31,7 +31,6 @@ import robokudo.annotators
 import robokudo.annotators.core
 import robokudo.annotators.outputs
 import robokudo.types.scene
-import robokudo.utils.file_loader
 import robokudo.utils.transform
 from robokudo.cas import CASViews
 from robokudo.utils.file_loader import FileLoader
