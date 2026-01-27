@@ -5,7 +5,7 @@ import pytest
 import robokudo.cas
 from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
     get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb, \
-    draw_wireframe_of_obb_into_image, get_mask_from_pointcloud
+    draw_wireframe_of_obb_into_image, get_mask_from_pointcloud, scale_o3d_cam_intrinsics
 
 
 class TestUtilsO3DHelper(object):
@@ -260,8 +260,42 @@ class TestUtilsO3DHelper(object):
 
         assert np.all(mask == 0)
 
-    def test_scale_o3d_cam_intrinsics(self):
-        pass
+    def test_scale_o3d_cam_intrinsics(self, cas):
+        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
+        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 1.0, 1.0)
+
+        assert np.all(old_intrinsics.intrinsic_matrix == new_intrinsics.intrinsic_matrix)
+        assert old_intrinsics.width == new_intrinsics.width, "Image width was changed unexpectedly."
+        assert old_intrinsics.height == new_intrinsics.height, "Image height was changed unexpectedly."
+
+    def test_scale_o3d_cam_intrinsics_scale_x(self, cas):
+        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
+        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 2.0, 1.0)
+
+        assert np.all(old_intrinsics.intrinsic_matrix[1, :2] == new_intrinsics.intrinsic_matrix[1, :2]), "fy and cy changed unexpectedly."
+        assert old_intrinsics.height == new_intrinsics.height, "Image height was changed unexpectedly."
+
+        assert np.allclose(new_intrinsics.intrinsic_matrix[0, :2], old_intrinsics.intrinsic_matrix[0, :2] * 2.0), "fx and cx were not scaled correctly."
+        assert old_intrinsics.width * 2.0 == new_intrinsics.width, "Image width was not scaled correctly."
+
+    def test_scale_o3d_cam_intrinsics_scale_y(self, cas):
+        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
+        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 1.0, 2.0)
+
+        assert np.all(old_intrinsics.intrinsic_matrix[0, :2] == new_intrinsics.intrinsic_matrix[0, :2]), "fx and cx changed unexpectedly."
+        assert old_intrinsics.width == new_intrinsics.width, "Image width was changed unexpectedly."
+
+        assert np.allclose(new_intrinsics.intrinsic_matrix[1, :2], old_intrinsics.intrinsic_matrix[1, :2] * 2.0), "fy and cy were not scaled correctly."
+        assert old_intrinsics.height * 2.0 == new_intrinsics.height, "Image height was not scaled correctly."
+
+    def test_scale_o3d_cam_intrinsics_scale_xy(self, cas):
+        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
+        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 2.0, 2.0)
+
+        assert np.allclose(new_intrinsics.intrinsic_matrix[1, :2], old_intrinsics.intrinsic_matrix[1, :2] * 2.0), "fy and cy were not scaled correctly."
+        assert np.allclose(new_intrinsics.intrinsic_matrix[0, :2], old_intrinsics.intrinsic_matrix[0, :2] * 2.0), "fx and cx were not scaled correctly."
+        assert old_intrinsics.width * 2.0 == new_intrinsics.width, "Image width was not scaled correctly."
+        assert old_intrinsics.height * 2.0 == new_intrinsics.height, "Image height was not scaled correctly."
 
     def test_o3d_cam_intrinsics_from_ros_cam_info(self):
         pass
