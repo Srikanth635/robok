@@ -1,11 +1,13 @@
 import numpy as np
 import open3d as o3d
 import pytest
+import sensor_msgs.msg
 
 import robokudo.cas
 from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
     get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb, \
-    draw_wireframe_of_obb_into_image, get_mask_from_pointcloud, scale_o3d_cam_intrinsics
+    draw_wireframe_of_obb_into_image, get_mask_from_pointcloud, scale_o3d_cam_intrinsics, \
+    o3d_cam_intrinsics_from_ros_cam_info
 
 
 class TestUtilsO3DHelper(object):
@@ -298,7 +300,23 @@ class TestUtilsO3DHelper(object):
         assert old_intrinsics.height * 2.0 == new_intrinsics.height, "Image height was not scaled correctly."
 
     def test_o3d_cam_intrinsics_from_ros_cam_info(self):
-        pass
+        kinect_cam_info = sensor_msgs.msg.CameraInfo()
+        kinect_cam_info.width = 1024
+        kinect_cam_info.height = 1280
+        kinect_cam_info.k[0] = 1050.0
+        kinect_cam_info.k[2] = 1050.0
+        kinect_cam_info.k[4] = 639.5
+        kinect_cam_info.k[5] = 479.5
+
+        o3d_intrinsics = o3d_cam_intrinsics_from_ros_cam_info(kinect_cam_info)
+
+        assert isinstance(o3d_intrinsics, o3d.camera.PinholeCameraIntrinsic)
+        assert o3d_intrinsics.width == kinect_cam_info.width
+        assert o3d_intrinsics.height == kinect_cam_info.height
+        assert o3d_intrinsics.intrinsic_matrix[0][0] == kinect_cam_info.k[0]
+        assert o3d_intrinsics.intrinsic_matrix[0][2] == kinect_cam_info.k[2]
+        assert o3d_intrinsics.intrinsic_matrix[1][1] == kinect_cam_info.k[4]
+        assert o3d_intrinsics.intrinsic_matrix[1][2] == kinect_cam_info.k[5]
 
     def test_concatenate_clouds(self):
         pass
