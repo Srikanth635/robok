@@ -186,11 +186,19 @@ def get_mask_from_pointcloud(input_cloud: o3d.geometry.PointCloud,
     :rtype: npt.NDArray
     """
     K = cam_intrinsics.intrinsic_matrix
+
     cropped_3d_points = numpy.asarray(input_cloud.points)
+
     uvd = cropped_3d_points @ K.T
+
     cropped_x = (uvd[:, 0] / uvd[:, 2]).astype(int)
     cropped_y = (uvd[:, 1] / uvd[:, 2]).astype(int)
+
     height, width, d = ref_image.shape
+
+    cropped_x = np.clip(cropped_x, 0, width - 1)
+    cropped_y = np.clip(cropped_y, 0, height - 1)
+
     mask = numpy.zeros((height, width, d), numpy.uint8)
     mask[cropped_y, cropped_x] = (255, 255, 255)
 
