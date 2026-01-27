@@ -7,13 +7,19 @@ import robokudo.cas
 from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
     get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb, \
     draw_wireframe_of_obb_into_image, get_mask_from_pointcloud, scale_o3d_cam_intrinsics, \
-    o3d_cam_intrinsics_from_ros_cam_info, concatenate_clouds
+    o3d_cam_intrinsics_from_ros_cam_info, concatenate_clouds, get_cloud_from_rgb_depth_and_mask
 
 
 class TestUtilsO3DHelper(object):
     @pytest.fixture
-    def cas(self):
+    def cas(self, kinect_intrinsics):
         cas = robokudo.cas.CAS()
+        cas.set(robokudo.cas.CASViews.PC_CAM_INTRINSIC, kinect_intrinsics)
+        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (1.0, 1.0))
+        return cas
+
+    @pytest.fixture
+    def kinect_intrinsics(self):
         cam_intrinsics = o3d.camera.PinholeCameraIntrinsic()
         cam_intrinsics.set_intrinsics(
             width=1024,
@@ -23,9 +29,8 @@ class TestUtilsO3DHelper(object):
             cx=639.5,
             cy=479.5
         )
-        cas.set(robokudo.cas.CASViews.PC_CAM_INTRINSIC, cam_intrinsics)
-        cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (1.0, 1.0))
-        return cas
+        return cam_intrinsics
+
 
     @pytest.fixture
     def pointcloud(self):
@@ -233,71 +238,67 @@ class TestUtilsO3DHelper(object):
         assert np.any(non_white_pixels), "No lines were drawn on the image."
         assert image.shape == (300, 300, 3), "Image dimensions changed unexpectedly."
 
-    def test_get_mask_from_pointcloud_basic(self, cas, pointcloud):
-        ref_image = np.zeros((1280, 1024, 3), dtype=np.uint8) # Kinect color image example
+    def test_get_mask_from_pointcloud_basic(self, kinect_intrinsics, pointcloud):
+        ref_image = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8) # Kinect color image example
 
-        mask = get_mask_from_pointcloud(pointcloud, ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), mask_scale_factor=1.0)
+        mask = get_mask_from_pointcloud(pointcloud, ref_image, kinect_intrinsics, mask_scale_factor=1.0)
 
         assert mask.shape == ref_image.shape
         assert np.any(mask == 255)
 
-    def test_get_mask_from_pointcloud_with_scale_factor(self, cas, pointcloud):
+    def test_get_mask_from_pointcloud_with_scale_factor(self, kinect_intrinsics, pointcloud):
         ref_image = np.zeros((640, 480, 3), dtype=np.uint8) # Kinect depth image example
 
-        mask = get_mask_from_pointcloud(pointcloud, ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), mask_scale_factor=2.0)
+        mask = get_mask_from_pointcloud(pointcloud, ref_image, kinect_intrinsics, mask_scale_factor=2.0)
 
         assert mask.shape == (1280, 960, 3)
 
-    def test_get_mask_from_pointcloud_with_crop(self, cas, pointcloud):
+    def test_get_mask_from_pointcloud_with_crop(self, kinect_intrinsics, pointcloud):
         ref_image = np.zeros((640, 480, 3), dtype=np.uint8) # Kinect depth image example
 
-        mask = get_mask_from_pointcloud(pointcloud, ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), mask_scale_factor=2.0, crop_to_ref=True)
+        mask = get_mask_from_pointcloud(pointcloud, ref_image, kinect_intrinsics, mask_scale_factor=2.0, crop_to_ref=True)
 
         assert mask.shape == ref_image.shape
 
-    def test_get_mask_from_pointcloud_empty_cloud(self, cas):
+    def test_get_mask_from_pointcloud_empty_cloud(self, kinect_intrinsics):
         ref_image = np.zeros((640, 480, 3), dtype=np.uint8) # Kinect depth image example
 
-        mask = get_mask_from_pointcloud(o3d.geometry.PointCloud(), ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC))
+        mask = get_mask_from_pointcloud(o3d.geometry.PointCloud(), ref_image, kinect_intrinsics)
 
         assert np.all(mask == 0)
 
-    def test_scale_o3d_cam_intrinsics(self, cas):
-        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
-        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 1.0, 1.0)
+    def test_scale_o3d_cam_intrinsics(self, kinect_intrinsics):
+        new_intrinsics = scale_o3d_cam_intrinsics(kinect_intrinsics, 1.0, 1.0)
 
-        assert np.all(old_intrinsics.intrinsic_matrix == new_intrinsics.intrinsic_matrix)
-        assert old_intrinsics.width == new_intrinsics.width, "Image width was changed unexpectedly."
-        assert old_intrinsics.height == new_intrinsics.height, "Image height was changed unexpectedly."
+        assert np.all(kinect_intrinsics.intrinsic_matrix == new_intrinsics.intrinsic_matrix)
+        assert kinect_intrinsics.width == new_intrinsics.width, "Image width was changed unexpectedly."
+        assert kinect_intrinsics.height == new_intrinsics.height, "Image height was changed unexpectedly."
 
-    def test_scale_o3d_cam_intrinsics_scale_x(self, cas):
-        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
-        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 2.0, 1.0)
+    def test_scale_o3d_cam_intrinsics_scale_x(self, kinect_intrinsics):
+        new_intrinsics = scale_o3d_cam_intrinsics(kinect_intrinsics, 2.0, 1.0)
 
-        assert np.all(old_intrinsics.intrinsic_matrix[1, :2] == new_intrinsics.intrinsic_matrix[1, :2]), "fy and cy changed unexpectedly."
-        assert old_intrinsics.height == new_intrinsics.height, "Image height was changed unexpectedly."
+        assert np.all(kinect_intrinsics.intrinsic_matrix[1, :2] == new_intrinsics.intrinsic_matrix[1, :2]), "fy and cy changed unexpectedly."
+        assert kinect_intrinsics.height == new_intrinsics.height, "Image height was changed unexpectedly."
 
-        assert np.allclose(new_intrinsics.intrinsic_matrix[0, :2], old_intrinsics.intrinsic_matrix[0, :2] * 2.0), "fx and cx were not scaled correctly."
-        assert old_intrinsics.width * 2.0 == new_intrinsics.width, "Image width was not scaled correctly."
+        assert np.allclose(new_intrinsics.intrinsic_matrix[0, :2], kinect_intrinsics.intrinsic_matrix[0, :2] * 2.0), "fx and cx were not scaled correctly."
+        assert kinect_intrinsics.width * 2.0 == new_intrinsics.width, "Image width was not scaled correctly."
 
-    def test_scale_o3d_cam_intrinsics_scale_y(self, cas):
-        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
-        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 1.0, 2.0)
+    def test_scale_o3d_cam_intrinsics_scale_y(self, kinect_intrinsics):
+        new_intrinsics = scale_o3d_cam_intrinsics(kinect_intrinsics, 1.0, 2.0)
 
-        assert np.all(old_intrinsics.intrinsic_matrix[0, :2] == new_intrinsics.intrinsic_matrix[0, :2]), "fx and cx changed unexpectedly."
-        assert old_intrinsics.width == new_intrinsics.width, "Image width was changed unexpectedly."
+        assert np.all(kinect_intrinsics.intrinsic_matrix[0, :2] == new_intrinsics.intrinsic_matrix[0, :2]), "fx and cx changed unexpectedly."
+        assert kinect_intrinsics.width == new_intrinsics.width, "Image width was changed unexpectedly."
 
-        assert np.allclose(new_intrinsics.intrinsic_matrix[1, :2], old_intrinsics.intrinsic_matrix[1, :2] * 2.0), "fy and cy were not scaled correctly."
-        assert old_intrinsics.height * 2.0 == new_intrinsics.height, "Image height was not scaled correctly."
+        assert np.allclose(new_intrinsics.intrinsic_matrix[1, :2], kinect_intrinsics.intrinsic_matrix[1, :2] * 2.0), "fy and cy were not scaled correctly."
+        assert kinect_intrinsics.height * 2.0 == new_intrinsics.height, "Image height was not scaled correctly."
 
-    def test_scale_o3d_cam_intrinsics_scale_xy(self, cas):
-        old_intrinsics = cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC)
-        new_intrinsics = scale_o3d_cam_intrinsics(cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), 2.0, 2.0)
+    def test_scale_o3d_cam_intrinsics_scale_xy(self, kinect_intrinsics):
+        new_intrinsics = scale_o3d_cam_intrinsics(kinect_intrinsics, 2.0, 2.0)
 
-        assert np.allclose(new_intrinsics.intrinsic_matrix[1, :2], old_intrinsics.intrinsic_matrix[1, :2] * 2.0), "fy and cy were not scaled correctly."
-        assert np.allclose(new_intrinsics.intrinsic_matrix[0, :2], old_intrinsics.intrinsic_matrix[0, :2] * 2.0), "fx and cx were not scaled correctly."
-        assert old_intrinsics.width * 2.0 == new_intrinsics.width, "Image width was not scaled correctly."
-        assert old_intrinsics.height * 2.0 == new_intrinsics.height, "Image height was not scaled correctly."
+        assert np.allclose(new_intrinsics.intrinsic_matrix[1, :2], kinect_intrinsics.intrinsic_matrix[1, :2] * 2.0), "fy and cy were not scaled correctly."
+        assert np.allclose(new_intrinsics.intrinsic_matrix[0, :2], kinect_intrinsics.intrinsic_matrix[0, :2] * 2.0), "fx and cx were not scaled correctly."
+        assert kinect_intrinsics.width * 2.0 == new_intrinsics.width, "Image width was not scaled correctly."
+        assert kinect_intrinsics.height * 2.0 == new_intrinsics.height, "Image height was not scaled correctly."
 
     def test_o3d_cam_intrinsics_from_ros_cam_info(self):
         kinect_cam_info = sensor_msgs.msg.CameraInfo()
@@ -344,9 +345,88 @@ class TestUtilsO3DHelper(object):
         assert len(output_cloud.points) == 9
         assert np.all(output_cloud.points == all_input_points)
 
+    def test_get_cloud_from_rgb_depth_and_mask(self, kinect_intrinsics):
+        rgb_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8) * 255 # White image
+        depth_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint16) * 125 # Grey image
 
-    def test_get_cloud_from_rgb_depth_and_mask(self):
-        pass
+        mask = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint8)
+        mask[100:200, 100:200] = 255
+
+        pc = get_cloud_from_rgb_depth_and_mask(rgb_image, depth_image, mask, kinect_intrinsics)
+
+        assert len(pc.points) == 10000
+        assert np.all(np.asarray(pc.colors) == (1.0, 1.0, 1.0))
+
+    def test_get_cloud_from_rgb_depth_and_mask_depth_truncate(self, kinect_intrinsics):
+        rgb_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8) * 255 # White image
+        depth_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint16) * 201 * 1000 # 201mm depth
+
+        mask = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint8)
+        mask[100:200, 100:200] = 255
+
+        pc = get_cloud_from_rgb_depth_and_mask(rgb_image, depth_image, mask, kinect_intrinsics, depth_truncate=0.2) # truncate from 200 mm
+
+        assert len(pc.points) == 0
+
+    @pytest.mark.parametrize(["channel", "expected_color"], [
+        (0, (1.0, 0.0, 0.0)), # Red
+        (1, (0.0, 1.0, 0.0)), # Green
+        (2, (0.0, 0.0, 1.0)), # Blue
+    ])
+    def test_get_cloud_from_rgb_depth_and_mask_pc_color(self, kinect_intrinsics, channel, expected_color):
+        rgb_image = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8)
+        rgb_image[:, :, channel] = 255 # Red image
+
+        depth_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint16) * 125 # Grey image
+
+        mask = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint8)
+        mask[100:200, 100:200] = 255
+
+        pc = get_cloud_from_rgb_depth_and_mask(rgb_image, depth_image, mask, kinect_intrinsics)
+
+        assert len(pc.points) == 10000
+        assert np.all(np.asarray(pc.colors) == expected_color)
+
+    def test_get_cloud_from_rgb_depth_and_mask_empty_depth(self, kinect_intrinsics):
+        rgb_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8) * 255 # White image
+        depth_image = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint16) # Invalid depth
+
+        mask = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint8)
+
+        pc = get_cloud_from_rgb_depth_and_mask(rgb_image, depth_image, mask, kinect_intrinsics)
+
+        assert len(pc.points) == 0
+
+    def test_get_cloud_from_rgb_depth_and_mask_empty_mask(self, kinect_intrinsics):
+        rgb_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8) * 255 # White image
+        depth_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint16) * 200 * 1000 # 200mm depth
+
+        mask = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint8)
+
+        pc = get_cloud_from_rgb_depth_and_mask(rgb_image, depth_image, mask, kinect_intrinsics)
+
+        assert len(pc.points) == 0
+
+    def test_get_cloud_from_rgb_depth_and_mask_invalid_mask(self, kinect_intrinsics):
+        rgb_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8) * 255 # White image
+        depth_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint16) * 200 * 1000 # 200mm depth
+
+        mask = np.ones((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint8)
+
+        pc = get_cloud_from_rgb_depth_and_mask(rgb_image, depth_image, mask, kinect_intrinsics)
+
+        assert len(pc.points) == 0
+
+    def test_get_cloud_from_rgb_depth_and_mask_empty_mask_and_depth(self, kinect_intrinsics):
+        rgb_image = np.ones((kinect_intrinsics.height, kinect_intrinsics.width, 3), dtype=np.uint8) * 255 # White image
+        depth_image = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint16) # Invalid depth
+
+        mask = np.zeros((kinect_intrinsics.height, kinect_intrinsics.width), dtype=np.uint8)
+
+        pc = get_cloud_from_rgb_depth_and_mask(rgb_image, depth_image, mask, kinect_intrinsics)
+
+        assert len(pc.points) == 0
+
 
     def test_create_line_for_visualization(self):
         pass
