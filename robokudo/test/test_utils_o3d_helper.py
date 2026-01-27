@@ -7,7 +7,7 @@ import robokudo.cas
 from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
     get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb, \
     draw_wireframe_of_obb_into_image, get_mask_from_pointcloud, scale_o3d_cam_intrinsics, \
-    o3d_cam_intrinsics_from_ros_cam_info
+    o3d_cam_intrinsics_from_ros_cam_info, concatenate_clouds
 
 
 class TestUtilsO3DHelper(object):
@@ -318,8 +318,32 @@ class TestUtilsO3DHelper(object):
         assert o3d_intrinsics.intrinsic_matrix[1][1] == kinect_cam_info.k[4]
         assert o3d_intrinsics.intrinsic_matrix[1][2] == kinect_cam_info.k[5]
 
-    def test_concatenate_clouds(self):
-        pass
+    def test_concatenate_clouds_single_cloud(self, pointcloud):
+        output_cloud = concatenate_clouds([pointcloud])
+
+        assert len(output_cloud.points) == 3
+        assert np.all(output_cloud.points == pointcloud.points)
+
+    def test_concatenate_clouds_multiple_clouds(self, pointcloud):
+        points1 = np.array([[0.5, 0.5, 1.5], [1.5, 1.5, 1.5], [2.5, 2.5, 1.5]], dtype=np.float64)
+        cloud1 = o3d.geometry.PointCloud()
+        cloud1.points = o3d.utility.Vector3dVector(points1)
+
+        points2 = np.array([[1.5, 1.5, 2.5], [2.5, 2.5, 2.5], [3.5, 3.5, 3.5]], dtype=np.float64)
+        cloud2 = o3d.geometry.PointCloud()
+        cloud2.points = o3d.utility.Vector3dVector(points2)
+
+        output_cloud = concatenate_clouds([
+            cloud1,
+            cloud2,
+            pointcloud,
+        ])
+
+        all_input_points = np.concatenate([points1, points2, pointcloud.points], axis=0)
+
+        assert len(output_cloud.points) == 9
+        assert np.all(output_cloud.points == all_input_points)
+
 
     def test_get_cloud_from_rgb_depth_and_mask(self):
         pass
