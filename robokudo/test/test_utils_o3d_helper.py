@@ -4,7 +4,7 @@ import pytest
 
 import robokudo.cas
 from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
-    get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb
+    get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb
 
 
 class TestUtilsO3DHelper(object):
@@ -169,6 +169,7 @@ class TestUtilsO3DHelper(object):
 
         assert isinstance(result, np.ndarray)
         assert result.shape == (8, 2)
+        assert np.all(result ==[[-410, -570], [1689, -570], [-410, 1529], [289, 129], [989, 829], [289, 829], [989, 129], [1689, 1529]]), f"unexpected corner points, did the camera intrinsics change? {result}"
 
     def test_get_2d_corner_points_from_3d_bb_with_scaling(self, cas):
         cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (2.0, 2.0))
@@ -179,6 +180,7 @@ class TestUtilsO3DHelper(object):
 
         assert isinstance(result, np.ndarray)
         assert result.shape == (8, 2)
+        assert np.all(result == [[-205, -285], [844, -285], [-205, 764], [144, 64], [494, 414], [144, 414], [494, 64], [844, 764]]), f"unexpected corner points, did the camera intrinsics change? {result}"
 
     def test_get_2d_corner_points_from_3d_bb_far_from_cam(self, cas):
         obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 10], R=np.eye(3), extent=[1, 1, 1])
@@ -187,18 +189,50 @@ class TestUtilsO3DHelper(object):
 
         assert isinstance(result, np.ndarray)
         assert result.shape == (8, 2)
+        assert np.all(result == [[584, 424], [694, 424], [584, 534], [589, 429], [689, 529], [589, 529], [689, 429], [694, 534]]), f"unexpected corner points, did the camera intrinsics change? {result}"
 
     def test_get_2d_corner_points_from_3d_bb_invalid_intrinsics(self, cas):
         cas.set(robokudo.cas.CASViews.PC_CAM_INTRINSIC, "anything but CameraIntrinsics")
 
         obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 1], R=np.eye(3), extent=[1, 1, 1])
 
-        with pytest.raises(AssertionError):
-            get_2d_corner_points_from_3d_bb(cas, obb)
+        assert pytest.raises(AssertionError, get_2d_corner_points_from_3d_bb, cas, obb)
 
     def test_get_2d_corner_points_from_3d_bb_zero_depth(self, cas):
         obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 0], R=np.eye(3), extent=[0, 0, 0])
 
-        with pytest.raises(ValueError):
-            get_2d_corner_points_from_3d_bb(cas, obb)
+        assert pytest.raises(ValueError, get_2d_corner_points_from_3d_bb, cas, obb)
 
+    def test_get_2d_bounding_rect_from_3d_bb(self, cas):
+        obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 1], R=np.eye(3), extent=[1, 1, 1])
+
+        rect = get_2d_bounding_rect_from_3d_bb(cas, obb)
+
+        assert isinstance(rect, tuple)
+        assert len(rect) == 4 # (x, y, w, h)
+        assert np.all(rect == (-410, -570, 2100, 2100))
+        assert all(isinstance(val, int) for val in rect)
+
+    def test_draw_wireframe_of_obb_into_image(self):
+        pass
+
+    def test_get_mask_from_pointcloud(self):
+        pass
+
+    def test_scale_o3d_cam_intrinsics(self):
+        pass
+
+    def test_o3d_cam_intrinsics_from_ros_cam_info(self):
+        pass
+
+    def test_concatenate_clouds(self):
+        pass
+
+    def test_get_cloud_from_rgb_depth_and_mask(self):
+        pass
+
+    def test_create_line_for_visualization(self):
+        pass
+
+    def test_create_sphere_from_translation(self):
+        pass
