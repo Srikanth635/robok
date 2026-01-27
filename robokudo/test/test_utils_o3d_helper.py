@@ -7,7 +7,8 @@ import robokudo.cas
 from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
     get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb, \
     draw_wireframe_of_obb_into_image, get_mask_from_pointcloud, scale_o3d_cam_intrinsics, \
-    o3d_cam_intrinsics_from_ros_cam_info, concatenate_clouds, get_cloud_from_rgb_depth_and_mask
+    o3d_cam_intrinsics_from_ros_cam_info, concatenate_clouds, get_cloud_from_rgb_depth_and_mask, \
+    create_line_for_visualization
 
 
 class TestUtilsO3DHelper(object):
@@ -428,8 +429,25 @@ class TestUtilsO3DHelper(object):
         assert len(pc.points) == 0
 
 
-    def test_create_line_for_visualization(self):
-        pass
+    @pytest.mark.parametrize(["origin", "target", "color"], [
+        ([0, 0, 0], [1, 1, 1], [1, 0, 0]),  # Red
+        ([-5, 2, 3], [10, -4, 7], [0, 1, 0]),  # Green
+        ([0, 0, 0], [0, 0, 0], [0, 0, 1])  # Blue
+    ])
+    def test_create_line_for_visualization(self, origin, target, color):
+        line_set = create_line_for_visualization(origin, target, color)
+
+        assert np.array_equal(line_set.points, np.array([origin, target]))
+        assert np.array_equal(line_set.lines, np.array([[0, 1]]))
+        assert np.array_equal(line_set.colors, np.array([color]))
+
+    @pytest.mark.parametrize(["origin", "target", "color"], [
+        ([0, 0, 0], [1, 1, 1], [1, 0]),  # Invalid color
+        ([0, 0, 0], [1, 1], [1, 1, 1]),  # Invalid target
+        ([0, 0], [1, 1, 1], [1, 1, 1]),  # Invalid origin
+    ])
+    def test_create_line_for_visualization_invalid_inputs(self, origin, target, color):
+        assert pytest.raises(Exception, create_line_for_visualization, origin, target, color)
 
     def test_create_sphere_from_translation(self):
         pass
