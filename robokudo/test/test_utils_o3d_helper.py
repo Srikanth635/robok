@@ -8,7 +8,7 @@ from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relat
     get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb, \
     draw_wireframe_of_obb_into_image, get_mask_from_pointcloud, scale_o3d_cam_intrinsics, \
     o3d_cam_intrinsics_from_ros_cam_info, concatenate_clouds, get_cloud_from_rgb_depth_and_mask, \
-    create_line_for_visualization
+    create_line_for_visualization, create_sphere_from_translation
 
 
 class TestUtilsO3DHelper(object):
@@ -450,4 +450,22 @@ class TestUtilsO3DHelper(object):
         assert pytest.raises(Exception, create_line_for_visualization, origin, target, color)
 
     def test_create_sphere_from_translation(self):
-        pass
+        origin = np.array([1.0, 2.0, 3.0])
+        color = [0.5, 0.5, 0.5]
+        radius = 1.0
+
+        sphere = create_sphere_from_translation(origin, color, radius)
+
+        assert isinstance(sphere, o3d.geometry.TriangleMesh)
+        assert np.allclose(sphere.get_center(), origin)
+        assert np.allclose(np.asarray(sphere.vertices).max(axis=0) - np.asarray(sphere.vertices).min(axis=0), 2 * radius)
+        assert np.allclose(sphere.vertex_colors[0], color)
+
+    @pytest.mark.parametrize(["origin", "color", "radius", "error"], [
+        (np.array([1.0, 2.0, 3.0]), [0.5, 0.5, 0.5], 0.0, RuntimeError),  # Invalid radius
+        (np.array([1.0, 2.0, 3.0]), [0.5, 0.5, 0.5], -1.0, RuntimeError),  # Invalid radius
+        (np.array([1.0, 2.0, 3.0]), [0.5, 0.5], 1.0, TypeError),  # Invalid color -> only 2 elements
+        (np.array([1.0, 2.0]), [0.5, 0.5, 0.5], 1.0, TypeError)  # Invalid origin only 2 elements
+    ])
+    def test_create_sphere_from_translation_invalid_inputs(self, origin, color, radius, error):
+        assert pytest.raises(error, create_sphere_from_translation, origin, color, radius)
