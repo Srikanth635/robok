@@ -4,7 +4,8 @@ import pytest
 
 import robokudo.cas
 from robokudo.utils.o3d_helper import put_obb_on_target_obb, transform_obb_relative_to_obb_center, \
-    get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb
+    get_obb_from_size_and_transform, get_2d_corner_points_from_3d_bb, get_2d_bounding_rect_from_3d_bb, \
+    draw_wireframe_of_obb_into_image, get_mask_from_pointcloud
 
 
 class TestUtilsO3DHelper(object):
@@ -23,6 +24,13 @@ class TestUtilsO3DHelper(object):
         cas.set(robokudo.cas.CASViews.PC_CAM_INTRINSIC, cam_intrinsics)
         cas.set(robokudo.cas.CASViews.COLOR2DEPTH_RATIO, (1.0, 1.0))
         return cas
+
+    @pytest.fixture
+    def pointcloud(self):
+        points = np.array([[0, 0, 1], [1, 1, 1], [2, 2, 1]], dtype=np.float64)
+        input_cloud = o3d.geometry.PointCloud()
+        input_cloud.points = o3d.utility.Vector3dVector(points)
+        return input_cloud
 
     @pytest.mark.parametrize(["obb1", "obb2", "expected_z"], [
         # Zero center obb1, off center obb2, same extents
@@ -213,11 +221,44 @@ class TestUtilsO3DHelper(object):
         assert np.all(rect == (-410, -570, 2100, 2100))
         assert all(isinstance(val, int) for val in rect)
 
-    def test_draw_wireframe_of_obb_into_image(self):
-        pass
+    def test_draw_wireframe_of_obb_into_image(self, cas):
+        image = np.ones((300, 300, 3), dtype=np.uint8) * 255
+        obb = o3d.geometry.OrientedBoundingBox(center=[0, 0, 1], R=np.eye(3), extent=[1, 1, 1])
 
-    def test_get_mask_from_pointcloud(self):
-        pass
+        draw_wireframe_of_obb_into_image(cas, image, obb)
+
+        non_white_pixels = np.any(image != 255, axis=2)
+        assert np.any(non_white_pixels), "No lines were drawn on the image."
+        assert image.shape == (300, 300, 3), "Image dimensions changed unexpectedly."
+
+    def test_get_mask_from_pointcloud_basic(self, cas, pointcloud):
+        ref_image = np.zeros((1280, 1024, 3), dtype=np.uint8) # Kinect color image example
+
+        mask = get_mask_from_pointcloud(pointcloud, ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), mask_scale_factor=1.0)
+
+        assert mask.shape == ref_image.shape
+        assert np.any(mask == 255)
+
+    def test_get_mask_from_pointcloud_with_scale_factor(self, cas, pointcloud):
+        ref_image = np.zeros((640, 480, 3), dtype=np.uint8) # Kinect depth image example
+
+        mask = get_mask_from_pointcloud(pointcloud, ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), mask_scale_factor=2.0)
+
+        assert mask.shape == (1280, 960, 3)
+
+    def test_get_mask_from_pointcloud_with_crop(self, cas, pointcloud):
+        ref_image = np.zeros((640, 480, 3), dtype=np.uint8) # Kinect depth image example
+
+        mask = get_mask_from_pointcloud(pointcloud, ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC), mask_scale_factor=2.0, crop_to_ref=True)
+
+        assert mask.shape == ref_image.shape
+
+    def test_get_mask_from_pointcloud_empty_cloud(self, cas):
+        ref_image = np.zeros((640, 480, 3), dtype=np.uint8) # Kinect depth image example
+
+        mask = get_mask_from_pointcloud(o3d.geometry.PointCloud(), ref_image, cas.get(robokudo.cas.CASViews.PC_CAM_INTRINSIC))
+
+        assert np.all(mask == 0)
 
     def test_scale_o3d_cam_intrinsics(self):
         pass
