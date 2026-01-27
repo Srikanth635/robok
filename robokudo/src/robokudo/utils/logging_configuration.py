@@ -28,9 +28,6 @@ class DynamicCompactFormatter(logging.Formatter):
 
     def _parse_field_width(self):
         """Parse format string to find filename_line width"""
-        if not self._fmt:
-            return
-
         # Match %(filename_line)-WIDTHs pattern
         match = re.search(r'%\(filename_line\)-(\d+)s', self._fmt)
         if match:
