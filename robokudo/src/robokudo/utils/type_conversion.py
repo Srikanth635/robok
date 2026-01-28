@@ -48,23 +48,21 @@ def ros_cam_info_from_dict(dict_cam_info: dict) -> sensor_msgs.msg.CameraInfo:
         if dict_cam_info['header'].get('frame_id', None):
             cam_info.header.frame_id = dict_cam_info['header']['frame_id']
         if dict_cam_info['header'].get('stamp', None):
-            if dict_cam_info['header']['stamp'].get('secs', None) is None:
-                cam_info.header.stamp.sec = dict_cam_info['header']['stamp']['secs']
-            if dict_cam_info['header']['stamp'].get('nsecs', None) is None:
-                cam_info.header.stamp.nanosec = dict_cam_info['header']['stamp']['nsecs']
+            cam_info.header.stamp.sec = dict_cam_info['header']['stamp']['secs']
+            cam_info.header.stamp.nanosec = dict_cam_info['header']['stamp']['nsecs']
 
     if dict_cam_info.get('height', None):
         cam_info.height = dict_cam_info['height']
     if dict_cam_info.get('width', None):
         cam_info.width = dict_cam_info['width']
 
-    if dict_cam_info.get('D', None):
+    if dict_cam_info.get('D', None) is not None:
         cam_info.d = dict_cam_info['D']
-    if dict_cam_info.get('K', None):
+    if dict_cam_info.get('K', None) is not None:
         cam_info.k = dict_cam_info['K']
-    if dict_cam_info.get('R', None):
+    if dict_cam_info.get('R', None) is not None:
         cam_info.r = dict_cam_info['R']
-    if dict_cam_info.get('P', None):
+    if dict_cam_info.get('P', None) is not None:
         cam_info.p = dict_cam_info['P']
 
     if dict_cam_info.get('binning_x', None):
