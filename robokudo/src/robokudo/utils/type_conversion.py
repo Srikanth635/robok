@@ -44,26 +44,38 @@ def ros_cam_info_from_dict(dict_cam_info: dict) -> sensor_msgs.msg.CameraInfo:
 
     # set_message_fields(cam_info, dict_cam_info)  # Fails due to passing stamp as a positional argument to Header.__init__
 
-    cam_info.header.frame_id = dict_cam_info['header']['frame_id']
-    cam_info.header.stamp.sec = dict_cam_info['header']['stamp']['secs']
-    cam_info.header.stamp.nanosec = dict_cam_info['header']['stamp']['nsecs']
+    if dict_cam_info.get('header', None):
+        if dict_cam_info['header'].get('frame_id', None):
+            cam_info.header.frame_id = dict_cam_info['header']['frame_id']
+        if dict_cam_info['header'].get('stamp', None):
+            if dict_cam_info['header']['stamp'].get('secs', None) is None:
+                cam_info.header.stamp.sec = dict_cam_info['header']['stamp']['secs']
+            if dict_cam_info['header']['stamp'].get('nsecs', None) is None:
+                cam_info.header.stamp.nanosec = dict_cam_info['header']['stamp']['nsecs']
 
-    cam_info.height = dict_cam_info['height']
-    cam_info.width = dict_cam_info['width']
+    if dict_cam_info.get('height', None):
+        cam_info.height = dict_cam_info['height']
+    if dict_cam_info.get('width', None):
+        cam_info.width = dict_cam_info['width']
 
-    cam_info.d = dict_cam_info['D']
-    cam_info.k = dict_cam_info['K']
-    cam_info.r = dict_cam_info['R']
-    cam_info.p = dict_cam_info['P']
+    if dict_cam_info.get('D', None):
+        cam_info.d = dict_cam_info['D']
+    if dict_cam_info.get('K', None):
+        cam_info.k = dict_cam_info['K']
+    if dict_cam_info.get('R', None):
+        cam_info.r = dict_cam_info['R']
+    if dict_cam_info.get('P', None):
+        cam_info.p = dict_cam_info['P']
 
-    cam_info.binning_x = dict_cam_info['binning_x']
-    cam_info.binning_y = dict_cam_info['binning_y']
+    if dict_cam_info.get('binning_x', None):
+        cam_info.binning_x = dict_cam_info['binning_x']
+    if dict_cam_info.get('binning_y', None):
+        cam_info.binning_y = dict_cam_info['binning_y']
 
-    cam_info.roi.x_offset = dict_cam_info['roi']['x_offset']
-    cam_info.roi.y_offset = dict_cam_info['roi']['y_offset']
-    cam_info.roi.height = dict_cam_info['roi']['height']
-    cam_info.roi.width = dict_cam_info['roi']['width']
-    cam_info.roi.do_rectify = dict_cam_info['roi']['do_rectify']
+    if dict_cam_info.get('roi', None):
+        for key in dict_cam_info['roi']:
+            if hasattr(cam_info.roi, key):
+                setattr(cam_info.roi, key, dict_cam_info['roi'][key])
 
     return cam_info
 
