@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import Enum
 
 """
 Core definitions and constants for RoboKudo.
@@ -61,6 +62,11 @@ class Region3DWithName:
     :ivar z_size: Size of the region in Z dimension
     :type z_size: float
     """
+
+    class PoseType(Enum):
+        EULER = "euler"
+        QUATERNION = "quaternion"
+
     name: str = ""
     position_x: float = 0.0
     position_y: float = 0.0
@@ -72,3 +78,6 @@ class Region3DWithName:
     x_size: float = 0.0
     y_size: float = 0.0
     z_size: float = 0.0
+    frame: str = ""
+    pose_type: PoseType = PoseType.QUATERNION
+
