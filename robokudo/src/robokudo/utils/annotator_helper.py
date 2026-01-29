@@ -28,7 +28,10 @@ import open3d as o3d
 import robokudo.annotators.core
 import robokudo.cas
 import robokudo.types.annotation
+import robokudo.types.scene
+import robokudo.types.tf
 import robokudo.utils.cv_helper
+import robokudo.utils.o3d_helper
 import robokudo.utils.transform
 
 
@@ -56,6 +59,7 @@ def transform_pose_from_cam_to_world(cas: robokudo.cas.CAS,
     new_pose = robokudo.types.annotation.PoseAnnotation()
     new_pose.rotation = list(robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_world_mat))
     new_pose.translation = list(robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_world_mat))
+    new_pose.source = pose.source
 
     return new_pose
 
