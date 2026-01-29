@@ -213,7 +213,7 @@ def draw_rectangle_around_center(binary_image: npt.NDArray, x: int, y: int, widt
     return cv2.rectangle(img=binary_image, pt1=pt1, pt2=pt2, color=value, thickness=cv2.FILLED)
 
 
-def clamp_bounding_rect(bounding_rect: cv2.boundingRect, image_width: int, image_height: int) -> cv2.boundingRect:
+def clamp_bounding_rect(bounding_rect: cv2.typing.Rect, image_width: int, image_height: int) -> cv2.typing.Rect:
     """Clamp bounding rectangle to image boundaries.
 
     :param bounding_rect: Input bounding rectangle (x,y,w,h)
@@ -240,7 +240,48 @@ def clamp_bounding_rect(bounding_rect: cv2.boundingRect, image_width: int, image
     return x, y, w, h
 
 
-def sanity_checks_bounding_rects(bounding_rect: cv2.boundingRect, image_width: int, image_height: int):
+def rect_outside_image(bounding_rect: cv2.typing.Rect, image_width: int, image_height: int):
+    """
+    Check whether a bounding rectangle is completely outside an image.
+
+    A bounding rectangle is considered outside if it has no overlapping
+    area with the image. Rectangles that only touch the image border
+    (zero-area intersection) are treated as outside.
+
+    :param bounding_rect: Bounding rectangle to check (x, y, w, h)
+    :type bounding_rect: CV2.BoundingRect
+    :param image_width: Image width
+    :type image_width: int
+    :param image_height: Image height
+    :type image_height: int
+    :return: True if the bounding rectangle lies completely outside
+             the image, False otherwise
+    :rtype: bool
+    """
+    x, y, w, h = bounding_rect
+
+    # Rectangle edges
+    rect_left = x
+    rect_right = x + w
+    rect_top = y
+    rect_bottom = y + h
+
+    # Image edges
+    img_left = 0
+    img_right = image_width
+    img_top = 0
+    img_bottom = image_height
+
+    # Completely outside if one separating axis exists
+    return (
+            rect_right <= img_left or  # left of image
+            rect_left >= img_right or  # right of image
+            rect_bottom <= img_top or  # above image
+            rect_top >= img_bottom  # below image
+    )
+
+
+def sanity_checks_bounding_rects(bounding_rect: cv2.typing.Rect, image_width: int, image_height: int):
     """Check if bounding rectangle is valid for image dimensions.
 
     Check basic rules of a boundingRect to reject bad ones. Might happen if projections are done on objects
