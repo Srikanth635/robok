@@ -377,68 +377,6 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         classification_annotation.confidence = 1.0
         object_hypothesis.annotations.append(classification_annotation)
 
-    # def create_pose_annotation(self, position_x: float, position_y: float, position_z: float, rotation_x: float,
-    #                            rotation_y: float, rotation_z: float, rotation_w: float):
-    #     pose_annotation = robokudo.types.annotation.PoseAnnotation()
-    #     pose_annotation.source = 'StaticObjectDetectorAnnotator'
-    #
-    #     if self.descriptor.parameters.pose_in_world_coordinates:
-    #         cam_to_world_transform = self.get_cas().get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
-    #
-    #         cam_to_world_transform_matrix = robokudo.utils.transform.get_transform_matrix_from_q(
-    #             cam_to_world_transform.rotation,
-    #             cam_to_world_transform.translation)
-    #         transform_matrix = np.linalg.inv(cam_to_world_transform_matrix)
-    #
-    #         # Check if we use Euler Angles/RPY before creating the transform
-    #         rotation_list = self.get_rotation_list_based_on_parameters(
-    #             rotation_x=rotation_x, rotation_y=rotation_y, rotation_z=rotation_z, rotation_w=rotation_w
-    #         )
-    #
-    #         object_transform_in_world = robokudo.utils.transform.get_transform_matrix_from_q(
-    #             np.array(rotation_list),
-    #             np.array([position_x, position_y, position_z]))
-    #
-    #         pose_in_cam = transform_matrix @ object_transform_in_world
-    #         pose_annotation.translation = list(
-    #             robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_cam))
-    #         pose_annotation.rotation = list(
-    #             robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_cam))
-    #
-    #         return pose_annotation
-    #
-    #     # creates a PoseAnnotation
-    #     pose_annotation.translation = [position_x, position_y, position_z]
-    #     pose_annotation.rotation = self.get_rotation_list_based_on_parameters(
-    #         rotation_x=rotation_x,
-    #         rotation_y=rotation_y,
-    #         rotation_z=rotation_z,
-    #         rotation_w=rotation_w
-    #     )
-    #
-    #     return pose_annotation
-
-    # def get_rotation_list_based_on_object_knowledge(self, object_knowledge: ObjectKnowledge) -> list:
-    #     """
-    #     Return a quaternion based on the rotation in ObjectKnowledge and it's type of rotation
-    #
-    #     :param object_knowledge:
-    #     :return: 4-dim list with Quaternion
-    #     """
-    #     if object_knowledge.pose_type == ObjectKnowledge.PoseType.EULER:
-    #         rot_matrix = get_rotation_matrix_from_euler_angles(object_knowledge.orientation_x,
-    #                                                            object_knowledge.orientation_x,
-    #                                                            object_knowledge.orientation_z)
-    #         return list(robokudo.utils.transform.get_quaternion_from_rotation_matrix(rot_matrix))
-    #     elif object_knowledge.pose_type == ObjectKnowledge.PoseType.QUATERNION:
-    #         # Interpret values directly as a quaternion
-    #         return [object_knowledge.orientation_x,
-    #                 object_knowledge.orientation_y,
-    #                 object_knowledge.orientation_z,
-    #                 object_knowledge.orientation_w]
-    #
-    #     raise Exception("Unknown pose type")
-
     def get_rotation_list_based_on_parameters(self, rotation_x: float, rotation_y: float, rotation_z: float,
                                               rotation_w: float) -> list:
         """
