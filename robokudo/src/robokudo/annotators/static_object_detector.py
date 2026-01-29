@@ -9,40 +9,35 @@ The detector can create object hypotheses with poses, masks, and class labels.
    All poses are defined relative to the camera frame by default unless pose_in_world_coordinates is True.
 """
 import copy
+from enum import Enum
 from timeit import default_timer
 
 import cv2
 import numpy as np
 import py_trees
-import rclpy
-from rcl_interfaces.msg import SetParametersResult
-from rclpy.node import Node
-import threading
-
-import rospy
-from ddynamic_reconfigure_python.ddynamic_reconfigure import DDynamicReconfigure
 
 import robokudo
 import robokudo.annotators.core
 import robokudo.types.annotation
-import robokudo.types.annotation
+import robokudo.types.cv
 import robokudo.types.scene
+import robokudo.types.tf
+import robokudo.utils.annotator_helper
 import robokudo.utils.cv_helper
 import robokudo.utils.error_handling
 import robokudo.utils.knowledge
 import robokudo.utils.o3d_helper
 import robokudo.utils.type_conversion
 from robokudo.cas import CASViews
+from robokudo.object_knowledge_base import ObjectKnowledge
+from robokudo.types.scene import ObjectHypothesis
 from robokudo.utils.transform import get_rotation_matrix_from_euler_angles
 
 
-def on_trackbar(x):
-    """Callback function for trackbar changes.
-
-    :param x: New trackbar value
-    :type x: int
-    """
-    pass
+class StaticObjectMode(Enum):
+    BOUNDING_BOX = "bounding_box"
+    OBJECT_KNOWLEDGE_INSTANCE = "object_knowledge_instance"
+    OBJECT_KNOWLEDGE_BASE = "object_knowledge_base"
 
 
 class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
@@ -73,53 +68,47 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
 
         class Parameters:
             """Parameters controlling the static object detection behavior."""
+
             def __init__(self):
                 self.bounding_box_x = 1
                 self.bounding_box_y = 1
                 self.bounding_box_width = 10
                 self.bounding_box_height = 10
 
-                # If setting this to True, we detect a certain object stored in the ObjectKnowledgeBase
-                # This allows us to automatically infer the BoundingBox coordinates
-                self.detect_object_from_object_knowledge = False
+                # Defines the mode which mainly decide which sources of information are used to generate the Object
+                # Hypothesis
+                self.mode = StaticObjectMode.BOUNDING_BOX
 
-                # if detect_object_from_object_knowledge==True, this class will be looked up in the ObjectKnowledgeBase
-                # and "detected". If it's False, this is only used to label the described region with that class.
+                # # If setting this to True, we detect a certain object stored in the ObjectKnowledgeBase
+                # # This allows us to automatically infer the BoundingBox coordinates
+                # self.detect_object_from_object_knowledge = False
+
+                # Define the class_name which is used for the object of interest
+                # Only used for StaticObjectMode.BOUNDING_BOX and StaticObjectMode.OBJECT_KNOWLEDGE_INSTANCE
                 self.class_name = "unknown"
+                # Used for StaticObjectMode.OBJECT_KNOWLEDGE_BASE
+                self.class_names = []
 
-                # Shall we create a fixed Pose Annotation for the object?
+                # Shall we create a Pose and BoundingBox Annotation for the object?
                 # Please note that poses are defined relative to the camera frame by default
-                # Must be True if self.detect_object_from_object_knowledge is True
+                # Only effective in Mode=StaticObjectDetectorAnnotator.Mode.OBJECT_KNOWLEDGE_*
                 self.create_pose_annotation = False
-                self.pose_use_euler_angles = True
-
-                # Poses are relative to world instead of camera frame
-                self.pose_in_world_coordinates = False
+                self.create_bounding_box_annotation = False
 
                 # If this is a true, a mask based on the ROI will be generated that marks every pixel as ON
                 self.create_mask = True
-
-                self.position_x = 0.0
-                self.position_y = 0.0
-                self.position_z = 0.0
-
-                # If self.pose_use_euler_angles is true, x,y,z will be used for the euler angles
-                # Otherwise, x,y,z,w is used as a quaternion
-                self.rotation_x = 0.0
-                self.rotation_y = 0.0
-                self.rotation_z = 0.0
-                self.rotation_w = 1.0
 
                 # If you use ObjectKnowledge to generate the detection, provide the knowledge base here
                 self.object_knowledge_base_ros_package = "robokudo"
                 self.object_knowledge_base_name = "object_knowledge_iai_kitchen"
 
+                # If StaticObjectDetectorAnnotator.Mode.OBJECT_KNOWLEDGE_INSTANCE is used, set the desired instance here
+                self.object_knowledge_instance: ObjectKnowledge | None = None
+
         parameters = Parameters()  # overwrite the parameters explicitly to enable auto-completion
 
     def __init__(self, name="StaticObjectDetector", descriptor=Descriptor()):
         """Default construction. Minimal one-time init!
-
-        Sets up dynamic reconfigure server and configures all adjustable parameters.
 
         :param name: Name of the annotator instance, defaults to "StaticObjectDetector"
         :type name: str
@@ -129,30 +118,132 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         super().__init__(name, descriptor)
         self.rk_logger.debug("%s.__init__()" % self.__class__.__name__)
         self.color = None
+        self.depth = None
+        self.cloud = None
+        self.cam_intrinsics = None
+        self.object_kb = None
+        self.object_knowledge = None
 
-        self.node = Node(self.name)
+    def detect_from_bb_descriptor(self, color_rgb: np.ndarray) -> ObjectHypothesis:
+        """
+        Detect only based on the BB.
 
-        for param_name, default_value in vars(self.descriptor.parameters).items():
-            self.node.declare_parameter(param_name, default_value)
 
-        self.node.add_on_set_parameters_callback(self.parameters_callback)
+        :param color_rgb: Image in RGB order
+        :type color_rgb: np.ndarray
+        :return: robokudo.types.scene.ObjectHypothesis
+        """
+        object_hypothesis = robokudo.types.scene.ObjectHypothesis()
+        object_hypothesis.id = 0
+        object_hypothesis.source = self.name
 
-        self._spin_thread = threading.Thread(
-            target=rclpy.spin,
-            args=(self.node,),
-            daemon=True
-        )
-        self._spin_thread.start()
+        object_hypothesis.points = self.get_cloud_from_2d_bb_roi(color_rgb)
+        # Use the non-scaled BB coordinates relative to the color image
+        object_hypothesis.roi.roi.pos.x = self.descriptor.parameters.bounding_box_x
+        object_hypothesis.roi.roi.pos.y = self.descriptor.parameters.bounding_box_y
+        object_hypothesis.roi.roi.width = self.descriptor.parameters.bounding_box_width
+        object_hypothesis.roi.roi.height = self.descriptor.parameters.bounding_box_height
+        if self.descriptor.parameters.create_mask:
+            object_hypothesis.roi.mask = np.ones((object_hypothesis.roi.roi.height,
+                                                  object_hypothesis.roi.roi.width), dtype=np.uint8) * 255
+        StaticObjectDetectorAnnotator.add_classification_annotation(object_hypothesis=object_hypothesis,
+                                                                    class_name=self.descriptor.parameters.class_name)
+        return object_hypothesis
 
-        self.node.get_logger().info("StaticObjectDetector initialized with current parameters")
+    def detect_from_object_knowledge(self, object_knowledge: ObjectKnowledge,
+                                     object_id: int = 0) -> ObjectHypothesis | None:
+        """
+        Detect from singular, passed ObjectKnowledge instance
 
-    def parameters_callback(self, params):
-        for param in params:
-            if hasattr(self.descriptor.parameters, param.name):
-                setattr(self.descriptor.parameters, param.name, param.value)
+        :return: robokudo.types.scene.ObjectHypothesis
+        """
+        object_hypothesis = robokudo.types.scene.ObjectHypothesis()
+        object_hypothesis.id = object_id
+        object_hypothesis.source = self.name
 
-        self.node.get_logger().info("Received reconf call: " + str(params))
-        return SetParametersResult(successful=True)
+        # Check pose 2: Defined in cam or other frame?
+        if object_knowledge.is_frame_in_camera_coordinates():
+            object_knowledge_transform_in_cam = robokudo.utils.knowledge.get_transform_matrix_from_object_knowledge(
+                object_knowledge)
+        else:
+            # Currently, we only support cam or world frames. No tf lookup for other frames! Therefore, consider
+            # pose in object_knowledge as world frame
+            world_to_cam_transform_matrix = robokudo.utils.annotator_helper.get_world_to_cam_transform_matrix(
+                self.get_cas())
+            object_knowledge_transform_in_world = robokudo.utils.knowledge.get_transform_matrix_from_object_knowledge(
+                object_knowledge)
+
+            object_knowledge_transform_in_cam = world_to_cam_transform_matrix @ object_knowledge_transform_in_world
+
+        # Calculate Bounding Box and resulting 2D Image Corner points based on pose in cam coordinates
+
+        obb = robokudo.utils.knowledge.get_obb_for_object_and_transform(object_knowledge,
+                                                                        object_knowledge_transform_in_cam)
+        corner_points = robokudo.utils.o3d_helper.get_2d_bounding_rect_from_3d_bb(self.get_cas(), obb)
+
+        image_height = self.get_cas().get(CASViews.COLOR_IMAGE).shape[0]
+        image_width = self.get_cas().get(CASViews.COLOR_IMAGE).shape[1]
+
+        if robokudo.utils.cv_helper.rect_outside_image(corner_points, image_width, image_height):
+            self.rk_logger.info("ROI of object would be completely out of camera frame. Skipping ...")
+            return None
+
+        corner_points = robokudo.utils.cv_helper.clamp_bounding_rect(corner_points, image_width=image_width,
+                                                                     image_height=image_height)
+
+        roi = robokudo.types.cv.ImageROI()
+        roi.roi.pos.x = corner_points[0]
+        roi.roi.pos.y = corner_points[1]
+        roi.roi.width = corner_points[2]
+        roi.roi.height = corner_points[3]
+        object_hypothesis.roi = roi
+        object_hypothesis.points = self.cloud.crop(obb)
+
+        object_knowledge_translation_in_cam = list(
+            robokudo.utils.transform.get_translation_from_transform_matrix(object_knowledge_transform_in_cam))
+        object_knowledge_rotation_in_cam = list(
+            robokudo.utils.transform.get_quaternion_from_transform_matrix(object_knowledge_transform_in_cam))
+
+        if self.descriptor.parameters.create_pose_annotation:
+            pose_annotation = robokudo.types.annotation.PoseAnnotation()
+            pose_annotation.source = 'StaticObjectDetectorAnnotator'
+            pose_annotation.translation = object_knowledge_translation_in_cam
+            pose_annotation.rotation = object_knowledge_rotation_in_cam
+
+            object_hypothesis.annotations.append(pose_annotation)
+
+        if self.descriptor.parameters.create_bounding_box_annotation:
+            bb_annotation = robokudo.types.annotation.BoundingBox3DAnnotation()
+            bb_annotation.source = 'StaticObjectDetectorAnnotator'
+            bb_annotation.pose = robokudo.types.tf.Pose()
+            bb_annotation.pose.translation = object_knowledge_translation_in_cam
+            bb_annotation.pose.rotation = object_knowledge_rotation_in_cam
+
+            bb_annotation.x_length = object_knowledge.x_size
+            bb_annotation.y_length = object_knowledge.y_size
+            bb_annotation.z_length = object_knowledge.z_size
+
+            object_hypothesis.annotations.append(bb_annotation)
+
+        StaticObjectDetectorAnnotator.add_classification_annotation(object_hypothesis=object_hypothesis,
+                                                                    class_name=object_knowledge.name)
+
+        return object_hypothesis
+
+    def detect_from_object_knowledge_base(self) -> list[ObjectHypothesis]:
+        """
+        Detect from a completed object knowledge base
+
+        :return: robokudo.types.scene.ObjectHypothesis
+        """
+        object_hypotheses = []
+        for class_name in self.descriptor.parameters.class_names:
+            object_knowledge = self.object_kb.entries[class_name]
+            object_hypothesis = self.detect_from_object_knowledge(object_knowledge)
+            if object_hypothesis is not None:
+                object_hypotheses.append(object_hypothesis)
+
+        return object_hypotheses
 
     @robokudo.utils.error_handling.catch_and_raise_to_blackboard
     def update(self):
@@ -171,7 +262,7 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
           * Mask if enabled
 
         :return: SUCCESS if detection completed, FAILURE if required transforms not found
-        :rtype: py_trees.Status
+        :rtype: py_trees.common.Status
         :raises Exception: If camera parameters are invalid or missing
         """
         start_timer = default_timer()
@@ -181,13 +272,40 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
         self.cloud = self.get_cas().get(CASViews.CLOUD)
         self.cam_intrinsics = copy.deepcopy(self.get_cas().get(CASViews.CAM_INTRINSIC))
 
-        if self.descriptor.parameters.detect_object_from_object_knowledge:
+        world_frame_required = False
+        if self.descriptor.parameters.mode == StaticObjectMode.OBJECT_KNOWLEDGE_BASE:
             self.object_kb = robokudo.utils.knowledge.load_object_knowledge_base(self)
+            self.rk_logger.info(f"Loaded KB: {self.object_kb.entries}")
 
             # Do some sanity checks and quit early if necessary
-            if self.descriptor.parameters.class_name not in self.object_kb.entries:
-                self.feedback_message = f"Couldn't find {self.descriptor.parameters.class_name} in Object Knowledgebase"
+            for class_name in self.descriptor.parameters.class_names:
+                if class_name not in self.object_kb.entries:
+                    self.feedback_message = f"Couldn't find {class_name} in Object Knowledgebase"
+                    self.rk_logger.warning(self.feedback_message)
+                    return py_trees.common.Status.SUCCESS
+
+                if self.object_kb.entries[class_name].is_frame_in_camera_coordinates():
+                    world_frame_required = True
+
+        if self.descriptor.parameters.mode == StaticObjectMode.OBJECT_KNOWLEDGE_INSTANCE:
+            self.object_knowledge = self.descriptor.parameters.object_knowledge_instance
+
+            # Do some sanity checks and quit early if necessary
+            if self.descriptor.parameters.class_name is not self.object_knowledge.name:
+                self.feedback_message = f"Couldn't find {self.descriptor.parameters.class_name} in Object Knowledge Instance"
+                self.rk_logger.warning(self.feedback_message)
                 return py_trees.common.Status.SUCCESS
+
+            world_frame_required = self.object_knowledge.is_frame_in_camera_coordinates()
+
+        if world_frame_required:
+            try:
+                cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
+            except:
+                self.rk_logger.warning("Couldn't find viewpoint in the CAS")
+                return py_trees.common.Status.FAILURE
+
+            assert (isinstance(cam_to_world_transform, robokudo.types.tf.StampedTransform))
 
         # Scale the image down so that it matches the depth image size
         resized_color = None
@@ -200,86 +318,29 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
             raise Exception(
                 "No color to depth ratio set by your camera driver! Can't scale image for Point Cloud creation.")
 
-        if self.descriptor.parameters.pose_in_world_coordinates:
-            try:
-                cam_to_world_transform = self.get_cas().get(CASViews.VIEWPOINT_CAM_TO_WORLD)
-            except:
-                self.rk_logger.warning("Couldn't find viewpoint in the CAS")
-                return py_trees.Status.FAILURE
-
-            assert (isinstance(cam_to_world_transform, robokudo.types.tf.StampedTransform))
-
-        # Cluster creation
-        # Here we'll exploit, that the depth creation in open3d will ignore depth values of 0
-        # https://github.com/isl-org/Open3D/issues/1662
         color_rgb = cv2.cvtColor(resized_color, cv2.COLOR_BGR2RGB)
 
         object_hypotheses = []
 
-        # Create object hypothesis
-        # Add each cluster to CAS
-        object_hypothesis = robokudo.types.scene.ObjectHypothesis()
-        object_hypothesis.id = 0
-        object_hypothesis.source = self.name
-
-        # In the next step, we'll decide how to derive some of the Object Hypothesis attributes
-        # When using ObjectKnowledge, we can calculate the pose of the object and based on its apriori known
-        # dimensions we can generate its bounding box in the scene.
-        # Based on this, we can calculate the ROI and the object cloud
-        #
-        # In the other case, we simply use the configured ROI information and derive the cloud from that.
-        if self.descriptor.parameters.detect_object_from_object_knowledge:
-            class_name = self.descriptor.parameters.class_name
-            object_knowledge = self.object_kb.entries[class_name]
-            pose_annotation = self.create_pose_annotation()
-            transform = robokudo.utils.type_conversion.get_transform_matrix_from_pose_annotation(pose_annotation)
-
-            obb = robokudo.utils.knowledge.get_obb_for_object_and_transform(object_knowledge, transform)
-            corner_points = robokudo.utils.o3d_helper.get_2d_bounding_rect_from_3d_bb(self.get_cas(), obb)
-
-            image_height = self.get_cas().get(CASViews.COLOR_IMAGE).shape[0]
-            image_width = self.get_cas().get(CASViews.COLOR_IMAGE).shape[1]
-
-            if not robokudo.utils.cv_helper.sanity_checks_bounding_rects(corner_points, image_width, image_height):
-                self.rk_logger.info("ROI of object would be out of camera frame. Skipping ...")
-                return py_trees.Status.SUCCESS
-
-            corner_points = robokudo.utils.cv_helper.clamp_bounding_rect(corner_points, image_width=image_width,
-                                                                         image_height=image_height)
-
-            roi = robokudo.types.cv.ImageROI()
-            roi.roi.pos.x = corner_points[0]
-            roi.roi.pos.y = corner_points[1]
-            roi.roi.width = corner_points[2]
-            roi.roi.height = corner_points[3]
-            object_hypothesis.roi = roi
-            object_hypothesis.points = self.cloud.crop(obb)
+        if self.descriptor.parameters.mode == StaticObjectMode.BOUNDING_BOX:
+            object_hypothesis = self.detect_from_bb_descriptor(color_rgb)
+            if object_hypothesis is None:
+                return py_trees.common.Status.SUCCESS
+            object_hypotheses.append(object_hypothesis)
+        elif self.descriptor.parameters.mode == StaticObjectMode.OBJECT_KNOWLEDGE_BASE:
+            object_hypotheses = self.detect_from_object_knowledge_base()
+            if len(object_hypotheses) == 0:
+                # Simply return early but don't die
+                return py_trees.common.Status.SUCCESS
+        elif self.descriptor.parameters.mode == StaticObjectMode.OBJECT_KNOWLEDGE_INSTANCE:
+            object_hypothesis = self.detect_from_object_knowledge(self.descriptor.parameters.object_knowledge_instance)
+            if object_hypothesis is None:
+                return py_trees.common.Status.SUCCESS
+            object_hypotheses.append(object_hypothesis)
         else:
-            object_hypothesis.points = self.get_cloud_from_2d_bb_roi(color_rgb)
-            # Use the non-scaled BB coordinates relative to the color image
-            object_hypothesis.roi.roi.pos.x = self.descriptor.parameters.bounding_box_x
-            object_hypothesis.roi.roi.pos.y = self.descriptor.parameters.bounding_box_y
-            object_hypothesis.roi.roi.width = self.descriptor.parameters.bounding_box_width
-            object_hypothesis.roi.roi.height = self.descriptor.parameters.bounding_box_height
+            raise Exception("Unknown static object mode")
 
-        if self.descriptor.parameters.create_pose_annotation:
-            pose_annotation = self.create_pose_annotation()
-            object_hypothesis.annotations.append(pose_annotation)
-
-        object_hypothesis.point_indices = None  # TODO?
-
-        if self.descriptor.parameters.create_mask:
-            object_hypothesis.roi.mask = np.ones((object_hypothesis.roi.roi.height,
-                                                  object_hypothesis.roi.roi.width), dtype=np.uint8) * 255
-
-        classification_annotation = robokudo.types.annotation.Classification()
-        classification_annotation.classname = self.descriptor.parameters.class_name
-        classification_annotation.source = 'StaticObjectDetectorAnnotator'
-        classification_annotation.confidence = 1.0
-        object_hypothesis.annotations.append(classification_annotation)
-
-        object_hypotheses.append(object_hypothesis)
-        self.get_cas().annotations.append(object_hypothesis)
+        self.get_cas().annotations.extend(object_hypotheses)
 
         #
         # Create visualization Output
@@ -300,62 +361,108 @@ class StaticObjectDetectorAnnotator(robokudo.annotators.core.BaseAnnotator):
                                               (oh_roi.pos.x + oh_roi.width, oh_roi.pos.y + oh_roi.height),
                                               (0, 0, 255), 2)
 
+            self.get_annotator_output_struct().set_geometries(oh.points)
+
         self.get_annotator_output_struct().set_image(visualization_img)
-        self.get_annotator_output_struct().set_geometries(object_hypothesis.points)
 
         end_timer = default_timer()
         self.feedback_message = f'Processing took {(end_timer - start_timer):.4f}s'
         return py_trees.common.Status.SUCCESS
 
-    def create_pose_annotation(self):
-        pose_annotation = robokudo.types.annotation.PoseAnnotation()
-        pose_annotation.source = 'StaticObjectDetectorAnnotator'
+    @staticmethod
+    def add_classification_annotation(object_hypothesis: ObjectHypothesis, class_name: str):
+        classification_annotation = robokudo.types.annotation.Classification()
+        classification_annotation.classname = class_name
+        classification_annotation.source = 'StaticObjectDetectorAnnotator'
+        classification_annotation.confidence = 1.0
+        object_hypothesis.annotations.append(classification_annotation)
 
-        if self.descriptor.parameters.pose_in_world_coordinates:
-            cam_to_world_transform = self.get_cas().get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
+    # def create_pose_annotation(self, position_x: float, position_y: float, position_z: float, rotation_x: float,
+    #                            rotation_y: float, rotation_z: float, rotation_w: float):
+    #     pose_annotation = robokudo.types.annotation.PoseAnnotation()
+    #     pose_annotation.source = 'StaticObjectDetectorAnnotator'
+    #
+    #     if self.descriptor.parameters.pose_in_world_coordinates:
+    #         cam_to_world_transform = self.get_cas().get(robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD)
+    #
+    #         cam_to_world_transform_matrix = robokudo.utils.transform.get_transform_matrix_from_q(
+    #             cam_to_world_transform.rotation,
+    #             cam_to_world_transform.translation)
+    #         transform_matrix = np.linalg.inv(cam_to_world_transform_matrix)
+    #
+    #         # Check if we use Euler Angles/RPY before creating the transform
+    #         rotation_list = self.get_rotation_list_based_on_parameters(
+    #             rotation_x=rotation_x, rotation_y=rotation_y, rotation_z=rotation_z, rotation_w=rotation_w
+    #         )
+    #
+    #         object_transform_in_world = robokudo.utils.transform.get_transform_matrix_from_q(
+    #             np.array(rotation_list),
+    #             np.array([position_x, position_y, position_z]))
+    #
+    #         pose_in_cam = transform_matrix @ object_transform_in_world
+    #         pose_annotation.translation = list(
+    #             robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_cam))
+    #         pose_annotation.rotation = list(
+    #             robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_cam))
+    #
+    #         return pose_annotation
+    #
+    #     # creates a PoseAnnotation
+    #     pose_annotation.translation = [position_x, position_y, position_z]
+    #     pose_annotation.rotation = self.get_rotation_list_based_on_parameters(
+    #         rotation_x=rotation_x,
+    #         rotation_y=rotation_y,
+    #         rotation_z=rotation_z,
+    #         rotation_w=rotation_w
+    #     )
+    #
+    #     return pose_annotation
 
-            cam_to_world_transform_matrix = robokudo.utils.transform.get_transform_matrix_from_q(
-                cam_to_world_transform.rotation,
-                cam_to_world_transform.translation)
-            transform_matrix = np.linalg.inv(cam_to_world_transform_matrix)
+    # def get_rotation_list_based_on_object_knowledge(self, object_knowledge: ObjectKnowledge) -> list:
+    #     """
+    #     Return a quaternion based on the rotation in ObjectKnowledge and it's type of rotation
+    #
+    #     :param object_knowledge:
+    #     :return: 4-dim list with Quaternion
+    #     """
+    #     if object_knowledge.pose_type == ObjectKnowledge.PoseType.EULER:
+    #         rot_matrix = get_rotation_matrix_from_euler_angles(object_knowledge.orientation_x,
+    #                                                            object_knowledge.orientation_x,
+    #                                                            object_knowledge.orientation_z)
+    #         return list(robokudo.utils.transform.get_quaternion_from_rotation_matrix(rot_matrix))
+    #     elif object_knowledge.pose_type == ObjectKnowledge.PoseType.QUATERNION:
+    #         # Interpret values directly as a quaternion
+    #         return [object_knowledge.orientation_x,
+    #                 object_knowledge.orientation_y,
+    #                 object_knowledge.orientation_z,
+    #                 object_knowledge.orientation_w]
+    #
+    #     raise Exception("Unknown pose type")
 
-            # Check if we use Euler Angles/RPY before creating the transform
-            rotation_list = self.get_rotation_list_based_on_parameters()
+    def get_rotation_list_based_on_parameters(self, rotation_x: float, rotation_y: float, rotation_z: float,
+                                              rotation_w: float) -> list:
+        """
+        Return a quaternion based on the parametrization of the Annotator.
 
-            object_transform_in_world = robokudo.utils.transform.get_transform_matrix_from_q(
-                np.array(rotation_list),
-                np.array([self.descriptor.parameters.position_x,
-                             self.descriptor.parameters.position_y, self.descriptor.parameters.position_z]))
-
-            pose_in_cam = transform_matrix @ object_transform_in_world
-            pose_annotation.translation = list(
-                robokudo.utils.transform.get_translation_from_transform_matrix(pose_in_cam))
-            pose_annotation.rotation = list(
-                robokudo.utils.transform.get_quaternion_from_transform_matrix(pose_in_cam))
-
-            return pose_annotation
-
-        # creates a PoseAnnotation
-        pose_annotation.translation = [self.descriptor.parameters.position_x,
-                                       self.descriptor.parameters.position_y, self.descriptor.parameters.position_z]
-        pose_annotation.rotation = self.get_rotation_list_based_on_parameters()
-
-        return pose_annotation
-
-    def get_rotation_list_based_on_parameters(self):
+        :param rotation_x:
+        :param rotation_y:
+        :param rotation_z:
+        :param rotation_w:
+        :return: 4-dim list with Quaternion
+        """
         rotation_list = None
         if self.descriptor.parameters.pose_use_euler_angles:
-            rot_matrix = get_rotation_matrix_from_euler_angles(self.descriptor.parameters.rotation_x,
-                                                               self.descriptor.parameters.rotation_y,
-                                                               self.descriptor.parameters.rotation_z)
+            rot_matrix = get_rotation_matrix_from_euler_angles(rotation_x,
+                                                               rotation_y,
+                                                               rotation_z)
             rotation_list = list(
                 robokudo.utils.transform.get_quaternion_from_rotation_matrix(rot_matrix))
         else:
             # Interpret values directly as a quaternion
-            rotation_list = [self.descriptor.parameters.rotation_x,
-                             self.descriptor.parameters.rotation_y,
-                             self.descriptor.parameters.rotation_z,
-                             self.descriptor.parameters.rotation_w]
+            rotation_list = [rotation_x,
+                             rotation_y,
+                             rotation_z,
+                             rotation_w]
         return rotation_list
 
     def get_cloud_from_2d_bb_roi(self, color_rgb):
