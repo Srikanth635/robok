@@ -57,6 +57,7 @@ class PoseAnnotationToStampedPoseAnnotationConverter(Annotation2AnnotationConver
         spa = StampedPoseAnnotation()
         spa.translation = annotation.translation
         spa.rotation = annotation.rotation
+        spa.source = annotation.source
         return spa
 
 
