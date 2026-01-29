@@ -52,7 +52,7 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
         return "demo_usb_camera"
 
     def implementation(self):
-        """Create a basic pipeline for video capture and visualization.
+        """Basic demo to read video data from a local usb webcam.
 
         This method constructs a simple processing pipeline that reads video data
         from a configured source and visualizes it. The source can be configured
@@ -66,8 +66,6 @@ class AnalysisEngine(robokudo.analysis_engine.AnalysisEngineInterface):
 
         :return: The configured pipeline for video processing
         :rtype: robokudo.pipeline.Pipeline
-        """
-        Basic demo to read video data from a local usb webcam.
         """
         cv_camera_config = robokudo.descriptors.camera_configs.config_cv_camera_without_depth.CameraConfig()
         cv_camera_config.device = 0     # usb webcam

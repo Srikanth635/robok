@@ -26,11 +26,8 @@ class DynamicCompactFormatter(logging.Formatter):
         super().__init__(fmt, datefmt, style)
         self._parse_field_width()
 
-    def _parse_field_width(self):
+    def _parse_field_width(self) -> None:
         """Parse format string to find filename_line width"""
-        if not self._fmt:
-            return
-
         # Match %(filename_line)-WIDTHs pattern
         match = re.search(r'%\(filename_line\)-(\d+)s', self._fmt)
         if match:
@@ -38,7 +35,7 @@ class DynamicCompactFormatter(logging.Formatter):
         else:
             self.max_file_line_width = 44  # Default
 
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
         filename = os.path.basename(record.filename)
         funcname = record.funcName
 
@@ -69,7 +66,7 @@ class DynamicCompactFormatter(logging.Formatter):
         return super().format(record)
 
 
-def configure_logging(logging_config_file_name: str):
+def configure_logging(logging_config_file_name: str) -> None:
     """Configure Python logging system with ROS integration.
 
     Sets up Python logging with:

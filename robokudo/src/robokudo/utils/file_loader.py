@@ -12,13 +12,9 @@ This module provides utilities for resolving file paths in ROS packages.
     * logging
 """
 
-import logging
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
-
-
-# import rospkg
 
 
 class FileLoader:
@@ -26,31 +22,18 @@ class FileLoader:
 
     This class provides methods for resolving file paths in ROS packages.
 
-    :ivar logger: Logger instance for this class
-    :type logger: logging.Logger
-
     :Example:
 
     .. code-block:: python
 
-        loader = FileLoader()
-        pkg_path = loader.get_ros_pkg_path('my_package')
-        file_path = loader.get_path_to_file_in_ros_package('my_package', 'config/params.yaml')
+        pkg_path = FileLoader.get_ros_pkg_path('my_package')
+        file_path = FileLoader.get_path_to_file_in_ros_package('my_package', 'config/params.yaml')
     """
 
-    def __init__(self):
-        """Initialize file loader with logger.
-
-        :Example:
-
-        .. code-block:: python
-
-            loader = FileLoader()
+    @staticmethod
+    def get_ros_pkg_path(ros_pkg_name: str) -> Path:
         """
-        self.logger = logging.getLogger(self.__class__.__name__)
-
-    def get_ros_pkg_path(self, ros_pkg_name: str) -> Path:
-        """Get a Path object to a ROS2 package given the name
+        Get a Path object to a ROS2 package given the name
 
         Throws OSError if ROS2 package can't be found.
 
@@ -74,8 +57,10 @@ class FileLoader:
         else:
             return package_path
 
-    def get_path_to_file_in_ros_package(self, ros_pkg_name: str, relative_path: str) -> Path:
-        """Get a Path object to a given the filename inside a ROS package. Please note, that relative_path should NOT
+    @staticmethod
+    def get_path_to_file_in_ros_package(ros_pkg_name: str, relative_path: str) -> Path:
+        """
+        Get a Path object to a given the filename inside a ROS package. Please note, that relative_path should NOT
         start with '/', because then it would be considered as an absolute path from pathlib.Path.joinpath()
 
         Throws OSError if ROS package can't be found or relative_path in ROS package doesn't exist.
@@ -99,7 +84,7 @@ class FileLoader:
             The relative_path should NOT start with '/' to avoid being treated
             as an absolute path by pathlib.Path.joinpath()
         """
-        ros_pkg_path = self.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
+        ros_pkg_path = FileLoader.get_ros_pkg_path(ros_pkg_name=ros_pkg_name)
 
         full_path = ros_pkg_path.joinpath(relative_path)
         if not full_path.exists():
