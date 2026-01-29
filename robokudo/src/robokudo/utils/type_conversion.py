@@ -14,10 +14,13 @@ The module supports bidirectional conversion between:
 """
 import geometry_msgs.msg
 import numpy
+import numpy as np
+import open3d as o3d
 import sensor_msgs.msg
 from rosidl_runtime_py import message_to_ordereddict
 
 import robokudo.types.annotation
+import robokudo.utils.o3d_helper
 import robokudo.utils.transform
 
 
@@ -167,14 +170,25 @@ def get_transform_matrix_from_pose_annotation(
     :rtype: numpy.ndarray
     """
     t = robokudo.utils.transform.get_transform_matrix(
-        robokudo.utils.transform.get_rotation_matrix_from_q([
+        robokudo.utils.transform.get_rotation_matrix_from_q(np.array([
             pose_annotation.rotation[0],
             pose_annotation.rotation[1],
             pose_annotation.rotation[2],
-            pose_annotation.rotation[3]]),
+            pose_annotation.rotation[3]])),
         numpy.array([
             pose_annotation.translation[0],
             pose_annotation.translation[1],
             pose_annotation.translation[2]])
     )
     return t
+
+
+def get_o3d_obb_from_bounding_box_annotation(
+        bounding_box_annotation: robokudo.types.annotation.BoundingBox3DAnnotation) -> o3d.geometry.OrientedBoundingBox:
+    bb_size = numpy.array([
+        bounding_box_annotation.x_length,
+        bounding_box_annotation.y_length,
+        bounding_box_annotation.z_length,
+    ])
+    transform = get_transform_matrix_from_pose_annotation(bounding_box_annotation.pose)
+    return robokudo.utils.o3d_helper.get_obb_from_size_and_transform(bb_size, transform)
