@@ -23,6 +23,7 @@ import numpy.typing as npt
 import open3d as o3d
 import sensor_msgs.msg
 
+import robokudo.cas
 import robokudo.utils.transform
 
 
@@ -90,7 +91,7 @@ def get_obb_from_size_and_transform(bb_size: npt.NDArray, transform: npt.NDArray
 
 
 def get_2d_corner_points_from_3d_bb(cas: robokudo.cas.CAS,
-                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.boundingRect:
+                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.typing.Rect:
     """Project 3D bounding box corners to 2D image points.
 
     :param cas: CAS containing camera parameters
@@ -119,7 +120,7 @@ def get_2d_corner_points_from_3d_bb(cas: robokudo.cas.CAS,
 
 
 def get_2d_bounding_rect_from_3d_bb(cas: robokudo.cas.CAS,
-                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.boundingRect:
+                                    object_bb: o3d.geometry.OrientedBoundingBox) -> cv2.typing.Rect:
     """
     Get a cv2.boundingRect which represents the space taken by a open3d boundingbox.
     Perspective projection and color2depth ratio is taken into account.
@@ -146,7 +147,7 @@ def draw_wireframe_of_obb_into_image(cas: robokudo.cas.CAS, image: npt.NDArray,
     :param obb: 3D bounding box to visualize
     :type obb: o3d.geometry.OrientedBoundingBox
     """
-    projected_corners = robokudo.utils.o3d_helper.get_2d_corner_points_from_3d_bb(cas, obb)
+    projected_corners = get_2d_corner_points_from_3d_bb(cas, obb)
     edges = [
         (0, 1), (1, 7), (7, 2), (2, 0),  # Bottom face edges
         (3, 6), (6, 4), (4, 5), (5, 3),  # Top face edges
@@ -205,7 +206,7 @@ def scale_o3d_cam_intrinsics(cam_intrinsic: o3d.camera.PinholeCameraIntrinsic,
                              scalex: float, scaley: float) -> o3d.camera.PinholeCameraIntrinsic:
     """Scale camera intrinsics by x and y factors.
 
-    Create and return a  new cam intrinsic by scaling an input cam_intrinsic
+    Create and return a new cam intrinsic by scaling an input cam_intrinsic
     based on a scale factor scalex and scaley.
     Scaling will be done by multipling the factor with the relevant properties.
     Example: new_height = height * scaley
@@ -297,7 +298,7 @@ def get_cloud_from_rgb_depth_and_mask(rgb_image: npt.NDArray, depth_image: npt.N
     :type cam_intrinsics: o3d.camera.PinholeCameraIntrinsic
     :param depth_truncate: During cloud creation, ignore points beyond this many meters
     :type depth_truncate: float
-    :param max_true_val: If the 'mask' contains a value equal to 'max_true_val', the corresponding value in 'depth'
+    :param mask_true_val: If the 'mask' contains a value equal to 'max_true_val', the corresponding value in 'depth'
     will be included. Otherwise it will be set to 0.
     :type mask_true_val: int
     :return: Point cloud from masked RGB-D data
