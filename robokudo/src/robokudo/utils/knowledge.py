@@ -22,8 +22,32 @@ import open3d as o3d
 
 import robokudo.annotators.core
 import robokudo.object_knowledge_base
+import robokudo.utils.o3d_helper
 import robokudo.utils.transform
 from robokudo.utils.module_loader import ModuleLoader
+
+
+def get_quaternion_from_rotation_information(ok: robokudo.object_knowledge_base.ObjectKnowledge) -> list:
+    """
+    Return a quaternion based on the rotation in ObjectKnowledge, and its type of rotation.
+    If the pose type is EULER, then it will be converted to Quaternion beforehand.
+
+    :param ok:
+    :return: 4-dim list with Quaternion
+    """
+    if ok.pose_type == ok.PoseType.EULER:
+        rot_matrix = robokudo.utils.transform.get_rotation_matrix_from_euler_angles(ok.orientation_x,
+                                                                                    ok.orientation_x,
+                                                                                    ok.orientation_z)
+        return list(robokudo.utils.transform.get_quaternion_from_rotation_matrix(rot_matrix))
+    elif ok.pose_type == ok.PoseType.QUATERNION:
+        # Interpret values directly as a quaternion
+        return [ok.orientation_x,
+                ok.orientation_y,
+                ok.orientation_z,
+                ok.orientation_w]
+
+    raise Exception("Unknown pose type")
 
 
 def get_transform_matrix_from_object_knowledge(ok: robokudo.object_knowledge_base.ObjectKnowledge) -> npt.NDArray:
@@ -36,8 +60,10 @@ def get_transform_matrix_from_object_knowledge(ok: robokudo.object_knowledge_bas
     :return: 4x4 transformation matrix
     :rtype: npt.NDArray
     """
+    quaternion = get_quaternion_from_rotation_information(ok)
+
     return robokudo.utils.transform.get_transform_matrix_from_q(
-        quaternion=[ok.orientation_x, ok.orientation_y, ok.orientation_z, ok.orientation_w],
+        quaternion=quaternion,
         translation=[ok.position_x, ok.position_y, ok.position_z]
     )
 
@@ -82,12 +108,12 @@ def get_obb_for_object_and_transform(object_knowledge: robokudo.object_knowledge
     :return: A OrientedBoundingbox
     :rtype: o3d.geometry.OrientedBoundingBox
     """
-    mug_bb_size = numpy.array([
+    bb_size = numpy.array([
         object_knowledge.x_size,
         object_knowledge.y_size,
         object_knowledge.z_size
     ])
-    return robokudo.utils.o3d_helper.get_obb_from_size_and_transform(mug_bb_size, transform)
+    return robokudo.utils.o3d_helper.get_obb_from_size_and_transform(bb_size, transform)
 
 
 def get_obb_for_child_object_and_transform(object_knowledge: robokudo.object_knowledge_base.ObjectKnowledge,
