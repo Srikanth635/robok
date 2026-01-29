@@ -22,6 +22,7 @@ The module handles:
 """
 import importlib
 import logging
+import sys
 import warnings
 from enum import Enum
 from typing import List
@@ -90,7 +91,12 @@ class ModuleLoader:
         import_path = ".".join([ros_pkg_name, *subfolders, module_name])
 
         self.logger.debug(f"Loading module: {import_path}")
-        loaded_module = importlib.import_module(import_path)
+
+        if import_path in sys.modules:
+            self.logger.debug(f"Reloading module: {import_path}")
+            loaded_module = importlib.reload(sys.modules[import_path])
+        else:
+            loaded_module = importlib.import_module(import_path)
         return loaded_module
 
     def load_ae(self, ros_pkg_name: str, module_name: str):
