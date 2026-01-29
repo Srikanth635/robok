@@ -29,6 +29,9 @@ class ObjectKnowledge(Region3DWithName):
     components: List[Any] = field(default_factory=list)
     features: List[Any] = field(default_factory=list)
 
+    def is_frame_in_camera_coordinates(self):
+        return self.frame is None or self.frame == ""
+
 
 class BaseObjectKnowledgeBase:
     """
