@@ -55,6 +55,7 @@ class PoseAnnotationToStampedPoseAnnotationConverter(Annotation2AnnotationConver
     def convert(self, annotation: robokudo.types.core.Annotation,
                 cas: robokudo.cas.CAS = None) -> robokudo.types.annotation.StampedPoseAnnotation:
         spa = StampedPoseAnnotation()
+        spa.source = annotation.source
         spa.translation = annotation.translation
         spa.rotation = annotation.rotation
         spa.source = annotation.source
@@ -69,6 +70,7 @@ class PositionAnnotationToStampedPoseAnnotationConverter(Annotation2AnnotationCo
     def convert(self, annotation: robokudo.types.core.Annotation,
                 cas: robokudo.cas.CAS = None) -> robokudo.types.core.Annotation:
         spa = StampedPoseAnnotation()
+        spa.source = annotation.source
         spa.translation = annotation.translation
         spa.rotation = [0, 0, 0, 1]
         return spa
