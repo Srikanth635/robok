@@ -167,7 +167,7 @@ class StampedPose2ODConverter(Annotation2ODConverter):
         ps.pose.orientation.w = annotation.rotation[3]
 
         ps.header.frame_id = annotation.frame
-        ps.header.stamp = annotation.timestamp
+        ps.header.stamp.sec = annotation.timestamp
 
         object_designator.pose.append(ps)
         object_designator.pose_source.append(annotation.source)
@@ -189,7 +189,7 @@ class Pose2ODConverter(StampedPose2ODConverter):
         converter = PoseAnnotationToStampedPoseAnnotationConverter()
         spa = converter.convert(pose_annotation)
         # Fill the missing header information
-        spa.timestamp = cas.get(CASViews.CAM_INFO).header.stamp
+        spa.timestamp = cas.get(CASViews.CAM_INFO).header.stamp.sec
 
         # For the frame, check if we should return cam or world coordinates based on the previous check
         if use_cam_coords:
