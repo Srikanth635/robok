@@ -8,14 +8,14 @@ from scipy.spatial.transform import Rotation as R
 
 from robokudo.cas import CAS, CASViews
 from robokudo.types.annotation import PoseAnnotation, StampedPoseAnnotation, PositionAnnotation, SemanticColor, \
-    Classification, StampedPositionAnnotation
+    Classification, StampedPositionAnnotation, Shape, Cuboid, Sphere, LocationAnnotation
 from robokudo.types.core import Annotation
 from robokudo.types.cv import BoundingBox3D
 from robokudo.types.tf import StampedTransform
 from robokudo.utils.annotation_conversion import PoseAnnotationToStampedPoseAnnotationConverter, \
     PositionAnnotationToStampedPoseAnnotationConverter, SemanticColor2ODConverter, Classification2ODConverter, \
     StampedPose2ODConverter, Pose2ODConverter, Position2ODConverter, StampedPosition2ODConverter, \
-    BoundingBox3DForShapeSizeConverter
+    BoundingBox3DForShapeSizeConverter, Shape2ODConverter, Cuboid2ODConverter, Sphere2ODConverter, Location2ODConverter
 from robokudo_msgs.msg import ObjectDesignator, ShapeSize
 
 
@@ -314,3 +314,78 @@ class TestUtilsAnnotationConversion(object):
         assert shape_size.dimensions.y == float(bbox3d.y_length)
         assert shape_size.dimensions.z == float(bbox3d.z_length)
         assert shape_size.radius == 0.0
+
+    def test_shape_2_od_converter_can_convert(self):
+        converter = Shape2ODConverter()
+        assert converter.can_convert(Shape()) == True
+        assert converter.can_convert(Annotation()) == False
+
+    def test_shape_2_od_converter_convert(self):
+        od = ObjectDesignator()
+
+        converter = Shape2ODConverter()
+
+        shape = Shape()
+        shape.type = "some_weird_non_default_type"
+
+        converter.convert(shape, CAS(), od)
+
+        assert len(od.shape) == 1
+        assert od.shape[0] == shape.type
+
+    def test_cuboid_2_od_converter_can_convert(self):
+        converter = Cuboid2ODConverter()
+        assert converter.can_convert(Cuboid()) == True
+        assert converter.can_convert(Annotation()) == False
+
+    def test_cuboid_2_od_converter_convert(self):
+        od = ObjectDesignator()
+
+        converter = Cuboid2ODConverter()
+
+        shape = Cuboid()
+        shape.type = "some_weird_non_default_type"
+
+        converter.convert(shape, CAS(), od)
+
+        assert len(od.shape) == 1
+        assert od.shape[0] == shape.type
+
+    def test_sphere_2_od_converter_can_convert(self):
+        converter = Sphere2ODConverter()
+        assert converter.can_convert(Sphere()) == True
+        assert converter.can_convert(Annotation()) == False
+
+    def test_sphere_2_od_converter_convert(self):
+        od = ObjectDesignator()
+
+        converter = Sphere2ODConverter()
+
+        shape = Sphere()
+        shape.type = "some_weird_non_default_type"
+        shape.radius = np.random.random()
+
+        converter.convert(shape, CAS(), od)
+
+        assert len(od.shape) == 1
+        assert od.shape[0] == shape.type
+
+        assert len(od.shape_size) == 1
+        assert od.shape_size[0].radius == shape.radius
+
+    def test_location_2_od_converter_can_convert(self):
+        converter = Location2ODConverter()
+        assert converter.can_convert(LocationAnnotation()) == True
+        assert converter.can_convert(Annotation()) == False
+
+    def test_location_2_od_converter_convert(self):
+        od = ObjectDesignator()
+
+        converter = Location2ODConverter()
+
+        loc  = LocationAnnotation()
+        loc.name = "some_weird_non_default_name"
+
+        converter.convert(loc, CAS(), od)
+
+        assert od.location == loc.name

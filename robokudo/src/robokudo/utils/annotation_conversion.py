@@ -317,7 +317,7 @@ class BoundingBox3DForShapeSizeConverter(Annotation2ODConverter):
 
 class Shape2ODConverter(Annotation2ODConverter):
     def can_convert(self, annotation: robokudo.types.core.Annotation) -> bool:
-        return isinstance(annotation, robokudo.types.core.Shape)
+        return isinstance(annotation, robokudo.types.annotation.Shape)
 
     def convert(self, annotation: robokudo.types.annotation.Shape, cas: robokudo.cas.CAS,
                 object_designator: robokudo_msgs.msg.ObjectDesignator) -> None:
@@ -326,7 +326,7 @@ class Shape2ODConverter(Annotation2ODConverter):
 
 class Cuboid2ODConverter(Shape2ODConverter):
     def can_convert(self, annotation: robokudo.types.core.Annotation) -> bool:
-        return isinstance(annotation, robokudo.types.core.Cuboid)
+        return isinstance(annotation, robokudo.types.annotation.Cuboid)
 
     def convert(self, annotation: robokudo.types.annotation.Cuboid, cas: robokudo.cas.CAS,
                 object_designator: robokudo_msgs.msg.ObjectDesignator) -> None:
@@ -335,7 +335,7 @@ class Cuboid2ODConverter(Shape2ODConverter):
 
 class Sphere2ODConverter(Shape2ODConverter):
     def can_convert(self, annotation: robokudo.types.core.Annotation) -> bool:
-        return isinstance(annotation, robokudo.types.core.Sphere)
+        return isinstance(annotation, robokudo.types.annotation.Sphere)
 
     def convert(self, annotation: robokudo.types.annotation.Sphere, cas: robokudo.cas.CAS,
                 object_designator: robokudo_msgs.msg.ObjectDesignator) -> None:
