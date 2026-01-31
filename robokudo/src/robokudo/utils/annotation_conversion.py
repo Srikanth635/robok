@@ -273,7 +273,7 @@ class StampedPosition2ODConverter(Annotation2ODConverter):
 
         # Keep stamp data
         ps.header.frame_id = annotation.frame
-        ps.header.stamp = annotation.timestamp
+        ps.header.stamp.sec = annotation.timestamp
 
         object_designator.pose.append(ps)
         object_designator.pose_source.append(annotation.source)
