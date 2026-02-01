@@ -14,7 +14,7 @@ class DummyTimerClass:
         self.published = False
 
     @timer_decorator
-    def timer(self):
+    def timer(self) -> None:
         time.sleep(0.1)
 
     @publish_variables
@@ -31,7 +31,7 @@ class DummyAnnotator(BaseAnnotator):
         self.published = False
 
     @record_time
-    def compute(self, duration: float):
+    def compute(self, duration: float) -> None:
         time.sleep(duration)
 
     @publish_variables
@@ -45,7 +45,7 @@ class DummyAnnotator(BaseAnnotator):
 class TestUtilsDecorators(object):
     def test_timer_decorator_standalone_method(self, capsys):
         @timer_decorator
-        def timer():
+        def timer() -> None:
             time.sleep(0.1)
 
         timer()

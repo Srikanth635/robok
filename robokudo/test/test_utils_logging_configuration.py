@@ -12,7 +12,7 @@ class TestUtilsLoggingConfiguration:
     def test_dynamic_compact_formatter_line_width_calculation(self):
         formatter = DynamicCompactFormatter('%(name)s %(filename_line)-50s %(message)s')
         assert formatter.max_file_line_width == 50
-        
+
     def test_dynamic_compact_formatter_default_line_width(self):
         formatter = DynamicCompactFormatter('%(name)s %(filename_line)s %(message)s')
         assert formatter.max_file_line_width == 44
@@ -84,24 +84,24 @@ class TestUtilsLoggingConfiguration:
         (40, logging.ERROR),
         (50, logging.CRITICAL),
     ])
-    def test_configure_logging(self, level, name):
-            config = {
-                'root': level,
-                'module0': 10,
-                'module1': 20,
-                'module2': 30,
-                'module3': 40,
-                'module4': 50,
-            }
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
-                yaml.dump(config, f)
-                f.flush()
+    def test_configure_logging(self, level: int, name: int):
+        config = {
+            'root': level,
+            'module0': 10,
+            'module1': 20,
+            'module2': 30,
+            'module3': 40,
+            'module4': 50,
+        }
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+            yaml.dump(config, f)
+            f.flush()
 
-                configure_logging(f.name)
+            configure_logging(f.name)
 
-                assert logging.getLogger('root').level == name
-                assert logging.getLogger('module0').level == logging.DEBUG
-                assert logging.getLogger('module1').level == logging.INFO
-                assert logging.getLogger('module2').level == logging.WARNING
-                assert logging.getLogger('module3').level == logging.ERROR
-                assert logging.getLogger('module4').level == logging.CRITICAL
+            assert logging.getLogger('root').level == name
+            assert logging.getLogger('module0').level == logging.DEBUG
+            assert logging.getLogger('module1').level == logging.INFO
+            assert logging.getLogger('module2').level == logging.WARNING
+            assert logging.getLogger('module3').level == logging.ERROR
+            assert logging.getLogger('module4').level == logging.CRITICAL

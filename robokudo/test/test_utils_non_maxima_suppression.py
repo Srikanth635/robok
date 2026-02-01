@@ -36,7 +36,7 @@ class TestUtilsNonMaximaSuppression(object):
         (0.5, 1),
         (0.3, 2)
     ])
-    def test_non_max_suppression_confidence_threshold(self, confidence_threshold, filtered_count):
+    def test_non_max_suppression_confidence_threshold(self, confidence_threshold: float, filtered_count: int):
         predictions = [
             ((10, 10, 20, 20), 0.4, "person"),
             ((15, 15, 25, 25), 0.8, "person")
@@ -48,7 +48,7 @@ class TestUtilsNonMaximaSuppression(object):
         (0.1, 1),
         (0.4, 2),
     ])
-    def test_non_max_suppression_iou_threshold(self, iou_threshold, filtered_count):
+    def test_non_max_suppression_iou_threshold(self, iou_threshold: float, filtered_count: int):
         predictions = [
             ((10, 10, 20, 20), 0.9, "person"),
             ((15, 15, 25, 25), 0.8, "person")
@@ -86,12 +86,11 @@ class TestUtilsNonMaximaSuppression(object):
         assert filtered.index(predictions[0]) >= 0
         assert filtered.index(predictions[2]) >= 0
 
-
     @pytest.mark.parametrize(["confidence_threshold", "filtered_count"], [
         (0.5, 1),
         (0.3, 2)
     ])
-    def test_class_based_nms_confidence_threshold(self, confidence_threshold, filtered_count):
+    def test_class_based_nms_confidence_threshold(self, confidence_threshold: float, filtered_count: int):
         predictions = [
             ((10, 10, 20, 20), 0.4, "person"),
             ((15, 15, 25, 25), 0.8, "person")
@@ -103,7 +102,7 @@ class TestUtilsNonMaximaSuppression(object):
         (0.1, 1),
         (0.4, 2),
     ])
-    def test_class_based_nms_iou_threshold(self, iou_threshold, filtered_count):
+    def test_class_based_nms_iou_threshold(self, iou_threshold: float, filtered_count: int):
         predictions = [
             ((10, 10, 20, 20), 0.9, "person"),
             ((15, 15, 25, 25), 0.8, "person")

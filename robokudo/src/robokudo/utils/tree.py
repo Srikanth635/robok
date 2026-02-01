@@ -17,14 +17,15 @@ Dependencies:
 
 import typing
 import uuid
-from typing import Optional
+from typing import Optional, Generator
 
 import py_trees_ros.trees
 from py_trees.behaviour import Behaviour
 from py_trees.composites import Composite
 
 
-def behavior_iterate_except_type(tree: Behaviour, child_type, direct_descendants=False, include_tree=False):
+def behavior_iterate_except_type(tree: Behaviour, child_type, direct_descendants=False, include_tree=False) -> \
+Generator[Behaviour, None, None]:
     """Generator similar to Behavior.iterate(). But this one doesn't traverse
     nodes of a specific type. It also traverses in a post-order manner like Behavior.iterate().
     @param include_tree will control if you want to include 'tree' itself in the enumeration,
@@ -174,7 +175,7 @@ def setup_with_descendants_on_behavior(tree: Behaviour, setup_timeout=0) -> None
     tree.setup(timeout=setup_timeout, node=None, visitor=None)
 
 
-def fix_parent_relationship_of_childs(behavior: Behaviour):
+def fix_parent_relationship_of_childs(behavior: Behaviour) -> None:
     """Fix parent references in behavior tree.
 
     Iterate top-down over this tree and reset the parent relationship for all childs.

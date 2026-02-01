@@ -1,3 +1,5 @@
+from typing import Callable, Any
+
 import numpy as np
 import pytest
 
@@ -9,68 +11,73 @@ from robokudo.utils.comparators import TranslationComparator, BboxComparator, Si
 
 class TestUtilsComparators(object):
     @pytest.mark.parametrize(["query_value", "obj_value", "expected_similarity"], [
-        ((0, 0, 0), (0, 0,0), 1.0), # 100% the same
-        ((1, 0, 0), (0, 0, 0), 0.0), # 0% the same (max_distance == distance)
-        ((1.5, 0, 0), (0, 0, 0), 0.0),   # 0% the same (distance > max_distance)
-        ((0.5, 0, 0), (0, 0, 0), 0.5),  # 50% the same (max_distance / 2 == distance)
+        ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0),  # 100% the same
+        ((1.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0),  # 0% the same (max_distance == distance)
+        ((1.5, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0),  # 0% the same (distance > max_distance)
+        ((0.5, 0.0, 0.0), (0.0, 0.0, 0.0), 0.5),  # 50% the same (max_distance / 2 == distance)
     ])
-    def test_translation_comparator(self, query_value, obj_value, expected_similarity):
+    def test_translation_comparator(self, query_value: tuple[float, float, float],
+                                    obj_value: tuple[float, float, float], expected_similarity: float):
         comparator = TranslationComparator(weight=1.0, max_distance=1.0)
         assert comparator.compute_similarity(query_value, obj_value) == pytest.approx(expected_similarity)
 
     @pytest.fixture
-    def bounding_box_from_tuple(self):
-        def _make(lengths):
+    def bounding_box_from_tuple(self) -> Callable[[tuple[float, float, float]], BoundingBox3DAnnotation]:
+        def _make(lengths: tuple[float, float, float]):
             bbox = BoundingBox3DAnnotation()
             bbox.x_length, bbox.y_length, bbox.z_length = lengths
             return bbox
+
         return _make
 
     @pytest.mark.parametrize(
-        ["query_value" ,"obj_value", "expected_similarity"],
+        ["query_value", "obj_value", "expected_similarity"],
         [
-            ((0, 0, 0), (0, 0, 0), 1.0),
-            ((1, 1, 1), (1, 1, 1), 1.0),
-            ((1, 1, 1), (2, 1, 1), 1 / 2),
-            ((1, 1, 1), (2, 2, 2), 1 / 4),
+            ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0),
+            ((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), 1.0),
+            ((1.0, 1.0, 1.0), (2.0, 1.0, 1.0), 0.5),
+            ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 0.25),
         ]
     )
-    def test_bbox_comparator(self, query_value, obj_value, expected_similarity, bounding_box_from_tuple):
+    def test_bbox_comparator(self, query_value: tuple[float, float, float], obj_value: tuple[float, float, float],
+                             expected_similarity: float,
+                             bounding_box_from_tuple: Callable[[tuple[float, float, float]], BoundingBox3DAnnotation]):
         query_bbox = bounding_box_from_tuple(query_value)
         obj_bbox = bounding_box_from_tuple(obj_value)
         comparator = BboxComparator(weight=1.0)
 
         similarity = comparator.compute_similarity(query_bbox, obj_bbox)
         assert isinstance(similarity, float)
-        assert  similarity == pytest.approx(expected_similarity)
-
+        assert similarity == pytest.approx(expected_similarity)
 
     @pytest.mark.parametrize(["query_value", "obj_value", "expected_similarity"], [
-        ([0, 0, 0], [0, 0, 0], 1.0),
-        ([1, 1, 1], [1, 1, 1], 1.0),
-        ([1, 1, 1], [2, 1, 1], 1 / 2),
-        ([1, 1, 1], [2, 2, 2], 1 / 4),
+        ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], 1.0),
+        ([1.0, 1.0, 1.0], [1.0, 1.0, 1.0], 1.0),
+        ([1.0, 1.0, 1.0], [2.0, 1.0, 1.0], 0.5),
+        ([1.0, 1.0, 1.0], [2.0, 2.0, 2.0], 0.25),
     ])
-    def test_size_comparator(self, query_value, obj_value, expected_similarity):
+    def test_size_comparator(self, query_value: list[float], obj_value: list[float], expected_similarity: float):
         comparator = SizeComparator(weight=1.0)
 
         similarity = comparator.compute_similarity(query_value, obj_value)
         assert isinstance(similarity, float)
-        assert  similarity == pytest.approx(expected_similarity)
+        assert similarity == pytest.approx(expected_similarity)
 
     @pytest.fixture
-    def classification_annotation_from_classname(self):
-        def _make(classname):
+    def classification_annotation_from_classname(self) -> Callable[[str], Classification]:
+        def _make(classname: str) -> Classification:
             ann = Classification()
             ann.classname = classname
             return ann
+
         return _make
 
     @pytest.mark.parametrize(["query_value", "obj_value", "expected_similarity"], [
         ("person", "person", 1.0),
         ("person", "anything", 0.0),
     ])
-    def test_classname_comparator(self, query_value, obj_value, expected_similarity, classification_annotation_from_classname):
+    def test_classname_comparator(self, query_value: str, obj_value: str, expected_similarity: float,
+                                  classification_annotation_from_classname: Callable[[str], Classification]):
         query_value = classification_annotation_from_classname(query_value)
         obj_value = classification_annotation_from_classname(obj_value)
         comparator = ClassnameComparator(weight=1.0)
@@ -87,7 +94,8 @@ class TestUtilsComparators(object):
             (np.array([100, 100, 100]), np.array([100, 0, 0]), pytest.approx(0.444, abs=1e-3)),
         ],
     )
-    def test_histogram_comparator(self, query_value, obj_value, expected_similarity):
+    def test_histogram_comparator(self, query_value: np.ndarray, obj_value: np.ndarray,
+                                  expected_similarity: pytest.approx):
         comparator = HistogramComparator(weight=1.0)
 
         query_hist, _ = np.histogram(query_value.ravel(), bins=256, range=[0, 256])
@@ -105,13 +113,14 @@ class TestUtilsComparators(object):
         assert similarity == expected_similarity
 
     @pytest.mark.parametrize(["query_value", "obj_value", "expected_similarity"], [
-        (("white", 1.0), ("black", 1.0), 0.0), # Different colors, full ratio
-        (("white", 1.0), ("black", 0.0), 0.0), # Different colors, different ratio
-        (("white", 0.0), ("white", 1.0), 0.0), # Same colors, different ratio
+        (("white", 1.0), ("black", 1.0), 0.0),  # Different colors, full ratio
+        (("white", 1.0), ("black", 0.0), 0.0),  # Different colors, different ratio
+        (("white", 0.0), ("white", 1.0), 0.0),  # Same colors, different ratio
         (("white", 1.0), ("white", 1.0), 1.0),  # Same colors, same ratio
         (("white", 0.5), ("white", 1.0), 0.5),  # Same colors, insecure ratio
     ])
-    def test_semantic_color_comparator(self, query_value, obj_value, expected_similarity):
+    def test_semantic_color_comparator(self, query_value: tuple[str, float], obj_value: tuple[str, float],
+                                       expected_similarity: float):
         comparator = SemanticColorComparator(weight=1.0)
 
         query_color = SemanticColor()
@@ -139,7 +148,7 @@ class TestUtilsComparators(object):
         ("test1", "test1", 1.0),
         ("test1", "test2", 0.0)
     ])
-    def test_additional_data_comparator(self, query_value, obj_value, expected_similarity):
+    def test_additional_data_comparator(self, query_value: Any, obj_value: Any, expected_similarity: float):
         comparator = AdditionalDataComparator(weight=1.0)
 
         similarity = comparator.compute_similarity(query_value, obj_value)
@@ -148,11 +157,12 @@ class TestUtilsComparators(object):
         assert similarity == pytest.approx(expected_similarity)
 
     @pytest.mark.parametrize(["query_value", "obj_value", "expected_similarity"], [
-        ((0, 0, 1, 1), (0, 0, 1, 1), 1.0), # Full overlap
-        ((1, 1, 1, 1), (0, 0, 1, 1), 0.0), # No overlap
+        ((0, 0, 1, 1), (0, 0, 1, 1), 1.0),  # Full overlap
+        ((1, 1, 1, 1), (0, 0, 1, 1), 0.0),  # No overlap
         ((0, 0, 1, 1), (0, 0, 2, 2), 0.25),  # Partial overlap
     ])
-    def test_roi_comparator(self, query_value, obj_value, expected_similarity):
+    def test_roi_comparator(self, query_value: tuple[int, int, int, int], obj_value: tuple[int, int, int, int],
+                            expected_similarity: float):
         query_rect = Rect()
         query_rect.pos.x = query_value[0]
         query_rect.pos.y = query_value[1]

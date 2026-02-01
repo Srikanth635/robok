@@ -42,7 +42,6 @@ class TestUtilsAnnotationConversion(object):
         cas.set(CASViews.CAM_INFO, kinect_cam_info)
         return cas
 
-
     def test_pose_annotation_to_stamped_pose_annotation_can_convert(self):
         converter = PoseAnnotationToStampedPoseAnnotationConverter()
 
@@ -167,7 +166,7 @@ class TestUtilsAnnotationConversion(object):
         assert converter.can_convert(PoseAnnotation()) == True
         assert converter.can_convert(Annotation()) == False
 
-    def test_pose_2_od_converter_convert_in_cam(self, cas_with_tf):
+    def test_pose_2_od_converter_convert_in_cam(self, cas_with_tf: CAS):
         cas_with_tf.set(CASViews.VIEWPOINT_CAM_TO_WORLD, None)
         kinect_cam_info = cas_with_tf.get(CASViews.CAM_INFO)
 
@@ -186,7 +185,7 @@ class TestUtilsAnnotationConversion(object):
         pose: PoseStamped = od.pose[0]
         assert pose.header.frame_id == kinect_cam_info.header.frame_id
         assert pose.header.stamp.sec == kinect_cam_info.header.stamp.sec
-        assert pose.header.stamp.nanosec == 0 # TODO: Nanoseconds are ignored in RoboKudo?
+        assert pose.header.stamp.nanosec == 0  # TODO: Nanoseconds are ignored in RoboKudo?
         assert pose.pose.position.x == pose_annotation.translation[0]
         assert pose.pose.position.y == pose_annotation.translation[1]
         assert pose.pose.position.z == pose_annotation.translation[2]
@@ -195,7 +194,7 @@ class TestUtilsAnnotationConversion(object):
         assert pose.pose.orientation.z == pose_annotation.rotation[2]
         assert pose.pose.orientation.w == pose_annotation.rotation[3]
 
-    def test_pose_2_od_converter_convert_in_world(self, cas_with_tf):
+    def test_pose_2_od_converter_convert_in_world(self, cas_with_tf: CAS):
         tf = cas_with_tf.get(CASViews.VIEWPOINT_CAM_TO_WORLD)
         kinect_cam_info = cas_with_tf.get(CASViews.CAM_INFO)
 
@@ -216,7 +215,7 @@ class TestUtilsAnnotationConversion(object):
         pose: PoseStamped = od.pose[0]
         assert pose.header.frame_id == "map"
         assert pose.header.stamp.sec == kinect_cam_info.header.stamp.sec
-        assert pose.header.stamp.nanosec == 0 # TODO: Nanoseconds are ignored in RoboKudo?
+        assert pose.header.stamp.nanosec == 0  # TODO: Nanoseconds are ignored in RoboKudo?
         assert pose.pose.position.x == pose_annotation.translation[2] + 0.5
         assert pose.pose.position.y == -pose_annotation.translation[0] + 0.5
         assert pose.pose.position.z == -pose_annotation.translation[1] + 0.5
@@ -234,7 +233,7 @@ class TestUtilsAnnotationConversion(object):
         assert converter.can_convert(position_annotation) == True
         assert converter.can_convert(other_ann) == False
 
-    def test_position_2_od_converter_convert(self, cas_with_tf):
+    def test_position_2_od_converter_convert(self, cas_with_tf: CAS):
         tf = cas_with_tf.get(CASViews.VIEWPOINT_CAM_TO_WORLD)
 
         od = ObjectDesignator()
@@ -262,7 +261,7 @@ class TestUtilsAnnotationConversion(object):
         assert converter.can_convert(StampedPositionAnnotation()) == True
         assert converter.can_convert(Annotation()) == False
 
-    def test_stamped_position_2_od_converter_convert(self, cas_with_tf):
+    def test_stamped_position_2_od_converter_convert(self, cas_with_tf: CAS):
         tf = cas_with_tf.get(CASViews.VIEWPOINT_CAM_TO_WORLD)
         od = ObjectDesignator()
 
@@ -307,7 +306,7 @@ class TestUtilsAnnotationConversion(object):
 
         converter.convert(bbox3d, cas, od)
 
-        assert od.size == "" # TODO: Correct assertion when implementation of converter is complete
+        assert od.size == ""  # TODO: Correct assertion when implementation of converter is complete
         assert len(od.shape_size) == 1
         shape_size: ShapeSize = od.shape_size[0]
         assert shape_size.dimensions.x == float(bbox3d.x_length)
@@ -383,7 +382,7 @@ class TestUtilsAnnotationConversion(object):
 
         converter = Location2ODConverter()
 
-        loc  = LocationAnnotation()
+        loc = LocationAnnotation()
         loc.name = "some_weird_non_default_name"
 
         converter.convert(loc, CAS(), od)

@@ -1,3 +1,5 @@
+from typing import Generator
+
 import py_trees
 import pytest
 from py_trees.blackboard import Blackboard
@@ -24,7 +26,7 @@ class DummyAnnotator(BaseAnnotator):
 class TestUtilsErrorHandling(object):
 
     @pytest.fixture(scope="function")
-    def blackboard(self):
+    def blackboard(self) -> Generator[Blackboard, None, None]:
         blackboard = Blackboard()
         yield blackboard
         blackboard.clear()
@@ -35,7 +37,8 @@ class TestUtilsErrorHandling(object):
             raise exception
         except Exception as e:
             raise_to_blackboard(e)
-        assert blackboard.get(BBIdentifier.BLACKBOARD_EXCEPTION_NAME) == exception, "Blackboard should contain exception"
+        assert blackboard.get(
+            BBIdentifier.BLACKBOARD_EXCEPTION_NAME) == exception, "Blackboard should contain exception"
 
     def test_has_blackboard_exception(self, blackboard: Blackboard):
         assert has_blackboard_exception() == False

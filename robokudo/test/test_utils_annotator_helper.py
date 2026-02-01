@@ -4,10 +4,10 @@ import numpy as np
 import open3d as o3d
 import pytest
 
-import robokudo.cas
 import robokudo.types.tf
 from robokudo.annotators.core import BaseAnnotator
 from robokudo.annotators.image_preprocessor import ImagePreprocessorAnnotator
+from robokudo.cas import CAS, CASViews
 from robokudo.pipeline import Pipeline
 from robokudo.types.annotation import PoseAnnotation
 from robokudo.types.scene import ObjectHypothesis
@@ -26,7 +26,7 @@ class TestUtilsAnnotatorHelper(object):
         return annotator
 
     @pytest.fixture()
-    def kinect_intrinsics(self):
+    def kinect_intrinsics(self) -> o3d.camera.PinholeCameraIntrinsic:
         cam_intrinsics = o3d.camera.PinholeCameraIntrinsic()
         cam_intrinsics.set_intrinsics(
             width=1024,
@@ -39,7 +39,7 @@ class TestUtilsAnnotatorHelper(object):
         return cam_intrinsics
 
     @pytest.fixture()
-    def identity_cas(self) -> robokudo.cas.CAS:
+    def identity_cas(self) -> CAS:
         """Creates a CAS containing an identify cam to world transform."""
         cas = robokudo.cas.CAS()
 
@@ -50,13 +50,13 @@ class TestUtilsAnnotatorHelper(object):
         cam_to_world.translation = [0.0, 0.0, 0.0]
         cam_to_world.timestamp = None  # rospy.Time[1741809308248347990] would be an example value if needed
 
-        cas.views[robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
+        cas.views[CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
         return cas
 
     @pytest.fixture()
-    def cam_to_world_cas(self) -> robokudo.cas.CAS:
+    def cam_to_world_cas(self) -> CAS:
         """Creates a CAS containing a valid non-identity cam to world transform."""
-        cas = robokudo.cas.CAS()
+        cas = CAS()
 
         # Create a fake cam to world transform
         cam_to_world = robokudo.types.tf.StampedTransform()
@@ -66,14 +66,14 @@ class TestUtilsAnnotatorHelper(object):
         cam_to_world.translation = [2.6818742474793744, 1.9778799779168073, 0.9607137539544703]
         cam_to_world.timestamp = None  # rospy.Time[1741809308248347990] would be an example value if needed
 
-        cas.views[robokudo.cas.CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
+        cas.views[CASViews.VIEWPOINT_CAM_TO_WORLD] = cam_to_world
         return cas
 
     ######################
     # Pose Transforms #
     ######################
 
-    def test_pose_transform_helper(self, cam_to_world_cas):
+    def test_pose_transform_helper(self, cam_to_world_cas: CAS):
         """Test pose transform round trip."""
         pos = PoseAnnotation()
         pos.source = "test"
@@ -92,7 +92,7 @@ class TestUtilsAnnotatorHelper(object):
         np.testing.assert_array_almost_equal(pos.translation, pose_back.translation)
         np.testing.assert_array_almost_equal(pos.rotation, pose_back.rotation)
 
-    def test_pose_transform_helper_identy_tf(self, identity_cas):
+    def test_pose_transform_helper_identy_tf(self, identity_cas: CAS):
         """Test pose transform with identity transform."""
         pos = PoseAnnotation()
         pos.source = "test"
@@ -123,7 +123,7 @@ class TestUtilsAnnotatorHelper(object):
     # Cloud Transforms #
     ######################
 
-    def test_cloud_transform_helper(self, cam_to_world_cas):
+    def test_cloud_transform_helper(self, cam_to_world_cas: CAS):
         """Test cloud transform round trip."""
         x = np.linspace(-10, 10, 20)
         y = np.linspace(-10, 10, 20)
@@ -140,7 +140,7 @@ class TestUtilsAnnotatorHelper(object):
         dists = cloud.compute_point_cloud_distance(cloud_back)
         assert np.all(np.asarray(dists) < 1.0e-6)
 
-    def test_cloud_transform_helper_in_place(self, cam_to_world_cas):
+    def test_cloud_transform_helper_in_place(self, cam_to_world_cas: CAS):
         """Test cloud transform round trip."""
         x = np.linspace(-10, 10, 20)
         y = np.linspace(-10, 10, 20)
@@ -161,7 +161,7 @@ class TestUtilsAnnotatorHelper(object):
         dists = cloud.compute_point_cloud_distance(cloud_back)
         assert np.all(np.asarray(dists) < 1.0e-6)
 
-    def test_cloud_transform_helper_identy_tf(self, identity_cas):
+    def test_cloud_transform_helper_identy_tf(self, identity_cas: CAS):
         """Test cloud transform with identity transform."""
         points = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
         cloud = o3d.geometry.PointCloud()
@@ -183,7 +183,7 @@ class TestUtilsAnnotatorHelper(object):
     # Transform Matrices #
     ######################
 
-    def test_get_cam_to_world_transform_matrix(self, cam_to_world_cas):
+    def test_get_cam_to_world_transform_matrix(self, cam_to_world_cas: CAS):
         tf_matrix = get_cam_to_world_transform_matrix(cam_to_world_cas)
         assert np.array_equal(tf_matrix, np.array([
             [0.999732946100316, -0.0020125282664391515, 0.023021429398708673, 2.6818742474793744],
@@ -192,11 +192,11 @@ class TestUtilsAnnotatorHelper(object):
             [0.0, 0.0, 0.0, 1.0]
         ]))
 
-    def test_get_cam_to_world_transform_matrix_identity_tf(self, identity_cas):
+    def test_get_cam_to_world_transform_matrix_identity_tf(self, identity_cas: CAS):
         tf_matrix = get_cam_to_world_transform_matrix(identity_cas)
         assert np.array_equal(tf_matrix, np.eye(4))
 
-    def test_get_world_to_cam_transform_matrix(self, cam_to_world_cas):
+    def test_get_world_to_cam_transform_matrix(self, cam_to_world_cas: CAS):
         tf_matrix = get_world_to_cam_transform_matrix(cam_to_world_cas)
         assert np.array_equal(tf_matrix, np.linalg.inv(np.array([
             [0.999732946100316, -0.0020125282664391515, 0.023021429398708673, 2.6818742474793744],
@@ -205,7 +205,7 @@ class TestUtilsAnnotatorHelper(object):
             [0.0, 0.0, 0.0, 1.0]
         ])))
 
-    def test_get_world_to_cam_transform_matrix_identity_tf(self, identity_cas):
+    def test_get_world_to_cam_transform_matrix_identity_tf(self, identity_cas: CAS):
         tf_matrix = get_world_to_cam_transform_matrix(identity_cas)
         assert np.array_equal(tf_matrix, np.eye(4))
 
@@ -244,12 +244,13 @@ class TestUtilsAnnotatorHelper(object):
         assert np.array_equal(img, img_copy)
 
     @pytest.mark.parametrize("scale_factor", [
-        (1, 1),  # No scaling
-        (2, 2),  # Upscaling
+        (1.0, 1.0),  # No scaling
+        (2.0, 2.0),  # Upscaling
         (0.5, 0.5),  # Downscaling
-        (3, 2)  # Non-uniform scaling
+        (3.0, 2.0)  # Non-uniform scaling
     ])
-    def test_scale_cam_intrinsics(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
+    def test_scale_cam_intrinsics(self, scale_factor: tuple[float, float], annotator_in_pipeline: BaseAnnotator,
+                                  kinect_intrinsics: o3d.camera.PinholeCameraIntrinsic):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
         scalex, scaley = scale_factor
@@ -271,13 +272,14 @@ class TestUtilsAnnotatorHelper(object):
                               scaled_matrix), f"Intrinsics should be scaled to {scalex}, {scaley}"
 
     @pytest.mark.parametrize("scale_factor", [
-        (1, 1),  # No scaling
-        (2, 2),  # Upscaling
+        (1.0, 1.0),  # No scaling
+        (2.0, 2.0),  # Upscaling
         (0.5, 0.5),  # Downscaling
-        (3, 2),  # Non-uniform scaling
-        (2, 3)  # Non-uniform scaling
+        (3.0, 2.0),  # Non-uniform scaling
+        (2.0, 3.0)  # Non-uniform scaling
     ])
-    def test_get_color_image(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
+    def test_get_color_image(self, scale_factor: tuple[float, float], annotator_in_pipeline: BaseAnnotator,
+                             kinect_intrinsics: o3d.camera.PinholeCameraIntrinsic):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
@@ -291,7 +293,8 @@ class TestUtilsAnnotatorHelper(object):
         image = get_color_image(annotator_in_pipeline)
         assert image.shape[:2] == (height * scaley, width * scalex), f"Image should be scaled to {scalex}, {scaley}"
 
-    def test_get_color_image_no_depth(self, annotator_in_pipeline, kinect_intrinsics):
+    def test_get_color_image_no_depth(self, annotator_in_pipeline: BaseAnnotator,
+                                      kinect_intrinsics: o3d.camera.PinholeCameraIntrinsic):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = False
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
@@ -303,7 +306,8 @@ class TestUtilsAnnotatorHelper(object):
 
         assert np.array_equal(image, resized_image)
 
-    def test_get_color_image_invalid_depth(self, annotator_in_pipeline, kinect_intrinsics):
+    def test_get_color_image_invalid_depth(self, annotator_in_pipeline: BaseAnnotator,
+                                           kinect_intrinsics: o3d.camera.PinholeCameraIntrinsic):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
@@ -315,13 +319,14 @@ class TestUtilsAnnotatorHelper(object):
         assert get_color_image(annotator_in_pipeline) == None
 
     @pytest.mark.parametrize("scale_factor", [
-        (1, 1),  # No scaling
-        (2, 2),  # Upscaling
+        (1.0, 1.0),  # No scaling
+        (2.0, 2.0),  # Upscaling
         (0.5, 0.5),  # Downscaling
-        (3, 2),  # Non-uniform scaling
-        (2, 3)  # Non-uniform scaling
+        (3.0, 2.0),  # Non-uniform scaling
+        (2.0, 3.0)  # Non-uniform scaling
     ])
-    def test_resize_mask(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
+    def test_resize_mask(self, scale_factor: tuple[float, float], annotator_in_pipeline: BaseAnnotator,
+                         kinect_intrinsics: o3d.camera.PinholeCameraIntrinsic):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
@@ -332,7 +337,7 @@ class TestUtilsAnnotatorHelper(object):
         mask = resize_mask(annotator_in_pipeline, mask)
         assert mask.shape[:2] == (1280, 1024), f"Mask should be rescaled by scalex={scalex}, scaley={scaley}"
 
-    def test_resize_mask_invalid_depth(self, annotator_in_pipeline):
+    def test_resize_mask_invalid_depth(self, annotator_in_pipeline: BaseAnnotator):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
 
         cas = annotator_in_pipeline.get_cas()
@@ -341,7 +346,8 @@ class TestUtilsAnnotatorHelper(object):
         mask = np.zeros((640, 480, 3), dtype=np.uint8)
         assert pytest.raises(RuntimeError, resize_mask, annotator_in_pipeline, mask)
 
-    def test_resize_mask_no_depth(self, annotator_in_pipeline, kinect_intrinsics):
+    def test_resize_mask_no_depth(self, annotator_in_pipeline: BaseAnnotator,
+                                  kinect_intrinsics: o3d.camera.PinholeCameraIntrinsic):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = False
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
         mask = np.zeros((height, width, 3), dtype=np.uint8)
@@ -350,7 +356,7 @@ class TestUtilsAnnotatorHelper(object):
 
         assert np.array_equal(mask, resized_mask)
 
-    def test_generate_source_name(self, annotator_in_pipeline):
+    def test_generate_source_name(self, annotator_in_pipeline: BaseAnnotator):
         name = generate_source_name(annotator_in_pipeline)
         assert name, f"source name should be non-empty"
         assert type(name) is str, f"source name should be a string"

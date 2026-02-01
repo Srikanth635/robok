@@ -269,7 +269,7 @@ def get_transform_from_plane_equation(plane_equation: npt.NDArray) -> npt.NDArra
     return transform
 
 
-def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -> npt.NDArray:
+def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: tuple[int, int, int]) -> npt.NDArray:
     """Construct rotation matrix with reordered axes.
 
     Creates a rotation matrix by reordering the axes from an input orientation.
@@ -277,8 +277,8 @@ def construct_rotation_matrix(pose_orientation: npt.NDArray, axis_order: list) -
 
     :param pose_orientation: Input 3x3 rotation matrix
     :type pose_orientation: npt.NDArray
-    :param axis_order: List [a,b,c] specifying axis order (0=X, 1=Y, 2=Z)
-    :type axis_order: list
+    :param axis_order: Tuple [a,b,c] specifying axis order (0=X, 1=Y, 2=Z)
+    :type axis_order: tuple[int, int, int]
     :return: Reordered 3x3 rotation matrix
     :rtype: npt.NDArray
     :raises ValueError: If axis order contains invalid elements (not 0, 1, 2) or does not have exactly 3 elements.

@@ -1,7 +1,7 @@
 import sys
-import open3d as o3d
 
 import numpy as np
+import open3d as o3d
 import pytest
 
 from robokudo.annotators.static_object_detector import StaticObjectDetectorAnnotator
@@ -22,7 +22,8 @@ class TestUtilsKnowledge(object):
         ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]),
         ([90.0, 90.0, 90.0], [-0.1455344, 0.615170, -0.145534, 0.761055]),
     ])
-    def test_get_quaternion_from_rotation_information_euler_rotation(self, euler_angles, quat):
+    def test_get_quaternion_from_rotation_information_euler_rotation(self, euler_angles: tuple[float, float, float],
+                                                                     quat: tuple[float, float, float, float]):
         object_knowledge = ObjectKnowledge()
         object_knowledge.pose_type = object_knowledge.PoseType.EULER
         object_knowledge.orientation_x = euler_angles[0]
@@ -37,7 +38,8 @@ class TestUtilsKnowledge(object):
         [0.0, 0.0, 0.0, 1.0],
         [-0.1455344, 0.615170, -0.145534, 0.761055]
     ])
-    def test_get_quaternion_from_rotation_information_quaternion_rotation(self, quat):
+    def test_get_quaternion_from_rotation_information_quaternion_rotation(self,
+                                                                          quat: tuple[float, float, float, float]):
         object_knowledge = ObjectKnowledge()
         object_knowledge.pose_type = object_knowledge.PoseType.QUATERNION
         object_knowledge.orientation_x = quat[0]
@@ -57,7 +59,8 @@ class TestUtilsKnowledge(object):
             [-0.893996, -0.400576, 0.200769]
         ]),
     ])
-    def test_get_transform_matrix_from_object_knowledge_euler_rotation(self, euler_angles, rot_matrix):
+    def test_get_transform_matrix_from_object_knowledge_euler_rotation(self, euler_angles: tuple[float, float, float],
+                                                                       rot_matrix: list[list[float]]):
         object_knowledge = ObjectKnowledge()
         object_knowledge.pose_type = object_knowledge.PoseType.EULER
         object_knowledge.orientation_x = euler_angles[0]
@@ -76,12 +79,14 @@ class TestUtilsKnowledge(object):
     @pytest.mark.parametrize(["quat", "rot_matrix"], [
         ([0.0, 0.0, 0.0, 1.0], np.eye(3)),
         ([-0.1455344, 0.615170, -0.145534, 0.761055], [
-          [0.200770, 0.042461, 0.978717],
-          [-0.400575, 0.915279, 0.042463],
-          [-0.893996, -0.400575, 0.200770]
+            [0.200770, 0.042461, 0.978717],
+            [-0.400575, 0.915279, 0.042463],
+            [-0.893996, -0.400575, 0.200770]
         ])
     ])
-    def test_get_transform_matrix_from_object_knowledge_quaternion_rotation(self, quat, rot_matrix):
+    def test_get_transform_matrix_from_object_knowledge_quaternion_rotation(self,
+                                                                            quat: tuple[float, float, float, float],
+                                                                            rot_matrix: list[list[float]]):
         object_knowledge = ObjectKnowledge()
         object_knowledge.pose_type = object_knowledge.PoseType.QUATERNION
         object_knowledge.orientation_x = quat[0]
