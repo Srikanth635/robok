@@ -149,20 +149,6 @@ class ModuleLoader:
         loaded_module = self._load_module(ros_pkg_name, module_type, module_name)
         return loaded_module.CameraConfig()
 
-    def load_action_server(self, ros_pkg_name: str, module_name: str):
-        """Load an action server module. Expects class `ActionServer`.
-
-        :param ros_pkg_name: Name of ROS package containing action server
-        :type ros_pkg_name: str
-        :param module_name: Name of action server module
-        :type module_name: str
-        :return: Loaded action server
-        :rtype: ActionServer
-        """
-        module_type = RobokudoModuleType.ActionServer
-        loaded_module = self._load_module(ros_pkg_name, module_type, module_name)
-        return loaded_module.ActionServer()
-
     def load_io(self, ros_pkg_name: str, module_name: str):
         """Load an I/O module. Customize this if there's a specific class to instantiate.
 
