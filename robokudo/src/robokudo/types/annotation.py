@@ -4,14 +4,18 @@ This module provides various annotation types used for object classification,
 semantic information, location data, geometric shapes, and pose information.
 All annotation types inherit from the base Annotation class.
 """
+from dataclasses import dataclass, field
+from typing import Optional, Any
 
 import numpy as np
+import numpy.typing as npt
 
 import robokudo.types.core
 import robokudo.types.cv
 import robokudo.types.tf
 
 
+@dataclass
 class Classification(robokudo.types.core.Annotation):
     """Classification annotation for objects.
 
@@ -27,14 +31,13 @@ class Classification(robokudo.types.core.Annotation):
     :ivar class_id: Numeric identifier for the class
     :type class_id: int
     """
-    def __init__(self):
-        super().__init__()
-        self.classification_type = str("")  # INSTANCE or CLASS or SHAPE
-        self.classname = str("")
-        self.confidence = 0.0
-        self.class_id = 0
+    classification_type: str = ""  # INSTANCE or CLASS or SHAPE
+    classname: str = ""
+    confidence: float = 0.0
+    class_id: int = 0
 
 
+@dataclass
 class SemanticColor(robokudo.types.core.Annotation):
     """Semantic color annotation.
 
@@ -46,12 +49,11 @@ class SemanticColor(robokudo.types.core.Annotation):
     :ivar ratio: Proportion/ratio of this color in the object/region
     :type ratio: float
     """
-    def __init__(self):
-        super().__init__()
-        self.color = str("")
-        self.ratio = 0.0
-        
-        
+    color: str = ""
+    ratio: float = 0.0
+
+
+@dataclass
 class LocationAnnotation(robokudo.types.core.Annotation):
     """Location annotation for objects.
 
@@ -60,11 +62,10 @@ class LocationAnnotation(robokudo.types.core.Annotation):
     :ivar name: Name of the location
     :type name: str
     """
-    def __init__(self):
-        super().__init__()
-        self.name = str("")
+    name: str = ""
 
 
+@dataclass
 class Plane(robokudo.types.core.Annotation):
     """Plane annotation for surface detection.
 
@@ -76,12 +77,11 @@ class Plane(robokudo.types.core.Annotation):
     :ivar inliers: List of point indices that belong to this plane
     :type inliers: list
     """
-    def __init__(self):
-        super().__init__()
-        self.model = []  # 4-dim list
-        self.inliers = []  # List of pointcloud indices
+    model: list[float] = field(default_factory=list)  # 4-dim list
+    inliers: list[int] = field(default_factory=list)  # List of pointcloud indices
 
 
+@dataclass
 class Shape(robokudo.types.core.Annotation):
     """Base class for shape annotations.
 
@@ -92,12 +92,11 @@ class Shape(robokudo.types.core.Annotation):
     :ivar type: Type of the shape (e.g., 'Cuboid', 'Sphere')
     :type type: str
     """
-    def __init__(self):
-        super().__init__()
-        self.inliers = []  # List of pointcloud indices
-        self.type = ''  # Can be Cuboid, Sphere, etc.
+    inliers: list[int] = field(default_factory=list)  # List of pointcloud indices
+    type: str = ''  # Can be Cuboid, Sphere, etc.
 
 
+@dataclass
 class Cuboid(Shape):
     """Cuboid shape annotation.
 
@@ -106,11 +105,10 @@ class Cuboid(Shape):
     :ivar model: Three plane equations defining the cuboid, shape (3,4)
     :type model: list
     """
-    def __init__(self):
-        super().__init__()
-        self.model = []  # Has shape (3,4) - 3 plane equations
+    model: list = field(default_factory=list)  # Has shape (3,4) - 3 plane equations
 
 
+@dataclass
 class Sphere(Shape):
     """Sphere shape annotation.
 
@@ -121,13 +119,13 @@ class Sphere(Shape):
     :ivar center: Center coordinates of the sphere
     :type center: numpy.ndarray
     """
-    def __init__(self):
-        super().__init__()
-        self.radius = 0.0  # Radius of sphere shape
-        self.center = np.zeros(3)  # ndarray with shape (3,) represents a single coordinate   
+    radius: float = 0.0  # Radius of sphere shape
+    center: npt.NDArray[np.float32] = field(
+        default_factory=lambda: np.zeros(3))  # ndarray with shape (3,) represents a single coordinate
 
 
 # Usually a 2D histogram containing hue and saturation
+@dataclass
 class ColorHistogram(robokudo.types.core.Annotation):
     """Color histogram annotation.
 
@@ -139,12 +137,11 @@ class ColorHistogram(robokudo.types.core.Annotation):
     :ivar normalized: Whether the histogram is normalized
     :type normalized: bool
     """
-    def __init__(self):
-        super().__init__()
-        self.hist = None
-        self.normalized = False
+    hist: Optional[npt.NDArray] = None
+    normalized: bool = False
 
 
+@dataclass
 class PoseAnnotation(robokudo.types.tf.Pose, robokudo.types.core.Annotation):
     """Pose annotation combining transform and annotation functionality.
 
@@ -154,6 +151,7 @@ class PoseAnnotation(robokudo.types.tf.Pose, robokudo.types.core.Annotation):
     pass
 
 
+@dataclass
 class PositionAnnotation(robokudo.types.tf.Position, robokudo.types.core.Annotation):
     """Position annotation combining position and annotation functionality.
 
@@ -163,6 +161,7 @@ class PositionAnnotation(robokudo.types.tf.Position, robokudo.types.core.Annotat
     pass
 
 
+@dataclass
 class StampedPoseAnnotation(robokudo.types.tf.StampedPose, robokudo.types.core.Annotation):
     """Timestamped pose annotation.
 
@@ -171,6 +170,7 @@ class StampedPoseAnnotation(robokudo.types.tf.StampedPose, robokudo.types.core.A
     pass
 
 
+@dataclass
 class StampedPositionAnnotation(robokudo.types.tf.StampedPosition, robokudo.types.core.Annotation):
     """Timestamped position annotation.
 
@@ -179,6 +179,7 @@ class StampedPositionAnnotation(robokudo.types.tf.StampedPosition, robokudo.type
     pass
 
 
+@dataclass
 class StampedTransformAnnotation(robokudo.types.tf.StampedTransform, robokudo.types.core.Annotation):
     """Timestamped transform annotation.
 
@@ -187,6 +188,7 @@ class StampedTransformAnnotation(robokudo.types.tf.StampedTransform, robokudo.ty
     pass
 
 
+@dataclass
 class Encoding(robokudo.types.core.Annotation):
     """An abstract Encoding Type.
 
@@ -196,10 +198,10 @@ class Encoding(robokudo.types.core.Annotation):
     :ivar encoding: The encoded representation
     :type encoding: Any
     """
-    def __init__(self):
-        super().__init__()
-        self.encoding = None
+    encoding: Any = None
 
+
+@dataclass
 class BoundingBox3DAnnotation(robokudo.types.cv.BoundingBox3D, robokudo.types.core.Annotation):
     """3D bounding box annotation.
 
@@ -207,23 +209,25 @@ class BoundingBox3DAnnotation(robokudo.types.cv.BoundingBox3D, robokudo.types.co
     """
     pass
 
+
+@dataclass
 class CloudAnnotation(robokudo.types.cv.Points3D, robokudo.types.core.Annotation):
     """Point cloud annotation.
 
     This class combines 3D point cloud functionality with annotation capabilities.
     """
     pass
-    
+
+
+@dataclass
 class SpatiallyNearestAnnotation(robokudo.types.core.Annotation):
     """
     Annotation to describe the spatially nearest object to the camera.
     Supposed to be unique for an amount of objects or humans.
     """
-    def __init__(self):
-        super().__init__()
 
+
+@dataclass
 class TextAnnotation(robokudo.types.core.Annotation):
     """Text annotation."""
-    def __init__(self):
-        super().__init__()
-        self.text = str("")
+    text = ""

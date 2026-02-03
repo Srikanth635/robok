@@ -11,12 +11,14 @@ and analysis in computer vision applications. It includes:
 
 The types support both 2D and 3D representations where applicable.
 """
+from dataclasses import dataclass, field
 
 import robokudo.types.core
 import robokudo.types.cv
 import robokudo.types.tf
 
 
+@dataclass
 class FaceAnnotation(robokudo.types.cv.ImageROI, robokudo.types.cv.Points3D, robokudo.types.tf.Pose):
     """Face detection result combining 2D, 3D and pose information.
 
@@ -28,24 +30,11 @@ class FaceAnnotation(robokudo.types.cv.ImageROI, robokudo.types.cv.Points3D, rob
     .. note::
        Does not contain identity information. Use Classification annotations
        on the parent HumanAnnotation for identity.
-
-    :ivar mask: Binary mask of face region
-    :type mask: numpy.ndarray
-    :ivar roi: Rectangular face region
-    :type roi: Rect
-    :ivar points: 3D point cloud of face
-    :type points: o3d.geometry.PointCloud
-    :ivar rotation: Face orientation as quaternion [x,y,z,w]
-    :type rotation: list[float]
-    :ivar translation: Face position [x,y,z]
-    :type translation: list[float]
     """
-
-    def __init__(self):
-        """Initialize face annotation with empty data."""
-        super().__init__()
+    ...
 
 
+@dataclass
 class MimicAnnotation(robokudo.types.core.Annotation):
     """Facial expression or mimic detection result.
 
@@ -54,13 +43,10 @@ class MimicAnnotation(robokudo.types.core.Annotation):
     :ivar type: Type of expression/mimic detected
     :type type: str
     """
-
-    def __init__(self):
-        """Initialize mimic annotation with empty type."""
-        super().__init__()
-        self.type = ""
+    type: str = str("")
 
 
+@dataclass
 class AttributeAnnotation(robokudo.types.core.Annotation):
     """Generic human attribute annotation.
 
@@ -74,13 +60,10 @@ class AttributeAnnotation(robokudo.types.core.Annotation):
     :ivar type: Type of attribute
     :type type: str
     """
-
-    def __init__(self):
-        """Initialize attribute annotation with empty type."""
-        super().__init__()
-        self.type = ""
+    type: str = str("")
 
 
+@dataclass
 class ActivityAnnotation(robokudo.types.core.Annotation):
     """Human activity detection result.
 
@@ -98,14 +81,11 @@ class ActivityAnnotation(robokudo.types.core.Annotation):
     :ivar interaction_with: Target of interaction if applicable
     :type interaction_with: Any
     """
-
-    def __init__(self):
-        """Initialize activity annotation with empty type and target."""
-        super().__init__()
-        self.type = ""
-        self.interaction_with = None
+    type: str = str("")
+    interaction_with = None
 
 
+@dataclass
 class KeypointAnnotation(robokudo.types.core.Annotation):
     """Human body keypoint detection result.
 
@@ -129,8 +109,5 @@ class KeypointAnnotation(robokudo.types.core.Annotation):
     KP_TYPE_2D = "2D"
     KP_TYPE_3D = "3D"
 
-    def __init__(self):
-        """Initialize keypoint annotation with empty keypoint list."""
-        super().__init__()
-        self.keypoints = []
-        self.type = None  # type of keypoints: e.g. 3D or 2D
+    keypoints: list = field(default_factory=list)
+    type: str = None  # type of keypoints: e.g. 3D or 2D

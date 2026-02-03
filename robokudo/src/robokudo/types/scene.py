@@ -11,12 +11,15 @@ It includes types for:
 
 The types support 3D point clouds, image ROIs, and nested annotations.
 """
+from dataclasses import dataclass, field
 
-import robokudo.types.annotation
+import open3d as o3d
+
 import robokudo.types.core
 import robokudo.types.cv
 
 
+@dataclass
 class AnalyzableAnnotation(robokudo.types.core.IdentifiableAnnotation):
     """
     An Annotation that describes an entity observed in the scene, that shall be analyzed further.
@@ -35,17 +38,14 @@ class AnalyzableAnnotation(robokudo.types.core.IdentifiableAnnotation):
     :ivar roi: Image region of interest
     :type roi: robokudo.types.cv.ImageROI
     """
+    annotations: list = field(default_factory=list)
+    points: o3d.geometry.PointCloud = None  # o3d.geometry.PointCloud
+    point_indices: list = field(default_factory=list)  # regular python list
 
-    def __init__(self):
-        """Initialize analyzable annotation with empty data structures."""
-        super().__init__()
-        self.annotations = []
-        self.points = None  # o3d.geometry.PointCloud
-        self.point_indices = []  # regular python list
-
-        self.roi = robokudo.types.cv.ImageROI()
+    roi: robokudo.types.cv.ImageROI = field(default_factory=robokudo.types.cv.ImageROI)
 
 
+@dataclass
 class ObjectHypothesis(AnalyzableAnnotation):
     """Hypothesis about an object in the scene.
 
@@ -53,11 +53,8 @@ class ObjectHypothesis(AnalyzableAnnotation):
     Inherits all capabilities from AnalyzableAnnotation.
     """
 
-    def __init__(self):
-        """Initialize object hypothesis."""
-        super().__init__()
 
-
+@dataclass
 class HumanHypothesis(ObjectHypothesis):
     """Hypothesis about a human in the scene.
 
@@ -77,14 +74,11 @@ class HumanHypothesis(ObjectHypothesis):
     :ivar result: Result of human-related processing
     :type result: Any
     """
-
-    def __init__(self):
-        """Initialize human hypothesis with empty goal and result."""
-        super().__init__()
-        self.goal = None
-        self.result = None
+    goal = None
+    result = None
 
 
+@dataclass
 class RegionHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
     """Hypothesis about a region in the scene.
 
@@ -92,11 +86,10 @@ class RegionHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
     to analyze a specific part of the 3d space. Examples: A region above a sofa for free seat estimation,
     the space of a sink to check if it is filled with water, etc.
     """
-
-    def __init__(self):
-        super().__init__()
+    ...
 
 
+@dataclass
 class ParthoodHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
     """Base class for part-whole relationships in objects.
 
@@ -110,15 +103,13 @@ class ParthoodHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
     and you are referring to a feature on the front face of an object.
     """
 
-    def __init__(self):
-        super().__init__()
 
-
+@dataclass
 class ParthoodComponentHypothesis(ParthoodHypothesis):
-    def __init__(self):
-        super().__init__()
+    ...
 
 
+@dataclass
 class ParthoodFeatureHypothesis(ParthoodHypothesis):
     """Hypothesis about a feature part of an object.
 
@@ -129,12 +120,10 @@ class ParthoodFeatureHypothesis(ParthoodHypothesis):
     * Decorative elements
     * Surface patterns
     """
-
-    def __init__(self):
-        """Initialize feature hypothesis."""
-        super().__init__()
+    ...
 
 
+@dataclass
 class OccupiedAnnotation(robokudo.types.core.Annotation):
     """Annotation indicating region occupancy.
 
@@ -143,8 +132,4 @@ class OccupiedAnnotation(robokudo.types.core.Annotation):
     :ivar occupied: Whether the region is occupied
     :type occupied: bool
     """
-
-    def __init__(self):
-        """Initialize occupancy annotation as unoccupied."""
-        super().__init__()
-        self.occupied = False
+    occupied: bool = False

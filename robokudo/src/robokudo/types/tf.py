@@ -11,10 +11,12 @@ The module supports:
 * Timestamped variants
 * Parent-child frame relationships
 """
+from dataclasses import dataclass, field
 
 import robokudo.types.core
 
 
+@dataclass
 class Pose(robokudo.types.core.Type):
     """6-DOF pose representation.
 
@@ -27,14 +29,11 @@ class Pose(robokudo.types.core.Type):
     :ivar translation: 3D translation [x,y,z]
     :type translation: list[float]
     """
-
-    def __init__(self):
-        """Initialize pose with empty translation and rotation."""
-        super().__init__()
-        self.rotation = list()  # quaternion in x,y,z,w order.
-        self.translation = list()  # translation in x,y,z order.
+    rotation: list[float] = field(default_factory=list)  # quaternion in x,y,z,w order.
+    translation: list[float] = field(default_factory=list)  # translation in x,y,z order.
 
 
+@dataclass
 class Position(robokudo.types.core.Type):
     """3-DOF position representation.
 
@@ -44,13 +43,10 @@ class Position(robokudo.types.core.Type):
     :ivar translation: 3D translation [x,y,z]
     :type translation: list[float]
     """
-
-    def __init__(self):
-        """Initialize position with empty translation."""
-        super().__init__()
-        self.translation = list()  # translation in x,y,z order.
+    translation: list[float] = field(default_factory=list)  # translation in x,y,z order.
 
 
+@dataclass
 class StampedPose(Pose):
     """Timestamped 6-DOF pose with reference frame.
 
@@ -67,14 +63,11 @@ class StampedPose(Pose):
     :ivar translation: 3D translation [x,y,z]
     :type translation: list[float]
     """
-
-    def __init__(self):
-        """Initialize stamped pose with empty frame and timestamp."""
-        super().__init__()
-        self.frame = str()
-        self.timestamp = int(0)
+    frame: str = str("")
+    timestamp: int = int(0)
 
 
+@dataclass
 class StampedPosition(Position):
     """Timestamped 3-DOF position with reference frame.
 
@@ -89,14 +82,11 @@ class StampedPosition(Position):
     :ivar translation: 3D translation [x,y,z]
     :type translation: list[float]
     """
-
-    def __init__(self):
-        """Initialize stamped position with empty frame and timestamp."""
-        super().__init__()
-        self.frame = str()
-        self.timestamp = int(0)
+    frame: str = str("")
+    timestamp: int = int(0)
 
 
+@dataclass
 class StampedTransform(StampedPose):
     """Timestamped transform between coordinate frames.
 
@@ -116,8 +106,4 @@ class StampedTransform(StampedPose):
     :ivar translation: 3D translation [x,y,z]
     :type translation: list[float]
     """
-
-    def __init__(self):
-        """Initialize transform with empty frames and timestamp."""
-        super().__init__()
-        self.child_frame = str()
+    child_frame: str = str("")
