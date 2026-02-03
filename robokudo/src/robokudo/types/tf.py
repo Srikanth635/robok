@@ -61,7 +61,7 @@ class StampedPose(Pose):
     :ivar frame: Reference frame identifier
     :type frame: str
     :ivar timestamp: Time stamp in seconds
-    :type timestamp: float
+    :type timestamp: int
     :ivar rotation: Quaternion rotation [x,y,z,w]
     :type rotation: list[float]
     :ivar translation: 3D translation [x,y,z]
@@ -72,7 +72,7 @@ class StampedPose(Pose):
         """Initialize stamped pose with empty frame and timestamp."""
         super().__init__()
         self.frame = str()
-        self.timestamp = 0
+        self.timestamp = int(0)
 
 
 class StampedPosition(Position):
@@ -85,7 +85,7 @@ class StampedPosition(Position):
     :ivar frame: Reference frame identifier
     :type frame: str
     :ivar timestamp: Time stamp in seconds
-    :type timestamp: float
+    :type timestamp: int
     :ivar translation: 3D translation [x,y,z]
     :type translation: list[float]
     """
@@ -94,7 +94,7 @@ class StampedPosition(Position):
         """Initialize stamped position with empty frame and timestamp."""
         super().__init__()
         self.frame = str()
-        self.timestamp = 0
+        self.timestamp = int(0)
 
 
 class StampedTransform(StampedPose):
