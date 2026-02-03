@@ -15,9 +15,12 @@ The module provides:
 """
 
 import copy
+from dataclasses import dataclass, field
 import datetime
 import time
 from typing import Any
+
+from robokudo.types.core import Annotation
 
 
 class CASViews:
@@ -84,6 +87,7 @@ class CASViews:
     OBJECT_COLOR_MAP = "object_color_map"
 
 
+@dataclass
 class CAS:
     """
     The main data representation in RoboKudo.
@@ -103,22 +107,20 @@ class CAS:
     :type annotations: list
     """
 
-    def __init__(self):
-        """
-        Initialize a new CAS instance with current timestamp.
-        """
-        self.timestamp = time.time()
+    timestamp: float = field(default_factory=time.time)
+    timestamp_readable: str = field(init=False)
+
+    # Views hold data that is typically singular for a single CAS.
+    # This is for example the sensor data, the cam info and cloud which are read from the sensors
+    views: dict[str, Any] = field(default_factory=dict)
+
+    # Annotations are describing certain parts of the acquired sensor data.
+    # In contrast to views, multiple annotations can exist for the same 'thing' in the data.
+    annotations: list[Annotation] = field(default_factory=list)
+
+    def __post_init__(self):
         dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
         self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
-        # self.viewpoint = {} # this should be a VIEW now. see above for VIEWPOINT_*
-
-        # Views hold data that is typically singular for a single CAS.
-        # This is for example the sensor data, the cam info and cloud which are read from the sensors
-        self.views = {}
-
-        # Annotations are describing certain parts of the acquired sensor data.
-        # In contrast to views, multiple annotations can exist for the same 'thing' in the data.
-        self.annotations = []
 
     # TODO Revisit this later on to check if we rename this to get_ref and get to be complied with set
     def get(self, view_name: str) -> Any:
