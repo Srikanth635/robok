@@ -221,3 +221,9 @@ class SpatiallyNearestAnnotation(robokudo.types.core.Annotation):
     """
     def __init__(self):
         super().__init__()
+
+class TextAnnotation(robokudo.types.core.Annotation):
+    """Text annotation."""
+    def __init__(self):
+        super().__init__()
+        self.text = str("")
