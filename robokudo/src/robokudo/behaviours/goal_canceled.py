@@ -60,6 +60,6 @@ class GoalCanceled(py_trees.Behaviour):
         """
         # self.rk_logger.debug("%s.update()" % (self.__class__.__name__))
         if robokudo.utils.error_handling.get_blackboard_exception() is not None:
-            return py_trees.Status.SUCCESS
+            return py_trees.common.Status.SUCCESS
 
-        return py_trees.Status.FAILURE
+        return py_trees.common.Status.FAILURE
