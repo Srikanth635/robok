@@ -85,29 +85,9 @@ class HumanHypothesis(ObjectHypothesis):
         self.result = None
 
 
-class RegionHypothesis(robokudo.types.core.IdentifiableAnnotation):
+class RegionHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
     """Hypothesis about a region in the scene.
 
-    Represents a spatial region for analysis, not necessarily focused on a
-    specific object. Examples include:
-
-    * Space above furniture for free seat estimation
-    * Volume of a sink for water level detection
-    * Areas for activity recognition
-
-    Combines analyzable and nameable capabilities.
-    """
-
-    def __init__(self):
-        """Initialize region hypothesis."""
-        super().__init__()
-        self.annotations = []
-        self.points = None  # o3d.geometry.PointCloud
-        self.name = ""  # name of region
-
-
-class RegionHypothesis(AnalyzableAnnotation, robokudo.types.core.Nameable):
-    """
     A region in the scene. It doesn't necessarily focus on one specific object, but is rather used as a data structure
     to analyze a specific part of the 3d space. Examples: A region above a sofa for free seat estimation,
     the space of a sink to check if it is filled with water, etc.
