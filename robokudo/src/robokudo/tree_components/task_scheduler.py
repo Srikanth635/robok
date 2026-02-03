@@ -20,6 +20,7 @@ from py_trees.composites import Sequence
 
 import robokudo.utils.tree
 from robokudo.utils.error_handling import catch_and_raise_to_blackboard
+from robokudo.utils.tree import add_child_to_parent, fix_parent_relationship_of_childs
 
 
 class TaskSchedulerBase(py_trees.behaviour.Behaviour):
@@ -43,7 +44,7 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
     :type fix_parent_relationships_after_plan: bool
     """
 
-    def __init__(self, name="TaskSchedulerBase"):
+    def __init__(self, name: str="TaskSchedulerBase"):
         """Initialize the task scheduler.
 
         :param name: Name of the scheduler node
@@ -52,9 +53,9 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
         super().__init__(name)
         self.logger = logging.getLogger(__name__)
         self.logger.debug("%s.__init__()" % self.__class__.__name__)
-        self.fix_parent_relationships_after_plan = True
+        self.fix_parent_relationships_after_plan: bool = True
 
-    def initialise(self):
+    def initialise(self) -> None:
         """Initialize and validate tree structure.
 
         Performs sanity checks to ensure the scheduler is in a correctly
@@ -82,7 +83,7 @@ class TaskSchedulerBase(py_trees.behaviour.Behaviour):
         return None
 
     @catch_and_raise_to_blackboard
-    def update(self):
+    def update(self) -> py_trees.common.Status:
         """Update the scheduler state.
 
         Called every time the behavior is ticked.
@@ -125,7 +126,7 @@ class IterativeTaskScheduler(TaskSchedulerBase):
     :type idx: int
     """
 
-    def __init__(self, name="IterativeTaskScheduler", tree_list=[]):
+    def __init__(self, name: str ="IterativeTaskScheduler", tree_list: list = []):
         """Initialize the iterative scheduler.
 
         :param name: Name of the scheduler node
@@ -134,12 +135,12 @@ class IterativeTaskScheduler(TaskSchedulerBase):
         :type tree_list: list
         """
         super().__init__(name)
-        self.tree_list = tree_list
+        self.tree_list: list = tree_list
 
         # Save a reference to the initial job with all the possible sub-behaviours
-        self.idx = 0
+        self.idx: int = 0
 
-    def setup(self, timeout):
+    def setup(self, timeout: float) -> bool:
         """Set up all trees in the list.
 
         TODO Since we might have the same node in multiple trees, we might call setup multiple times
@@ -171,7 +172,8 @@ class IterativeTaskScheduler(TaskSchedulerBase):
 
         new_job = Sequence(name="Task", memory=True)
         new_subtree = self.tree_list[self.idx]
-        new_job.add_child(new_subtree)
+        add_child_to_parent(new_job, new_subtree)
+        fix_parent_relationship_of_childs(new_job)
 
         if self.idx < len(self.tree_list) - 1:
             self.idx += 1
