@@ -148,8 +148,8 @@ class TestUtilsTree:
             root = find_root(child)
             assert root == par1
 
-    @pytest.mark.skip(reason="Test currently not implemented correctly.")
     def test_fix_parent_relationship_of_childs(self):
+        # Build first pipeline with children
         leaf_behaviour1 = DummyBehaviour("Behaviour1")
         leaf_behaviour2 = DummyBehaviour("Behaviour2")
         leaf_behaviour3 = DummyBehaviour("Behaviour3")
@@ -157,17 +157,21 @@ class TestUtilsTree:
 
         par2 = py_trees.composites.Parallel("Par2", policy=py_trees.common.ParallelPolicy.SuccessOnAll(),
                                             children=children)
+
         par1 = py_trees.composites.Parallel("Par1", policy=py_trees.common.ParallelPolicy.SuccessOnAll(),
                                             children=[par2])
 
-        add_child_to_parent(par1, leaf_behaviour1)
+        # Build second pipeline with children
+        seq = py_trees.composites.Sequence("Seq1", memory=True)
+        add_children_to_parent(seq, children)
 
-        assert leaf_behaviour1.parent.name == par1.name
+        for child in children:
+            assert child.parent.name == seq.name
 
         fix_parent_relationship_of_childs(par1)
 
-        # TODO: Figure out why this assertion is wrong
-        assert leaf_behaviour1.parent.name == par2.name
+        for child in children:
+            assert child.parent.name == par2.name
 
     def test_setup_with_descendants_on_behaviour(self):
         leaf_behaviour0 = DummyBehaviour("Behaviour0")
