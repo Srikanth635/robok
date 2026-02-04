@@ -21,7 +21,7 @@ class CameraConfig:
     color_hints = "compressed"
 
     # tf
-    lookup_viewpoint = False
+    lookup_viewpoint = True
     tf_from = "camera_color_optical_frame"
     tf_to = "map"
     only_stable_viewpoints = True
