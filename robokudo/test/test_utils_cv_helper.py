@@ -24,7 +24,7 @@ class TestUtilsCVHelper(object):
         return annotator
 
     @pytest.fixture()
-    def kinect_intrinsics(self):
+    def kinect_intrinsics(self) -> o3d.camera.PinholeCameraIntrinsic:
         cam_intrinsics = o3d.camera.PinholeCameraIntrinsic()
         cam_intrinsics.set_intrinsics(
             width=1024,
@@ -52,7 +52,8 @@ class TestUtilsCVHelper(object):
         # Crop exceeds image boundaries top
         ((256, 256), (128, -1), (256, 64), (63, 128))
     ])
-    def test_crop_image(self, image_dim_xy, crop_xy, crop_wh, expected_yx_shape):
+    def test_crop_image(self, image_dim_xy: tuple[int, int], crop_xy: tuple[int, int], crop_wh: tuple[int, int],
+                        expected_yx_shape: tuple[int, int]):
         image = np.zeros((image_dim_xy[0], image_dim_xy[1], 3), np.uint8)
         cropped_image = crop_image(image.copy(), crop_xy, crop_wh)
         assert cropped_image.shape[:2] == expected_yx_shape
@@ -73,7 +74,8 @@ class TestUtilsCVHelper(object):
         # Crop exceeds image boundaries top
         ((256, 256), (128, -1), (256, 64), (63, 128))
     ])
-    def test_crop_image_roi(self, image_dim_xy, crop_xy, crop_wh, expected_yx_shape):
+    def test_crop_image_roi(self, image_dim_xy: tuple[int, int], crop_xy: tuple[int, int], crop_wh: tuple[int, int],
+                            expected_yx_shape: tuple[int, int]):
         image = np.zeros((image_dim_xy[0], image_dim_xy[1], 3), np.uint8)
         roi = robokudo.types.cv.ImageROI()
         roi.roi.pos.x = crop_xy[0]
@@ -84,13 +86,15 @@ class TestUtilsCVHelper(object):
         assert cropped_image.shape[:2] == expected_yx_shape
 
     @pytest.mark.parametrize("scale_factor", [
-        (1, 1),  # No scaling
-        (2, 2),  # Upscaling
+        (1.0, 1.0),  # No scaling
+        (2.0, 2.0),  # Upscaling
         (0.5, 0.5),  # Downscaling
-        (3, 2),  # Non-uniform scaling
-        (2, 3)  # Non-uniform scaling
+        (3.0, 2.0),  # Non-uniform scaling
+        (2.0, 3.0)  # Non-uniform scaling
     ])
-    def test_get_scaled_color_image_for_depth_image(self, scale_factor, annotator_in_pipeline, kinect_intrinsics):
+    def test_get_scaled_color_image_for_depth_image(self, scale_factor: tuple[float, float],
+                                                    annotator_in_pipeline: BaseAnnotator,
+                                                    kinect_intrinsics: o3d.camera.PinholeCameraIntrinsic):
         annotator_in_pipeline.descriptor.parameters.global_with_depth = True
         cas = annotator_in_pipeline.get_cas()
         width, height = kinect_intrinsics.width, kinect_intrinsics.height
@@ -106,18 +110,18 @@ class TestUtilsCVHelper(object):
         assert scaled_image.shape[:2] == (height * scaley,
                                           width * scalex), f"Image should be scaled to {scalex}, {scaley}"
 
-    def test_get_scaled_color_image_for_depth_image_no_depth_ratio(self, annotator_in_pipeline):
+    def test_get_scaled_color_image_for_depth_image_no_depth_ratio(self, annotator_in_pipeline: BaseAnnotator):
         cas = annotator_in_pipeline.get_cas()
         cas.views[robokudo.cas.CASViews.COLOR2DEPTH_RATIO] = None
         image = np.zeros((640, 480, 3), dtype=np.uint8)
         assert pytest.raises(RuntimeError, get_scaled_color_image_for_depth_image, cas, image)
 
     @pytest.mark.parametrize("scale_factor", [
-        (1, 1),  # No scaling
-        (2, 2),  # Upscaling
+        (1.0, 1.0),  # No scaling
+        (2.0, 2.0),  # Upscaling
         (0.5, 0.5),  # Downscaling
-        (3, 2),  # Non-uniform scaling
-        (2, 3)  # Non-uniform scaling
+        (3.0, 2.0),  # Non-uniform scaling
+        (2.0, 3.0)  # Non-uniform scaling
     ])
     def test_get_scale_coordinates(self, scale_factor):
         scalex, scaley = scale_factor
@@ -141,7 +145,7 @@ class TestUtilsCVHelper(object):
         # Only blue
         ((0, 0, 255), (171, 255, 255))
     ])
-    def test_get_hsv_for_rgb_color(self, rgb, hsv):
+    def test_get_hsv_for_rgb_color(self, rgb: tuple[int, int, int], hsv: tuple[int, int, int]):
         hsv_from_rgb = get_hsv_for_rgb_color(rgb)
         assert np.all(hsv == hsv_from_rgb)
 
@@ -157,7 +161,7 @@ class TestUtilsCVHelper(object):
         # Only blue
         ((255, 0, 0), (171, 255, 255))
     ])
-    def test_get_hsv_for_bgr_color(self, bgr, hsv):
+    def test_get_hsv_for_bgr_color(self, bgr: tuple[int, int, int], hsv: tuple[int, int, int]):
         hsv_from_bgr = get_hsv_for_bgr_color(bgr)
         assert np.all(hsv == hsv_from_bgr)
 
@@ -187,7 +191,7 @@ class TestUtilsCVHelper(object):
         # Uneven width and height with center outside image boundaries
         ((-1, -1), (127, 127), (127 // 2) * (127 // 2)),  # Center row/col outside of image
     ])
-    def test_draw_rectangle_around_center(self, center, size, expected_points):
+    def test_draw_rectangle_around_center(self, center: tuple[int, int], size: tuple[int, int], expected_points: int):
         x, y = center
         w, h = size
 
@@ -211,7 +215,7 @@ class TestUtilsCVHelper(object):
         # All Invalid
         np.array([(-4096, -4096), (4096, 4096)])
     ])
-    def test_clamp_bounding_rect(self, points):
+    def test_clamp_bounding_rect(self, points: np.ndarray):
         image_width = 512
         image_height = 512
 
@@ -241,7 +245,7 @@ class TestUtilsCVHelper(object):
         # Roi starts oob
         (np.array([(4096, 4096), (4096, 4096)]), False)
     ])
-    def test_sanity_checks_bounding_rects(self, points, valid):
+    def test_sanity_checks_bounding_rects(self, points: np.ndarray, valid: bool):
         image_width = 512
         image_height = 512
 
@@ -257,7 +261,8 @@ class TestUtilsCVHelper(object):
         # Roi shrunk within image boundaries
         ((512, 512), (64, 64, 128, 128), -10),
     ])
-    def test_adjust_roi_within_boundaries(self, image_dim, roi, offset):
+    def test_adjust_roi_within_boundaries(self, image_dim: tuple[int, int], roi: tuple[int, int, int, int],
+                                          offset: int):
         w, h = image_dim
         image = np.zeros((h, w, 3), dtype=np.uint8)
 
@@ -288,7 +293,8 @@ class TestUtilsCVHelper(object):
         # Roi expanded beyond top, left, bottom and right
         ((512, 512), (0, 0, 512, 512), 10),
     ])
-    def test_adjust_roi_boundary_conditions(self, image_dim, roi, offset):
+    def test_adjust_roi_boundary_conditions(self, image_dim: tuple[int, int], roi: tuple[int, int, int, int],
+                                            offset: int):
         w, h = image_dim
         image = np.zeros((h, w, 3), dtype=np.uint8)
 
@@ -309,7 +315,8 @@ class TestUtilsCVHelper(object):
         # Roi shrunk within image boundaries
         ((512, 512), (64, 64, 128, 128), -10),
     ])
-    def test_adjust_image_roi_within_boundaries(self, image_dim, roi, offset):
+    def test_adjust_image_roi_within_boundaries(self, image_dim: tuple[int, int], roi: tuple[int, int, int, int],
+                                                offset: int):
         w, h = image_dim
 
         image_roi = ImageROI()
@@ -345,7 +352,8 @@ class TestUtilsCVHelper(object):
         # Roi expanded beyond top, left, bottom and right
         ((512, 512), (0, 0, 512, 512), 10),
     ])
-    def test_adjust_image_roi_boundary_conditions(self, image_dim, roi, offset):
+    def test_adjust_image_roi_boundary_conditions(self, image_dim: tuple[int, int], roi: tuple[int, int, int, int],
+                                                  offset: int):
         w, h = image_dim
         offset = offset
 
@@ -378,7 +386,7 @@ class TestUtilsCVHelper(object):
         # Shrink zero mask without
         (np.zeros((512, 512), dtype=np.uint8), -10, 0),
     ])
-    def test_adjust_mask(self, mask, offset, fill_value):
+    def test_adjust_mask(self, mask: np.ndarray, offset: int, fill_value: int):
         new_mask = adjust_mask(mask, offset, fill_value=fill_value)
         assert np.all(new_mask == fill_value)
         assert np.all(new_mask.shape[:2] == np.array(mask.shape[:2]) + (offset * 2))

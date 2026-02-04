@@ -11,11 +11,16 @@ The types support integration with:
 * Open3D for point cloud handling
 * Transform system for poses
 """
+from dataclasses import dataclass, field
+
+import numpy.typing as npt
+import open3d as o3d
 
 import robokudo.types.core
 import robokudo.types.tf
 
 
+@dataclass
 class Point2D(robokudo.types.core.Type):
     """2D point representation.
 
@@ -26,14 +31,11 @@ class Point2D(robokudo.types.core.Type):
     :ivar y: Y coordinate
     :type y: int
     """
-
-    def __init__(self):
-        """Initialize point at origin (0,0)."""
-        super().__init__()
-        self.x = 0
-        self.y = 0
+    x: int = 0
+    y: int = 0
 
 
+@dataclass
 class Points3D(robokudo.types.core.Type):
     """3D point cloud container.
 
@@ -42,13 +44,10 @@ class Points3D(robokudo.types.core.Type):
     :ivar points: Open3D point cloud object
     :type points: o3d.geometry.PointCloud
     """
-
-    def __init__(self):
-        """Initialize with empty point cloud."""
-        super().__init__()
-        self.points = None  # o3d.geometry.PointCloud
+    points: o3d.geometry.PointCloud = None  # o3d.geometry.PointCloud
 
 
+@dataclass
 class Rect(robokudo.types.core.Type):
     """2D rectangle representation.
 
@@ -61,15 +60,12 @@ class Rect(robokudo.types.core.Type):
     :ivar height: Rectangle height in pixels
     :type height: int
     """
-
-    def __init__(self):
-        """Initialize rectangle at origin with zero size."""
-        super().__init__()
-        self.pos = Point2D()  # Position top left
-        self.width = 0
-        self.height = 0
+    pos: Point2D = field(default_factory=Point2D)  # Position top left
+    width: int = 0
+    height: int = 0
 
 
+@dataclass
 class ImageROI(robokudo.types.core.Type):
     """Image region of interest.
 
@@ -82,14 +78,11 @@ class ImageROI(robokudo.types.core.Type):
     :ivar roi: Rectangular region
     :type roi: Rect
     """
-
-    def __init__(self):
-        """Initialize with empty mask and zero-sized rectangle."""
-        super().__init__()
-        self.mask = None  # Should be an OpenCV image
-        self.roi = Rect()
+    mask: npt.NDArray = None  # Should be an OpenCV image
+    roi: Rect = field(default_factory=Rect)
 
 
+@dataclass
 class BoundingBox3D(robokudo.types.core.Type):
     """3D oriented bounding box.
 
@@ -107,10 +100,7 @@ class BoundingBox3D(robokudo.types.core.Type):
     :type pose: robokudo.types.tf.Pose
     """
 
-    def __init__(self):
-        """Initialize box with zero size at identity pose."""
-        super().__init__()
-        self.x_length = 0.0
-        self.y_length = 0.0
-        self.z_length = 0.0
-        self.pose = robokudo.types.tf.Pose()
+    x_length: float = 0.0
+    y_length: float = 0.0
+    z_length: float = 0.0
+    pose: robokudo.types.tf.Pose = field(default_factory=robokudo.types.tf.Pose)

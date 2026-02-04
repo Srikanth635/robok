@@ -1,7 +1,6 @@
 import sys
 
 import numpy as np
-import pytest
 import sensor_msgs.msg
 import std_msgs.msg
 
@@ -107,7 +106,6 @@ class TestUtilsTypeConversion(object):
         assert pose_msg.orientation.y == 0.0
         assert pose_msg.orientation.z == 0.0
         assert pose_msg.orientation.w == 1.0
-
 
     def test_get_geometry_msgs_pose_from_pose_annotation(self):
         pose_ann = PoseAnnotation()

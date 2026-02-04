@@ -27,9 +27,9 @@ class TestCASObject(object):
         classification = robokudo.types.annotation.Classification()
         classification.source = 'classifier'
         color1 = robokudo.types.annotation.SemanticColor()
-        color1.color = 'black';
+        color1.color = 'black'
         color2 = robokudo.types.annotation.SemanticColor()
-        color2.color = 'red';
+        color2.color = 'red'
 
         rs_obj = robokudo.types.scene.ObjectHypothesis()
         rs_obj.annotations.append(classification)

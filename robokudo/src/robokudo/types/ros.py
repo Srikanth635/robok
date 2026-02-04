@@ -10,10 +10,12 @@ The module includes:
 * Camera-related message types
 * Region of interest definitions
 """
+from dataclasses import dataclass, field
 
 import robokudo.types.core
 
 
+@dataclass
 class Header(robokudo.types.core.Type):
     """ROS message header type.
 
@@ -28,13 +30,12 @@ class Header(robokudo.types.core.Type):
     :type stamp: float
     """
 
-    def __init__(self):
-        """Initialize header with default values."""
-        self.seq = 0
-        self.frame_id = str("")
-        self.stamp = 0.0
+    seq: int = 0
+    frame_id: str = str("")
+    stamp: float = 0.0
 
 
+@dataclass
 class RegionOfInterest(robokudo.types.core.Type):
     """ROS region of interest message type.
 
@@ -52,15 +53,14 @@ class RegionOfInterest(robokudo.types.core.Type):
     :type do_rectify: bool
     """
 
-    def __init__(self):
-        """Initialize ROI with default values."""
-        self.x_offset = 0
-        self.y_offset = 0
-        self.height = 0
-        self.width = 0
-        self.do_rectify = False
+    x_offset: int = 0
+    y_offset: int = 0
+    height: int = 0
+    width: int = 0
+    do_rectify: bool = False
 
 
+@dataclass
 class CameraInfo(robokudo.types.core.Type):
     """ROS camera calibration and metadata message type.
 
@@ -94,16 +94,14 @@ class CameraInfo(robokudo.types.core.Type):
     :type roi: RegionOfInterest
     """
 
-    def __init__(self):
-        """Initialize camera info with default values."""
-        self.header = Header()
-        self.height = 0
-        self.width = 0
-        self.distortion_model = str("")
-        self.D = []  # list of floats
-        self.K = []  # 9-dim list of floats
-        self.R = []  # 9-dim list of floats
-        self.P = []  # 12-dim list of floats
-        self.binning_x = 0
-        self.binning_y = 0
-        self.roi = RegionOfInterest()
+    header: Header = field(default_factory=Header)
+    height: int = 0
+    width: int = 0
+    distortion_model: str = str("")
+    D: list = field(default_factory=list)  # list of floats
+    K: list = field(default_factory=list)  # 9-dim list of floats
+    R: list = field(default_factory=list)  # 9-dim list of floats
+    P: list = field(default_factory=list)  # 12-dim list of floats
+    binning_x: int = 0
+    binning_y: int = 0
+    roi: RegionOfInterest = field(default_factory=RegionOfInterest)

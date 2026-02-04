@@ -55,6 +55,7 @@ class PoseAnnotationToStampedPoseAnnotationConverter(Annotation2AnnotationConver
     def convert(self, annotation: robokudo.types.core.Annotation,
                 cas: robokudo.cas.CAS = None) -> robokudo.types.annotation.StampedPoseAnnotation:
         spa = StampedPoseAnnotation()
+        spa.source = annotation.source
         spa.translation = annotation.translation
         spa.rotation = annotation.rotation
         spa.source = annotation.source
@@ -69,6 +70,7 @@ class PositionAnnotationToStampedPoseAnnotationConverter(Annotation2AnnotationCo
     def convert(self, annotation: robokudo.types.core.Annotation,
                 cas: robokudo.cas.CAS = None) -> robokudo.types.core.Annotation:
         spa = StampedPoseAnnotation()
+        spa.source = annotation.source
         spa.translation = annotation.translation
         spa.rotation = [0, 0, 0, 1]
         return spa
@@ -165,7 +167,7 @@ class StampedPose2ODConverter(Annotation2ODConverter):
         ps.pose.orientation.w = annotation.rotation[3]
 
         ps.header.frame_id = annotation.frame
-        ps.header.stamp = annotation.timestamp
+        ps.header.stamp.sec = annotation.timestamp
 
         object_designator.pose.append(ps)
         object_designator.pose_source.append(annotation.source)
@@ -187,7 +189,7 @@ class Pose2ODConverter(StampedPose2ODConverter):
         converter = PoseAnnotationToStampedPoseAnnotationConverter()
         spa = converter.convert(pose_annotation)
         # Fill the missing header information
-        spa.timestamp = cas.get(CASViews.CAM_INFO).header.stamp
+        spa.timestamp = cas.get(CASViews.CAM_INFO).header.stamp.sec
 
         # For the frame, check if we should return cam or world coordinates based on the previous check
         if use_cam_coords:
@@ -271,7 +273,7 @@ class StampedPosition2ODConverter(Annotation2ODConverter):
 
         # Keep stamp data
         ps.header.frame_id = annotation.frame
-        ps.header.stamp = annotation.timestamp
+        ps.header.stamp.sec = annotation.timestamp
 
         object_designator.pose.append(ps)
         object_designator.pose_source.append(annotation.source)
@@ -315,7 +317,7 @@ class BoundingBox3DForShapeSizeConverter(Annotation2ODConverter):
 
 class Shape2ODConverter(Annotation2ODConverter):
     def can_convert(self, annotation: robokudo.types.core.Annotation) -> bool:
-        return isinstance(annotation, robokudo.types.core.Shape)
+        return isinstance(annotation, robokudo.types.annotation.Shape)
 
     def convert(self, annotation: robokudo.types.annotation.Shape, cas: robokudo.cas.CAS,
                 object_designator: robokudo_msgs.msg.ObjectDesignator) -> None:
@@ -324,7 +326,7 @@ class Shape2ODConverter(Annotation2ODConverter):
 
 class Cuboid2ODConverter(Shape2ODConverter):
     def can_convert(self, annotation: robokudo.types.core.Annotation) -> bool:
-        return isinstance(annotation, robokudo.types.core.Cuboid)
+        return isinstance(annotation, robokudo.types.annotation.Cuboid)
 
     def convert(self, annotation: robokudo.types.annotation.Cuboid, cas: robokudo.cas.CAS,
                 object_designator: robokudo_msgs.msg.ObjectDesignator) -> None:
@@ -333,7 +335,7 @@ class Cuboid2ODConverter(Shape2ODConverter):
 
 class Sphere2ODConverter(Shape2ODConverter):
     def can_convert(self, annotation: robokudo.types.core.Annotation) -> bool:
-        return isinstance(annotation, robokudo.types.core.Sphere)
+        return isinstance(annotation, robokudo.types.annotation.Sphere)
 
     def convert(self, annotation: robokudo.types.annotation.Sphere, cas: robokudo.cas.CAS,
                 object_designator: robokudo_msgs.msg.ObjectDesignator) -> None:

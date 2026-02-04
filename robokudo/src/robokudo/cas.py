@@ -15,8 +15,12 @@ The module provides:
 """
 
 import copy
+from dataclasses import dataclass, field
 import datetime
 import time
+from typing import Any
+
+from robokudo.types.core import Annotation
 
 
 class CASViews:
@@ -83,6 +87,7 @@ class CASViews:
     OBJECT_COLOR_MAP = "object_color_map"
 
 
+@dataclass
 class CAS:
     """
     The main data representation in RoboKudo.
@@ -102,25 +107,23 @@ class CAS:
     :type annotations: list
     """
 
-    def __init__(self):
-        """
-        Initialize a new CAS instance with current timestamp.
-        """
-        self.timestamp = time.time()
+    timestamp: float = field(default_factory=time.time)
+    timestamp_readable: str = field(init=False)
+
+    # Views hold data that is typically singular for a single CAS.
+    # This is for example the sensor data, the cam info and cloud which are read from the sensors
+    views: dict[str, Any] = field(default_factory=dict)
+
+    # Annotations are describing certain parts of the acquired sensor data.
+    # In contrast to views, multiple annotations can exist for the same 'thing' in the data.
+    annotations: list[Annotation] = field(default_factory=list)
+
+    def __post_init__(self):
         dt_timestamp = datetime.datetime.fromtimestamp(self.timestamp)
         self.timestamp_readable = dt_timestamp.strftime('%Y-%m-%d %H:%M:%S')
-        # self.viewpoint = {} # this should be a VIEW now. see above for VIEWPOINT_*
-
-        # Views hold data that is typically singular for a single CAS.
-        # This is for example the sensor data, the cam info and cloud which are read from the sensors
-        self.views = {}
-
-        # Annotations are describing certain parts of the acquired sensor data.
-        # In contrast to views, multiple annotations can exist for the same 'thing' in the data.
-        self.annotations = []
 
     # TODO Revisit this later on to check if we rename this to get_ref and get to be complied with set
-    def get(self, view_name: str):
+    def get(self, view_name: str) -> Any:
         """
         Get a view by name.
 
@@ -131,7 +134,7 @@ class CAS:
         """
         return self.views[view_name]
 
-    def contains(self, view_name: str):
+    def contains(self, view_name: str) -> bool:
         """
         Check if a view exists.
 
@@ -142,7 +145,7 @@ class CAS:
         """
         return view_name in self.views
 
-    def get_copy(self, view_name: str):
+    def get_copy(self, view_name: str) -> Any:
         """
         Get a deep copy of a view.
 
@@ -153,7 +156,7 @@ class CAS:
         """
         return copy.deepcopy(self.views[view_name])
 
-    def set(self, view_name: str, value):
+    def set(self, view_name: str, value: Any) -> None:
         """
         Put data in the CAS index by a given view name. This method will make a deepcopy of value.
 
@@ -164,7 +167,7 @@ class CAS:
         """
         self.views[view_name] = copy.deepcopy(value)
 
-    def set_ref(self, view_name: str, value):
+    def set_ref(self, view_name: str, value: Any) -> None:
         """
         Put data in the CAS index by a given view name. In contrast to set(), this will not make a copy but just
         does an assignment.
@@ -177,7 +180,7 @@ class CAS:
         self.views[view_name] = value
 
     @staticmethod
-    def filter_by_type(type_to_include, input_list):
+    def filter_by_type(type_to_include: type, input_list: list) -> list:
         """
         Filter a list to include only objects of a specific type.
 
@@ -190,7 +193,7 @@ class CAS:
         """
         return [element for element in input_list if isinstance(element, type_to_include)]
 
-    def filter_annotations_by_type(self, type_to_include):
+    def filter_annotations_by_type(self, type_to_include: type) -> list:
         """
         Filter annotations to include only those of a specific type.
 
@@ -202,7 +205,7 @@ class CAS:
         return CAS.filter_by_type(type_to_include, self.annotations)
 
     @staticmethod
-    def _filter_objects(objects, criteria):
+    def _filter_objects(objects: list, criteria: dict[str, tuple[str, Any]]) -> list:
         """
         Filters a list of objects based on specified criteria.
 
@@ -238,7 +241,7 @@ class CAS:
 
         return [obj for obj in objects if matches_criteria(obj)]
 
-    def filter_by_type_and_criteria(self, type_to_include, input_list, criteria: dict):
+    def filter_by_type_and_criteria(self, type_to_include: type, input_list: list, criteria: dict) -> list:
         """
         Filters a list of objects based on specified criteria. Objects must be of type 'type_to_include'
 

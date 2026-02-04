@@ -1,3 +1,5 @@
+from typing import Any
+
 import py_trees
 import robokudo_msgs.action
 import queue
@@ -10,14 +12,13 @@ class QueryHandler(object):
     QueryHandler provides an interface to interact with the ROS Action-based query interface.
     This wrapper eases the use of the various Blackboard variables devoted to the communication with the query interface.
     """
-
-    def __init__(self):
-        pass
-
     @staticmethod
     def init_feedback_queue() -> None:
         blackboard = py_trees.blackboard.Blackboard()
-        feedback_queue = blackboard.get(BBIdentifier.QUERY_FEEDBACK)
+        try:
+            feedback_queue = blackboard.get(BBIdentifier.QUERY_FEEDBACK)
+        except KeyError:
+            feedback_queue = None
         if feedback_queue is None:
             feedback_queue = queue.Queue()
             blackboard.set(BBIdentifier.QUERY_FEEDBACK, feedback_queue)
@@ -55,14 +56,19 @@ class QueryHandler(object):
         QueryHandler.send_arbitrary_answer(result)
 
     @staticmethod
-    def send_arbitrary_answer(result: robokudo_msgs.action.Query.Result) -> None:
+    def send_arbitrary_answer(result: Any) -> None:
         blackboard = py_trees.blackboard.Blackboard()
         blackboard.set(BBIdentifier.QUERY_ANSWER, result)
 
     @staticmethod
     def preempt_requested() -> bool:
         blackboard = py_trees.blackboard.Blackboard()
-        return blackboard.get(BBIdentifier.QUERY_PREEMPT_REQUESTED)
+        try:
+            is_requested = blackboard.get(BBIdentifier.QUERY_PREEMPT_REQUESTED)
+        except KeyError:
+            is_requested = False
+        return is_requested
+
 
     @staticmethod
     def acknowledge_preempt_request() -> None:

@@ -35,15 +35,6 @@ class TestUtilsModuleLoader(object):
     def test_load_camera_config_invalid_input(self, module_loader: ModuleLoader, pkg_name: str, module_name: str):
         assert pytest.raises(ImportError, module_loader.load_camera_config, pkg_name, module_name)
 
-    @pytest.mark.skip()
-    def test_load_action_server(self, module_loader: ModuleLoader):
-        assert module_loader.load_action_server("robokudo", "action_client.py")
-
-    @pytest.mark.skip()
-    @pytest.mark.parametrize(["pkg_name", "module_name"], invalid_modules)
-    def test_load_action_server_invalid_input(self, module_loader: ModuleLoader, pkg_name: str, module_name: str):
-        assert pytest.raises(ImportError, module_loader.load_action_server, pkg_name, module_name)
-
     def test_load_io(self, module_loader: ModuleLoader):
         assert module_loader.load_io("robokudo", "camera_interface.py")
 
@@ -55,7 +46,8 @@ class TestUtilsModuleLoader(object):
         assert module_loader.load_object_knowledge_base("robokudo", "object_knowledge_iai_kitchen.py")
 
     @pytest.mark.parametrize(["pkg_name", "module_name"], invalid_modules)
-    def test_load_object_knowledge_base_invalid_input(self, module_loader: ModuleLoader, pkg_name: str, module_name: str):
+    def test_load_object_knowledge_base_invalid_input(self, module_loader: ModuleLoader, pkg_name: str,
+                                                      module_name: str):
         assert pytest.raises(ImportError, module_loader.load_object_knowledge_base, pkg_name, module_name)
 
     def test_load_semantic_map(self, module_loader: ModuleLoader):

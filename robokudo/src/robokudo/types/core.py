@@ -10,20 +10,20 @@ The module defines:
 * Common type mixins (Identifiable, Nameable)
 * Query and Annotation types
 """
+from dataclasses import dataclass
 
 
+@dataclass
 class Type:
     """Base class for all Robokudo types.
 
     This is the root of the type hierarchy, comparable to uima.cas.TOP in uimacpp.
     All other types in the system should inherit from this class.
     """
-
-    def __init__(self):
-        """Initialize base type."""
-        pass
+    ...
 
 
+@dataclass
 class Identifiable(Type):
     """Mixin class for types that need unique identification.
 
@@ -32,13 +32,10 @@ class Identifiable(Type):
     :ivar id: Unique identifier string
     :type id: str
     """
-
-    def __init__(self):
-        """Initialize identifiable type with empty ID."""
-        super().__init__()
-        self.id = str("")
+    id: str = str("")
 
 
+@dataclass
 class Nameable(Type):
     """Mixin class for types that need a name.
 
@@ -47,13 +44,10 @@ class Nameable(Type):
     :ivar name: Name of the instance
     :type name: str
     """
-
-    def __init__(self):
-        """Initialize nameable type with empty name."""
-        super().__init__()
-        self.name = str("")
+    name: str = str("")
 
 
+@dataclass
 class Query(Type):
     """Type representing a query in the system.
 
@@ -62,11 +56,7 @@ class Query(Type):
     :ivar query: Query string to be processed
     :type query: str
     """
-
-    def __init__(self):
-        """Initialize query with empty string."""
-        super().__init__()
-        self.query = str("")
+    query: str = str("")
 
 
 # class Scene(Identifiable):
@@ -76,6 +66,7 @@ class Query(Type):
 #         self.viewpoint = None  # type: BaseAnnotator #TODO TF time stamped
 #
 
+@dataclass
 class Annotation(Type):
     """Base class for all annotations.
 
@@ -84,13 +75,10 @@ class Annotation(Type):
     :ivar source: Source of the annotation
     :type source: str
     """
-
-    def __init__(self):
-        """Initialize annotation with empty source."""
-        super().__init__()
-        self.source = str("")
+    source: str = ""
 
 
+@dataclass
 class IdentifiableAnnotation(Annotation, Identifiable):
     """Annotation type with unique identification.
 
@@ -102,7 +90,4 @@ class IdentifiableAnnotation(Annotation, Identifiable):
     :ivar id: Unique identifier string
     :type id: str
     """
-
-    def __init__(self):
-        """Initialize identifiable annotation."""
-        super().__init__()
+    ...

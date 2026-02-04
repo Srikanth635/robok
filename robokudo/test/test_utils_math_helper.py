@@ -1,4 +1,5 @@
 import math
+from typing import Optional
 
 import numpy as np
 import pytest
@@ -20,7 +21,9 @@ class TestUtilsMathHelper(object):
         # t==1 => return point2
         ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 1.0, (2.0, 2.0, 2.0)),
     ])
-    def test_intersection_point_valid_input(self, point1, point2, t, expected_result):
+    def test_intersection_point_valid_input(self, point1: tuple[float, float, float],
+                                            point2: tuple[float, float, float], t: float,
+                                            expected_result: tuple[float, float, float]):
         assert intersection_point(point1, point2, t) == expected_result
 
     @pytest.mark.parametrize(["point1", "point2", "t", "expected_result"], [
@@ -29,7 +32,8 @@ class TestUtilsMathHelper(object):
         # t > 1
         ((1.0, 1.0, 1.0), (2.0, 2.0, 2.0), 2.0, (1.0, 1.0, 1.0)),
     ])
-    def test_intersection_point_invalid_t(self, point1, point2, t, expected_result):
+    def test_intersection_point_invalid_t(self, point1: tuple[float, float, float], point2: tuple[float, float, float],
+                                          t: float, expected_result: tuple[float, float, float]):
         assert pytest.raises(ValueError, intersection_point, point1, point2, t)
 
     @pytest.mark.parametrize(["point1", "point2", "expected_distance"], [
@@ -42,7 +46,8 @@ class TestUtilsMathHelper(object):
         # point1 == point2 == (0.0, 0.0, 0.0)
         ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0)
     ])
-    def test_distance(self, point1, point2, expected_distance):
+    def test_distance(self, point1: tuple[float, float, float], point2: tuple[float, float, float],
+                      expected_distance: float):
         assert distance(point1, point2) == expected_distance
 
     def test_intersecting_spheres_empty_list(self):
@@ -126,7 +131,9 @@ class TestUtilsMathHelper(object):
             ((0.0, 2.0, 0.0), (0.0, 3.0, 0.0), (0.0, 0.0, 0.0), 1.0, False)
         ]
     )
-    def test_does_line_intersect_sphere(self, point1, point2, sphere_center, sphere_radius, intersects):
+    def test_does_line_intersect_sphere(self, point1: tuple[float, float, float], point2: tuple[float, float, float],
+                                        sphere_center: tuple[float, float, float], sphere_radius: float,
+                                        intersects: bool):
         assert does_line_intersect_sphere(point1, point2, sphere_center, sphere_radius) == intersects
 
     def test_does_line_intersect_sphere_invalid_radius(self):
@@ -159,14 +166,17 @@ class TestUtilsMathHelper(object):
             ((0.0, 2.0, 0.0), (0.0, 3.0, 0.0), (0.0, 0.0, 0.0), 1.0, None),
         ]
     )
-    def test_compute_line_intersection_point(self, point1, point2, sphere_center, sphere_radius, intersects_at):
+    def test_compute_line_intersection_point(self, point1: tuple[float, float, float],
+                                             point2: tuple[float, float, float],
+                                             sphere_center: tuple[float, float, float], sphere_radius: float,
+                                             intersects_at: Optional[list[float]]):
         assert (compute_line_intersection_point(point1, point2, sphere_center, sphere_radius) == intersects_at)
 
     @pytest.mark.parametrize("direction_vector", [
         np.array([0, 0, 0]),
         np.array([1e-10, 0, 0])
     ])
-    def test_compute_direction_vector_angle_small_vector(self, direction_vector):
+    def test_compute_direction_vector_angle_small_vector(self, direction_vector: np.ndarray):
         assert pytest.raises(ValueError, compute_direction_vector_angle, direction_vector)
 
     def test_zero_floor_vector(self):
@@ -220,7 +230,7 @@ class TestUtilsMathHelper(object):
         (1.0, 1.0, -1.0),  # Invalid depth
         (-1.0, -1.0, -1.0),  # Invalid everything
     ])
-    def test_intersecting_cuboids_invalid_cuboid_dimensions(self, dimensions):
+    def test_intersecting_cuboids_invalid_cuboid_dimensions(self, dimensions: tuple[float, float, float]):
         assert pytest.raises(ValueError, intersecting_cuboids, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0), [
             ("cuboid1", (1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 1.0), dimensions),
         ])
@@ -338,7 +348,8 @@ class TestUtilsMathHelper(object):
         ((-1.0, -1.0, 1.0), (-1.0, 1.0, -1.0)),
         ((-1.0, -1.0, 1.0), (1.0, -1.0, -1.0)),
     ])
-    def test_intersecting_cuboids_segment_on_edge(self, point1, point2):
+    def test_intersecting_cuboids_segment_on_edge(self, point1: tuple[float, float, float],
+                                                  point2: tuple[float, float, float]):
         cuboids = [("cuboid1", (0, 0, 0), (0.0, 0.0, 0.0, 1.0), (2, 2, 2))]
         intersections = intersecting_cuboids(point1, point2, cuboids)
         assert len(intersections) == 1
